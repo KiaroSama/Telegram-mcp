@@ -17,7 +17,7 @@ Each release includes a `.sha256` checksum and a detached `.sig` for each archiv
 
 All three executables (`telegram-mcp`, `emoji-studio` and `operator-plugin`) are in `bin/`. Windows executables have the `.exe` extension. The Windows archive keeps `start-mcp.ps1` and `Manage-Accounts.ps1` at its root. If a Linux extraction tool drops executable permissions, run `chmod +x bin/telegram-mcp bin/emoji-studio bin/operator-plugin` in the extracted directory.
 
-To build from source, install [Rust through rustup](https://rustup.rs/). The repository selects Rust 1.100.0. Windows needs the MSVC build tools and Windows SDK. Native Windows arm64 builds also need arm64 `clang` and `clang-cl` on `PATH`. Linux needs its C compiler, linker and system development libraries.
+To build from source, install [Rust through rustup](https://rustup.rs/). The repository selects Rust 1.100.1. Windows needs the MSVC build tools and Windows SDK. Native Windows arm64 builds also need arm64 `clang` and `clang-cl` on `PATH`. Linux needs its C compiler, linker and system development libraries.
 
 ```bash
 git clone --branch vVERSION https://github.com/KiaroSama/Telegram-mcp.git

@@ -8,7 +8,7 @@
 [![GPL-3.0-or-later license](https://img.shields.io/badge/license-GPL--3.0--or--later-2563eb?style=flat-square)](#license)
 [![Latest release tag](https://img.shields.io/github/v/tag/KiaroSama/Telegram-mcp?style=flat-square&color=ea580c&label=tag)](#releases-and-tags)
 [![Core test coverage floor 85 percent](https://img.shields.io/badge/coverage-85%25%2B%20core-0d9488?style=flat-square)](docs/api-coverage.md)
-[![Built with Rust 1.100.0](https://img.shields.io/badge/rust-1.100.0-8b5cf6?style=flat-square)](Cargo.toml)
+[![Built with Rust 1.100.1](https://img.shields.io/badge/rust-1.100.1-8b5cf6?style=flat-square)](Cargo.toml)
 [![Runs on Windows and Linux 64-bit](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%2064--bit-0891b2?style=flat-square)](.github/workflows/release.yml)
 [![Install from GitHub releases or Cargo](https://img.shields.io/badge/install-release%20%7C%20cargo-4f46e5?style=flat-square)](docs/INSTALL.md)
 [![Command and migration documentation](https://img.shields.io/badge/docs-commands%20%7C%20migration-0284c7?style=flat-square)](docs/COMMANDS.md)
@@ -34,7 +34,7 @@ The tag badge updates automatically from [GitHub tags](https://github.com/KiaroS
 
 Choose an archive from [GitHub Releases](https://github.com/KiaroSama/Telegram-mcp/releases) for Windows or Linux on x64 or arm64. After extraction, the server is at `bin/telegram-mcp.exe` on Windows and `bin/telegram-mcp` on Linux. If the Linux file is not executable, run `chmod +x bin/telegram-mcp`.
 
-To build from source, install [Rust 1.100.0 through rustup](https://rustup.rs/) and a native linker. Windows needs the MSVC build tools and Windows SDK. Linux needs its C compiler, linker and system development libraries. In a checkout of the release source, run:
+To build from source, install [Rust 1.100.1 through rustup](https://rustup.rs/) and a native linker. Windows needs the MSVC build tools and Windows SDK. Linux needs its C compiler, linker and system development libraries. In a checkout of the release source, run:
 
 ```bash
 cargo build --locked --release --bin telegram-mcp --bin emoji-studio --bin operator-plugin

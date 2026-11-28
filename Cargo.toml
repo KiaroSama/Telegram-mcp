@@ -2,7 +2,7 @@
 name = "telegram-mcp"
 version = "3.5.0"
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.100.1"
 description = "Native Rust Telegram MCP server powered by grammers"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/KiaroSama/Telegram-mcp"

@@ -317,7 +317,7 @@ fn validate_record_set(
         );
         require_complete_execution(record)?;
         ensure!(
-            record.rustc.split_whitespace().nth(1) == Some("1.100.0"),
+            record.rustc.split_whitespace().nth(1) == Some("1.100.1"),
             "A CI leg used a different Rust compiler"
         );
     }
