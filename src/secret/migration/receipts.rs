@@ -1,4 +1,5 @@
 use super::*;
+use crate::secret::read_independent_private;
 
 pub(super) fn validate_backup<'a>(base: &Path, receipt: &'a Receipt) -> Result<&'a str> {
     // Account renames leave the original label in the receipt and backup.
@@ -283,7 +284,7 @@ pub(super) fn backup_file(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 pub(super) fn retain_backup_file(path: &Path, bytes: &[u8]) -> Result<()> {
-    if let Some(existing) = read_private(path, bytes.len())? {
+    if let Some(existing) = read_independent_private(path, bytes.len())? {
         ensure!(
             existing == bytes,
             "Existing secret-chat backup differs from the snapshot"

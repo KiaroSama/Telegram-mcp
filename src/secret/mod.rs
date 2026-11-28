@@ -102,6 +102,37 @@ fn read_private(path: &Path, limit: usize) -> Result<Option<Vec<u8>>> {
     Ok(Some(bytes))
 }
 
+pub(super) fn read_independent_private(path: &Path, limit: usize) -> Result<Option<Vec<u8>>> {
+    if !plain_file(path)? {
+        return Ok(None);
+    }
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    }
+    let file = options
+        .open(path)
+        .context("Cannot open secret-chat backup")?;
+    crate::state::storage::ensure_independent_regular_file(&file)?;
+    let mut bytes = Vec::new();
+    file.take(limit.saturating_add(1) as u64)
+        .read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() <= limit,
+        "Secret-chat file exceeds its byte budget"
+    );
+    Ok(Some(bytes))
+}
+
 fn write_atomic(path: &Path, bytes: &[u8], replace: bool) -> Result<()> {
     let parent = path.parent().context("Secret-chat output has no parent")?;
     plain_file(path)?;

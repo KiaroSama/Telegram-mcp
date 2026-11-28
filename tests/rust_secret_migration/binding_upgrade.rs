@@ -548,6 +548,25 @@ fn interrupted_v2_store_with_v1_receipt_recovers_without_reencrypting_or_duplica
 }
 
 #[test]
+fn v1_binding_backup_refuses_hard_link_to_live_store() {
+    let fixture = HistoricalFixture::new();
+    let encrypted = fixture.encrypted();
+    let backup = fixture.binding_backup();
+    let receipt = fixture.custody().join(format!("{LABEL}.migration.json"));
+    let original_receipt = fs::read(&receipt).unwrap();
+    assert!(!fs::metadata(&encrypted).unwrap().permissions().readonly());
+    std::fs::hard_link(&encrypted, &backup).unwrap();
+
+    let Err(error) = fixture.open() else {
+        panic!("Hard-linked backup must refuse");
+    };
+    assert!(format!("{error:#}").contains("independent file"));
+    assert_eq!(fs::read(&encrypted).unwrap(), fixture.ciphertext_v1);
+    assert!(!fs::metadata(&encrypted).unwrap().permissions().readonly());
+    assert_eq!(fs::read(receipt).unwrap(), original_receipt);
+}
+
+#[test]
 fn v1_binding_backup_recovery_reuses_exact_files_and_refuses_conflicting_entries() {
     for readonly in [false, true] {
         let fixture = HistoricalFixture::new();

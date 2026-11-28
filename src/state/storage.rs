@@ -97,6 +97,52 @@ fn restrict_macos_acl(path: &Path) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn ensure_independent_regular_file(file: &File) -> Result<()> {
+    #[cfg(any(unix, windows))]
+    const HARD_LINK: &str =
+        "Existing secret-chat backup must be an independent file, not a hard link";
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let meta = file
+            .metadata()
+            .context("Cannot inspect secret-chat backup metadata")?;
+        anyhow::ensure!(meta.is_file(), "Secret-chat path is not a regular file");
+        anyhow::ensure!(meta.nlink() == 1, HARD_LINK);
+        Ok(())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::{
+            BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+            GetFileInformationByHandle,
+        };
+        let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::uninit();
+        // SAFETY: file owns a live handle and info points to writable storage.
+        let result = unsafe { GetFileInformationByHandle(file.as_raw_handle(), info.as_mut_ptr()) };
+        anyhow::ensure!(result != 0, "Cannot inspect secret-chat backup metadata");
+        // SAFETY: The call initialized info when it returned success.
+        let info = unsafe { info.assume_init() };
+        anyhow::ensure!(
+            info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT == 0,
+            "Secret-chat path contains a reparse point"
+        );
+        anyhow::ensure!(
+            info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY == 0,
+            "Secret-chat path is not a regular file"
+        );
+        anyhow::ensure!(info.nNumberOfLinks == 1, HARD_LINK);
+        Ok(())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = file;
+        bail!("Independent backup verification is unsupported on this operating system")
+    }
+}
+
 fn options(read: bool, write: bool) -> OpenOptions {
     let mut options = OpenOptions::new();
     options.read(read).write(write);
