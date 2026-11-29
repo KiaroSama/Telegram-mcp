@@ -567,6 +567,132 @@ fn v1_binding_backup_refuses_hard_link_to_live_store() {
 }
 
 #[test]
+fn v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation() {
+    for create in [false, true] {
+        let fixture = HistoricalFixture::new();
+        fixture.pending_consumer();
+        let consumer = fixture.custody().join(format!("{LABEL}-consumer.json"));
+        let original_consumer = fs::read(&consumer).unwrap();
+        let backup = fixture
+            .custody()
+            .join("legacy-backups")
+            .join(fixture.receipt()["backup"].as_str().unwrap())
+            .join(format!("{LABEL}-consumer.json"));
+        fs::hard_link(&consumer, &backup).unwrap();
+        assert!(!fs::metadata(&consumer).unwrap().permissions().readonly());
+        let protected = fixture.protected_snapshot();
+        let backups = fixture.backup_snapshot();
+
+        for _ in 0..2 {
+            let result = telegram_mcp::secret::open_store_with_legacy(
+                fixture.directory.path(),
+                LABEL,
+                &binding(),
+                Some(&fixture.old),
+                create,
+            );
+            let Err(error) = result else {
+                panic!("Hard-linked consumer backup must refuse");
+            };
+            assert!(format!("{error:#}").contains("independent file"));
+            assert_eq!(
+                fixture.protected_snapshot(),
+                protected,
+                "Hard-linked consumer backup changed original custody or sidecars before refusal"
+            );
+            assert_eq!(
+                fixture.backup_snapshot(),
+                backups,
+                "Hard-linked consumer backup changed the backup inventory before refusal"
+            );
+        }
+
+        // Removing only the invalid backup entry permits recovery in one open.
+        fs::remove_file(&backup).unwrap();
+        let store = telegram_mcp::secret::open_store_with_legacy(
+            fixture.directory.path(),
+            LABEL,
+            &binding(),
+            Some(&fixture.old),
+            create,
+        )
+        .unwrap()
+        .unwrap();
+        fixture.assert_state(&store);
+        drop(store);
+        assert_eq!(fs::read(&consumer).unwrap(), original_consumer);
+        assert!(!fs::metadata(&consumer).unwrap().permissions().readonly());
+        assert_eq!(fs::read(&backup).unwrap(), original_consumer);
+        assert!(fs::metadata(&backup).unwrap().permissions().readonly());
+        assert_eq!(fixture.receipt()["authorization"], binding().digest());
+        assert_eq!(
+            fs::read(fixture.binding_backup()).unwrap(),
+            fixture.ciphertext_v1
+        );
+    }
+}
+
+#[test]
+fn consumer_backup_recovery_preserves_native_state_and_resumes_once() {
+    for readonly in [false, true] {
+        let fixture = HistoricalFixture::new();
+        fixture.pending_consumer();
+        let name = format!("{LABEL}-consumer.json");
+        let consumer = fixture.custody().join(&name);
+        let original_consumer = fs::read(&consumer).unwrap();
+        let backup = fixture
+            .custody()
+            .join("legacy-backups")
+            .join(fixture.receipt()["backup"].as_str().unwrap())
+            .join(&name);
+        fs::write(&backup, &original_consumer).unwrap();
+        if readonly {
+            let mut permissions = fs::metadata(&backup).unwrap().permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(&backup, permissions).unwrap();
+        }
+
+        let store = fixture.open().unwrap().unwrap();
+        fixture.assert_state(&store);
+        drop(store);
+        assert_eq!(fs::read(&consumer).unwrap(), original_consumer);
+        assert!(!fs::metadata(&consumer).unwrap().permissions().readonly());
+        assert_eq!(fs::read(&backup).unwrap(), original_consumer);
+        assert!(fs::metadata(&backup).unwrap().permissions().readonly());
+        assert_eq!(fixture.receipt()["authorization"], binding().digest());
+        assert_eq!(
+            fixture.receipt()["sha256"][&name],
+            lowercase_hex(&Sha256::digest(&original_consumer))
+        );
+        let history: Value = serde_json::from_slice(
+            &fs::read(fixture.custody().join(format!("{LABEL}.history.v1.json"))).unwrap(),
+        )
+        .unwrap();
+        let ids: Vec<_> = history["13"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["message_id"].as_i64().unwrap())
+            .collect();
+        assert_eq!(ids.len(), 2);
+        assert!(ids.contains(&321));
+        assert!(ids.contains(&501));
+        assert_eq!(
+            fs::read(fixture.binding_backup()).unwrap(),
+            fixture.ciphertext_v1
+        );
+
+        let protected = fixture.protected_snapshot();
+        let backups = fixture.backup_snapshot();
+        let store = fixture.open().unwrap().unwrap();
+        fixture.assert_state(&store);
+        drop(store);
+        assert_eq!(fixture.protected_snapshot(), protected);
+        assert_eq!(fixture.backup_snapshot(), backups);
+    }
+}
+
+#[test]
 fn v1_binding_backup_recovery_reuses_exact_files_and_refuses_conflicting_entries() {
     for readonly in [false, true] {
         let fixture = HistoricalFixture::new();

@@ -368,7 +368,9 @@ fn prepare_upgrade(
     let mut after = before.clone();
     import_consumer(&raw, &mut after, archive, &BTreeMap::new())?;
     let backup = base.join(&saved.backup).join(&name);
-    if let Some(bytes) = read_private(&backup, MAX_BYTES)? {
+    // Reject an aliased backup before the caller can replace encrypted custody.
+    // The same plan is rebuilt under the authenticated store lease before apply.
+    if let Some(bytes) = read_independent_private(&backup, MAX_BYTES)? {
         ensure!(
             *raw == bytes,
             "Legacy consumer file changed during migration"

@@ -56,14 +56,18 @@
       "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_backup_and_pending_sidecars_before_mutation",
       "rust_secret_migration::binding_upgrade::v1_binding_upgrade_refuses_wrong_proof_key_active_owner_and_corruption",
       "rust_secret_migration::interrupted_v1_receipt_resumes_to_v2_in_one_open",
-      "secret::migration::receipts::tests::consumer_upgrade_reloads_native_history_after_preflight"
+      "secret::migration::receipts::tests::consumer_upgrade_reloads_native_history_after_preflight",
+      "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
+      "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once"
     ],
     "filesystem_boundaries": [
       "symlink_escape_for_existing_and_new_files_is_rejected",
       "private_state_is_protected_even_under_broad_root",
       "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_backup_and_pending_sidecars_before_mutation",
       "rust_secret_migration::binding_upgrade::v1_binding_backup_recovery_reuses_exact_files_and_refuses_conflicting_entries",
-      "rust_secret_migration::binding_upgrade::v1_binding_backup_refuses_hard_link_to_live_store"
+      "rust_secret_migration::binding_upgrade::v1_binding_backup_refuses_hard_link_to_live_store",
+      "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
+      "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once"
     ],
     "human_approval": [
       "caller_confirmation_bool_cannot_approve",

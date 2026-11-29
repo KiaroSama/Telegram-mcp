@@ -1,5 +1,7 @@
 {
   "linux": [
+    "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
+    "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
     "telegram-mcp::account_manager::interactive::console::tests::console_colors_leave_prompt_text_readable_without_color",
     "telegram-mcp::account_manager::interactive::console::tests::labels_follow_legacy_menu_normalization_and_native_size_limits",
     "telegram-mcp::account_manager::interactive::files::tests::registry_preserves_bom_newlines_values_and_unrelated_sections",
@@ -2151,6 +2153,8 @@
     "telegram-mcp::transfer::files::tests::replacing_a_validated_download_with_a_fifo_cannot_block_its_anchored_open"
   ],
   "windows": [
+    "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
+    "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
     "telegram-mcp::account_manager::interactive::console::tests::console_colors_leave_prompt_text_readable_without_color",
     "telegram-mcp::account_manager::interactive::console::tests::labels_follow_legacy_menu_normalization_and_native_size_limits",
     "telegram-mcp::account_manager::interactive::files::tests::registry_preserves_bom_newlines_values_and_unrelated_sections",
