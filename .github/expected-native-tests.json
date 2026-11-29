@@ -1,7 +1,5 @@
 {
   "linux": [
-    "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
-    "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
     "telegram-mcp::account_manager::interactive::console::tests::console_colors_leave_prompt_text_readable_without_color",
     "telegram-mcp::account_manager::interactive::console::tests::labels_follow_legacy_menu_normalization_and_native_size_limits",
     "telegram-mcp::account_manager::interactive::files::tests::registry_preserves_bom_newlines_values_and_unrelated_sections",
@@ -1526,10 +1524,12 @@
     "telegram-mcp::rust_secret_custody::unreadable_custody_metadata_refuses_without_changing_permissions",
     "telegram-mcp::rust_secret_migration::auth_key_tag_matches_grammers_client_vector_and_v2_reopen_is_idempotent",
     "telegram-mcp::rust_secret_migration::binding_upgrade::authentic_v1_binding_upgrade_preserves_state_receipt_and_readonly_ciphertext_backup",
+    "telegram-mcp::rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
     "telegram-mcp::rust_secret_migration::binding_upgrade::interrupted_v2_store_with_v1_receipt_recovers_without_reencrypting_or_duplicate_backups",
     "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_backup_recovery_reuses_exact_files_and_refuses_conflicting_entries",
     "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_backup_refuses_hard_link_to_live_store",
     "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_backup_and_pending_sidecars_before_mutation",
+    "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
     "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_upgrade_refuses_wrong_proof_key_active_owner_and_corruption",
     "telegram-mcp::rust_secret_migration::consumer_receipts_are_validated_before_publication_and_deduplicated_on_restart",
     "telegram-mcp::rust_secret_migration::consumer_upgrade_preserves_existing_native_rows_with_the_same_message_id",
@@ -2153,8 +2153,6 @@
     "telegram-mcp::transfer::files::tests::replacing_a_validated_download_with_a_fifo_cannot_block_its_anchored_open"
   ],
   "windows": [
-    "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
-    "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
     "telegram-mcp::account_manager::interactive::console::tests::console_colors_leave_prompt_text_readable_without_color",
     "telegram-mcp::account_manager::interactive::console::tests::labels_follow_legacy_menu_normalization_and_native_size_limits",
     "telegram-mcp::account_manager::interactive::files::tests::registry_preserves_bom_newlines_values_and_unrelated_sections",
@@ -3679,10 +3677,12 @@
     "telegram-mcp::rust_secret_custody::unreadable_custody_metadata_refuses_without_changing_permissions",
     "telegram-mcp::rust_secret_migration::auth_key_tag_matches_grammers_client_vector_and_v2_reopen_is_idempotent",
     "telegram-mcp::rust_secret_migration::binding_upgrade::authentic_v1_binding_upgrade_preserves_state_receipt_and_readonly_ciphertext_backup",
+    "telegram-mcp::rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
     "telegram-mcp::rust_secret_migration::binding_upgrade::interrupted_v2_store_with_v1_receipt_recovers_without_reencrypting_or_duplicate_backups",
     "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_backup_recovery_reuses_exact_files_and_refuses_conflicting_entries",
     "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_backup_refuses_hard_link_to_live_store",
     "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_backup_and_pending_sidecars_before_mutation",
+    "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
     "telegram-mcp::rust_secret_migration::binding_upgrade::v1_binding_upgrade_refuses_wrong_proof_key_active_owner_and_corruption",
     "telegram-mcp::rust_secret_migration::consumer_receipts_are_validated_before_publication_and_deduplicated_on_restart",
     "telegram-mcp::rust_secret_migration::consumer_upgrade_preserves_existing_native_rows_with_the_same_message_id",
