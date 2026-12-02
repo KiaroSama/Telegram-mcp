@@ -244,7 +244,33 @@ key provenance stops startup. Use `check_secret_custody` for the refusal status.
 Recovery is offline and writes to a separate, empty state directory. It never
 rewinds live custody or copies the store key. Before attempting a downgrade, stop
 all processes that own the account and retain the original store, its sidecars and
-its key. Keep those files private.
+its key. Also retain `legacy-backups/`: a snapshot's authenticated migration receipt
+identifies the exact original backup files required to reopen the recovered store.
+Recovery validates those retained files and copies them independently, with their
+original names and read-only permissions, before publishing the recovered directory.
+An account-label rename does not rename the receipt's original backup entries.
+Keep all of these files private.
+
+New snapshot inventories use version 2 to bind any consumer input that is still
+pending at the snapshot boundary. Recovery restores that captured input alongside
+the native history, so the normal migration path imports it once. Later edits to
+the live consumer file cannot replace the snapshot's input. A version 2 inventory
+without that artifact authenticates that no consumer input was pending at capture;
+an already-imported, receipt-recorded source may still exist in the live directory.
+
+Completed version 1 inventories remain unchanged and can still recover when their
+retained inputs are complete. An unchanged interrupted version 1 preparation can
+also resume. If retained source or receipt evidence shows that an old snapshot
+omitted a pending consumer input, recovery refuses it as incomplete instead of
+guessing the missing bytes or returning success with missing history. Preserve the
+original custody and recovery evidence in that case.
+
+After successful recovery, supply the original store key separately through the
+owner's private recovery procedure, then validate reopening through the application
+migration path. Byte-preserving recovery does not by itself prove that an arbitrary
+older backend can read every stored schema; verify that backend separately before
+any downgrade. See the [v3.6.0 recovery recheck](audits/2026-12-02-v360-recovery-status.md)
+for the regression evidence and acceptance boundaries.
 
 ### Recovering an older pooled account whose custody used `default`
 

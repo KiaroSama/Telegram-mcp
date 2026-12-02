@@ -1,27 +1,27 @@
 use super::{
-    MAX_BYTES, Result, hash, key_bytes,
+    MAX_BYTES, Result, hash,
     locks::open_private_options,
-    metadata, migration_lock, plain_file,
-    status::{self, CustodyUpgrade, CustodyUpgradeRefusal},
+    metadata, plain_file,
+    status::{CustodyUpgrade, CustodyUpgradeRefusal},
     strict_json,
 };
 use crate::{
-    secret::{read_independent_private, write_atomic},
+    secret::read_independent_private,
     state::storage::{ensure_independent_regular_file, restrict, sync_directory},
 };
 use anyhow::{Context, ensure};
-use grammers_secret_chat::{
-    binding::AuthorizationBinding,
-    ingress::EncryptedIngressStorage,
-    storage::{FileStorage, Storage},
-};
+use grammers_secret_chat::binding::AuthorizationBinding;
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use std::{collections::BTreeMap, fs, io::Read, path::Path};
 use zeroize::Zeroizing;
 
+mod recovery;
+pub use recovery::restore_pre_upgrade_v2_snapshot;
+
 const STORE: &str = ".v1.enc";
+const CONSUMER: &str = "-consumer.json";
 const RECEIPT: &str = "receipt.json";
 const PREPARED: &str = "prepared.json";
 const MAX_ENVELOPE: usize = 128 * 1024 * 1024;
@@ -164,28 +164,14 @@ fn inventory(directory: &Path, files: &BTreeMap<String, String>, has_receipt: bo
     Ok(())
 }
 
-fn verify(
-    directory: &Path,
-    binding: &AuthorizationBinding,
-    key: &[u8; 32],
-) -> Result<Option<(Kind, Files)>> {
-    if !check_directory(directory)? {
-        return Ok(None);
-    }
-    let Some(bytes) = read_artifact(&directory.join(RECEIPT), RECEIPT)? else {
-        return Ok(None);
-    };
-    ensure!(
-        read_artifact(&directory.join(PREPARED), PREPARED)?.as_deref() == Some(&*bytes),
-        "Secret-chat snapshot receipt does not match its prepared inventory"
-    );
-    let receipt: Receipt = strict_json::from_slice(&bytes)?;
+fn authenticate(bytes: &[u8], binding: &AuthorizationBinding, key: &[u8; 32]) -> Result<Receipt> {
+    let receipt: Receipt = strict_json::from_slice(bytes)?;
     let saved = &receipt.inventory;
     mac(saved, key)?
         .verify_slice(&receipt.mac)
         .context("Secret-chat snapshot receipt authentication failed")?;
     ensure!(
-        saved.version == 1 && saved.authorization == binding.digest(),
+        matches!(saved.version, 1 | 2) && saved.authorization == binding.digest(),
         "Secret-chat snapshot authorization does not match"
     );
     ensure!(
@@ -199,13 +185,37 @@ fn verify(
         },
         "Invalid secret-chat snapshot generation"
     );
+    ensure!(
+        saved.files.keys().all(|name| {
+            name == STORE
+                || SIDECARS.contains(&name.as_str())
+                || (saved.version == 2 && name == CONSUMER)
+        }),
+        "Unexpected secret-chat snapshot artifact"
+    );
+    Ok(receipt)
+}
+
+fn verify(
+    directory: &Path,
+    binding: &AuthorizationBinding,
+    key: &[u8; 32],
+) -> Result<Option<(Inventory, Files)>> {
+    if !check_directory(directory)? {
+        return Ok(None);
+    }
+    let Some(bytes) = read_artifact(&directory.join(RECEIPT), RECEIPT)? else {
+        return Ok(None);
+    };
+    ensure!(
+        read_artifact(&directory.join(PREPARED), PREPARED)?.as_deref() == Some(&*bytes),
+        "Secret-chat snapshot receipt does not match its prepared inventory"
+    );
+    let receipt = authenticate(&bytes, binding, key)?;
+    let saved = &receipt.inventory;
     inventory(directory, &saved.files, true)?;
     let mut files = Files::new();
     for (name, digest) in &saved.files {
-        ensure!(
-            name == STORE || SIDECARS.contains(&name.as_str()),
-            "Unexpected secret-chat snapshot artifact"
-        );
         let bytes = read_artifact(&directory.join(name), name)?
             .context("Secret-chat snapshot is incomplete")?;
         ensure!(
@@ -221,7 +231,7 @@ fn verify(
             .parent()
             .context("Invalid secret-chat snapshot path")?,
     )?;
-    Ok(Some((saved.kind, files)))
+    Ok(Some((receipt.inventory, files)))
 }
 
 fn publish(
@@ -238,8 +248,22 @@ fn publish(
         .iter()
         .map(|(name, bytes)| (name.clone(), hash(bytes)))
         .collect();
+    let prepared = directory.join(PREPARED);
+    let has_prepared = read_artifact(&prepared, PREPARED)?;
+    // Keep a complete old prepared plan byte-identical. Version 1 did not bind
+    // absent consumer input, so it cannot resume after such an input appears.
+    let version = if let Some(saved) = &has_prepared {
+        let saved = authenticate(saved, binding, key)?;
+        ensure!(
+            saved.inventory.version != 1 || !files.contains_key(CONSUMER),
+            "Interrupted version-1 secret-chat snapshot is incomplete: pending consumer input was not captured"
+        );
+        saved.inventory.version
+    } else {
+        2
+    };
     let inventory_record = Inventory {
-        version: 1,
+        version,
         authorization: binding.digest(),
         kind,
         source_generation: digests.get(STORE).cloned(),
@@ -255,8 +279,6 @@ fn publish(
     let manifest = serde_json::to_vec(&receipt)?;
     // Retain the authenticated inventory so resumption can prove that even absent
     // sidecars match the original write boundary.
-    let prepared = directory.join(PREPARED);
-    let has_prepared = read_artifact(&prepared, PREPARED)?;
     let digests = &receipt.inventory.files;
     inventory(directory, digests, false)?;
     if let Some(saved) = has_prepared {
@@ -313,7 +335,7 @@ pub(super) fn mark(
     let path = location(directory, binding);
     (|| {
         if let Some((saved, _)) = verify(&path, binding, key)? {
-            ensure!(saved == kind, "Conflicting secret-chat upgrade marker");
+            ensure!(saved.kind == kind, "Conflicting secret-chat upgrade marker");
             return Ok(());
         }
         publish(&path, binding, key, kind, &Files::new())
@@ -345,8 +367,8 @@ pub(super) fn capture(
 ) -> Result<CustodyUpgrade> {
     let path = location(directory, binding);
     (|| {
-        if let Some((kind, _)) = verify(&path, binding, key)? {
-            return Ok(match kind {
+        if let Some((saved, _)) = verify(&path, binding, key)? {
+            return Ok(match saved.kind {
                 Kind::Snapshot => CustodyUpgrade::Ready { snapshot: true },
                 Kind::Fresh => CustodyUpgrade::Fresh,
                 Kind::SourceMigration => CustodyUpgrade::Ready { snapshot: false },
@@ -361,74 +383,29 @@ pub(super) fn capture(
                 files.insert(suffix.to_owned(), Zeroizing::new(bytes));
             }
         }
+        let saved = files
+            .get(".migration.json")
+            .map(|raw| strict_json::from_slice::<super::Receipt>(raw))
+            .transpose()?;
+        if let Some(saved) = &saved {
+            let original = super::receipts::backup_label(saved)?;
+            if !saved.sha256.contains_key(&format!("{original}{CONSUMER}"))
+                && let Some(bytes) = read_independent_private(
+                    &directory.join(format!("{label}{CONSUMER}")),
+                    MAX_BYTES,
+                )?
+            {
+                files.insert(CONSUMER.to_owned(), Zeroizing::new(bytes));
+            }
+        }
+        if let Some(prepared) = read_artifact(&path.join(PREPARED), PREPARED)? {
+            let prepared = authenticate(&prepared, binding, key)?;
+            if prepared.inventory.version == 1 && prepared.inventory.kind == Kind::Snapshot {
+                recovery::require_complete_v1(directory, label, saved.as_ref())?;
+            }
+        }
         publish(&path, binding, key, Kind::Snapshot, &files)?;
         Ok(CustodyUpgrade::Ready { snapshot: true })
     })()
     .map_err(snapshot_error)
-}
-
-/// Recover a verified snapshot to a separate, empty root while the account is offline.
-/// This never rewinds live custody and never copies the storage key.
-pub fn restore_pre_upgrade_v2_snapshot(
-    root: &Path,
-    label: &str,
-    binding: &AuthorizationBinding,
-    recovery_root: &Path,
-) -> Result<()> {
-    crate::session::validate_label(label)?;
-    binding.validate()?;
-    let directory = super::custody_dir(root)?;
-    let destination = super::custody_dir(recovery_root)?;
-    ensure!(
-        fs::read_dir(recovery_root)?.next().is_none(),
-        "Secret-chat recovery root must be empty"
-    );
-    ensure!(
-        directory != destination && !destination.starts_with(&directory),
-        "Secret-chat recovery root must be separate"
-    );
-    let _account = migration_lock(&root.join(format!("{label}.session.lock")))?;
-    let _migration = migration_lock(&directory.join(format!("{label}.migrate.lock")))?;
-    let live = directory.join(format!("{label}{STORE}"));
-    super::check_store_paths(&live)?;
-    let _owner =
-        FileStorage::open(&live).context("Secret-chat custody is still active or unavailable")?;
-    let key = key_bytes(&directory.join(format!("{label}.store.key")), false)?;
-    let (kind, files) = verify(&location(&directory, binding), binding, &key)
-        .map_err(snapshot_error)?
-        .context(CustodyUpgradeRefusal::SnapshotUnverified)?;
-    ensure!(
-        kind == Kind::Snapshot,
-        "No pre-upgrade secret-chat snapshot exists"
-    );
-    // Authenticate and validate in staging before publishing a recovery directory.
-    let stage = tempfile::tempdir_in(recovery_root)?;
-    restrict(stage.path(), true)?;
-    let recovered = stage.path().join("secret-chats");
-    crate::secret::private_directory(&recovered)?;
-    for (name, bytes) in &files {
-        let target = recovered.join(format!("{label}{name}"));
-        write_atomic(&target, bytes, false)?;
-        ensure!(
-            read_independent_private(&target, limit(name))?.as_deref() == Some(bytes.as_slice()),
-            "Secret-chat recovery copy differs from its snapshot"
-        );
-    }
-    let recovered_store = recovered.join(format!("{label}{STORE}"));
-    let store = EncryptedIngressStorage::open(&recovered_store, *key, binding.clone(), MAX_BYTES)
-        .map_err(status::open_error)?;
-    ensure!(
-        store.load()?.is_some(),
-        "Secret-chat recovery store is empty"
-    );
-    drop(store);
-    fs::remove_file(recovered.join(format!("{label}{STORE}.lock")))?;
-    sync_directory(&recovered)?;
-    ensure!(
-        metadata(&destination)?.is_none(),
-        "Secret-chat recovery destination already exists"
-    );
-    fs::rename(&recovered, &destination)?;
-    sync_directory(recovery_root)?;
-    Ok(())
 }

@@ -95,6 +95,153 @@ fn clear_readonly(path: &Path) {
     }
 }
 
+fn pending_consumer(message_id: i64) -> Vec<u8> {
+    serde_json::to_vec(&json!({
+        "version":1,"chats":{"13":{"0":{
+            "seq_no":0,"committed_at":1700000000,
+            "message":{"message_id":message_id,"text":"pending consumer history",
+                "can_be_saved":true,"self_destructs_after_seconds":0},
+            "media_reference":null
+        }}}
+    }))
+    .unwrap()
+}
+
+fn imported_v2_fixture(pending: bool) -> V2 {
+    let (root, _) = fixture(&json!({
+        "chats":{"13":{
+            "id":13,"access_hash":31,"peer_user_id":43,"is_outbound":true,
+            "state":"ready","key":lowercase_hex(&[0x5a;256]),
+            "in_seq_no":0,"out_seq_no":0
+        }},
+        "in":{},"out":{},"settings":{}
+    }));
+    let custody = root.path().join("secret-chats");
+    let fixture = V2 { root, custody };
+    private_fixture_write(
+        &fixture.live("-history.json"),
+        br#"{"13":[{"message_id":321,"text":"retained native history"}]}"#,
+    );
+    drop(fixture.open(false).unwrap().unwrap());
+    for entry in fs::read_dir(fixture.snapshot()).unwrap() {
+        clear_readonly(&entry.unwrap().path());
+    }
+    fs::remove_dir_all(fixture.snapshot()).unwrap();
+    if pending {
+        private_fixture_write(&fixture.live("-consumer.json"), &pending_consumer(501));
+    }
+    fixture
+}
+
+fn supply_recovery_key(fixture: &V2, recovery: &Path, label: &str) {
+    let target = recovery
+        .join("secret-chats")
+        .join(format!("{label}.store.key"));
+    assert!(
+        !target.exists(),
+        "Snapshot recovery must never copy the storage key"
+    );
+    private_fixture_write(
+        &target,
+        &bytes(&fixture.custody.join(format!("{label}.store.key"))),
+    );
+}
+
+fn tree_fingerprint(
+    root: &Path,
+) -> std::collections::BTreeMap<std::path::PathBuf, (Option<String>, bool)> {
+    use sha2::{Digest, Sha256};
+    fn visit(
+        base: &Path,
+        path: &Path,
+        result: &mut std::collections::BTreeMap<std::path::PathBuf, (Option<String>, bool)>,
+    ) {
+        for entry in fs::read_dir(path).unwrap() {
+            let entry = entry.unwrap();
+            if entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.ends_with(".lock"))
+            {
+                continue;
+            }
+            let path = entry.path();
+            let metadata = fs::symlink_metadata(&path).unwrap();
+            assert!(!metadata.file_type().is_symlink());
+            let digest = if metadata.is_dir() {
+                visit(base, &path, result);
+                None
+            } else {
+                assert!(metadata.is_file());
+                Some(lowercase_hex(&Sha256::digest(bytes(&path))))
+            };
+            result.insert(
+                path.strip_prefix(base).unwrap().to_owned(),
+                (digest, metadata.permissions().readonly()),
+            );
+        }
+    }
+    let mut result = std::collections::BTreeMap::new();
+    visit(root, root, &mut result);
+    result
+}
+
+fn install_version_one_manifest(fixture: &V2, prepared_only: bool) {
+    use hmac::{Hmac, KeyInit, Mac};
+    #[derive(serde::Serialize)]
+    struct VersionOneInventory {
+        version: u32,
+        authorization: String,
+        kind: String,
+        source_generation: Option<String>,
+        files: std::collections::BTreeMap<String, String>,
+    }
+    #[derive(serde::Serialize)]
+    struct VersionOneReceipt {
+        inventory: VersionOneInventory,
+        mac: Vec<u8>,
+    }
+    let path = fixture.snapshot();
+    let saved: Value = serde_json::from_slice(&bytes(&path.join("receipt.json"))).unwrap();
+    let mut files: std::collections::BTreeMap<String, String> =
+        serde_json::from_value(saved["inventory"]["files"].clone()).unwrap();
+    files.remove("-consumer.json");
+    let pending = path.join("-consumer.json");
+    if pending.exists() {
+        clear_readonly(&pending);
+        fs::remove_file(pending).unwrap();
+    }
+    let inventory = VersionOneInventory {
+        version: 1,
+        authorization: binding().digest(),
+        kind: "snapshot".into(),
+        source_generation: files.get(STORE).cloned(),
+        files,
+    };
+    let key = bytes(&fixture.live(".store.key"));
+    let mut mac = Hmac::<sha2::Sha256>::new_from_slice(&key).unwrap();
+    mac.update(b"telegram-mcp/custody-upgrade/v080\0");
+    mac.update(&serde_json::to_vec(&inventory).unwrap());
+    let manifest = serde_json::to_vec(&VersionOneReceipt {
+        inventory,
+        mac: mac.finalize().into_bytes().to_vec(),
+    })
+    .unwrap();
+    for name in ["prepared.json", "receipt.json"] {
+        let target = path.join(name);
+        clear_readonly(&target);
+        fs::write(&target, &manifest).unwrap();
+        let mut permissions = fs::metadata(&target).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(target, permissions).unwrap();
+    }
+    if prepared_only {
+        let receipt = path.join("receipt.json");
+        clear_readonly(&receipt);
+        fs::remove_file(receipt).unwrap();
+    }
+}
+
 impl Drop for V2 {
     fn drop(&mut self) {
         fn writable_owned_files(directory: &Path) {
@@ -300,6 +447,297 @@ fn fresh_custody_marker_never_creates_a_rollback_snapshot() {
     let recovery = tempfile::tempdir_in(fixture.root.path()).unwrap();
     assert!(fixture.restore(recovery.path()).is_err());
     assert!(!recovery.path().join("secret-chats").exists());
+}
+
+#[test]
+fn snapshot_restore_without_legacy_receipt_reopens_in_one_call() {
+    let fixture = V2::existing();
+    let original = bytes(&fixture.live(STORE));
+    drop(fixture.open(false).unwrap().unwrap());
+    assert!(!fixture.snapshot().join(".migration.json").exists());
+    let recovery = tempfile::tempdir_in(fixture.root.path()).unwrap();
+    fixture.restore(recovery.path()).unwrap();
+    supply_recovery_key(&fixture, recovery.path(), LABEL);
+    let store = open_store_with_legacy(recovery.path(), LABEL, &binding(), None, false)
+        .unwrap()
+        .unwrap();
+    assert!(store.load().unwrap().unwrap().chats.is_empty());
+    drop(store);
+    assert_eq!(
+        bytes(
+            &recovery
+                .path()
+                .join("secret-chats")
+                .join(format!("{LABEL}{STORE}"))
+        ),
+        original
+    );
+    assert_eq!(bytes(&fixture.live(STORE)), original);
+    assert!(
+        !recovery
+            .path()
+            .join("secret-chats")
+            .join("legacy-backups")
+            .exists()
+    );
+}
+
+#[test]
+fn snapshot_restore_preserves_original_backup_names_after_label_rename() {
+    let fixture = imported_v2_fixture(false);
+    drop(fixture.open(false).unwrap().unwrap());
+    let saved: Value = serde_json::from_slice(&bytes(&fixture.live(".migration.json"))).unwrap();
+    let backup = saved["backup"].as_str().unwrap();
+    let renamed = "renamed";
+    for entry in fs::read_dir(&fixture.custody).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name();
+        let Some(suffix) = name.to_str().unwrap().strip_prefix(LABEL) else {
+            continue;
+        };
+        assert!(entry.file_type().unwrap().is_file());
+        fs::rename(
+            entry.path(),
+            fixture.custody.join(format!("{renamed}{suffix}")),
+        )
+        .unwrap();
+    }
+    let recovery = tempfile::tempdir_in(fixture.root.path()).unwrap();
+    let before = tree_fingerprint(&fixture.custody);
+    restore_pre_upgrade_v2_snapshot(fixture.root.path(), renamed, &binding(), recovery.path())
+        .unwrap();
+    let recovered = recovery.path().join("secret-chats");
+    assert_eq!(
+        bytes(&recovered.join(format!("{renamed}.migration.json"))),
+        bytes(&fixture.custody.join(format!("{renamed}.migration.json")))
+    );
+    let retained = recovered.join("legacy-backups").join(backup);
+    for (name, expected) in saved["sha256"].as_object().unwrap() {
+        use sha2::{Digest, Sha256};
+        assert_eq!(
+            lowercase_hex(&Sha256::digest(bytes(&retained.join(name)))),
+            expected.as_str().unwrap()
+        );
+        assert!(
+            fs::metadata(retained.join(name))
+                .unwrap()
+                .permissions()
+                .readonly()
+        );
+    }
+    assert!(retained.join(LABEL).exists());
+    assert!(!retained.join(renamed).exists());
+    supply_recovery_key(&fixture, recovery.path(), renamed);
+    drop(
+        open_store_with_legacy(recovery.path(), renamed, &binding(), None, false)
+            .unwrap()
+            .unwrap(),
+    );
+    assert_eq!(tree_fingerprint(&fixture.custody), before);
+}
+
+#[test]
+fn snapshot_restore_refuses_missing_tampered_or_aliased_legacy_backups_before_publication() {
+    for problem in ["missing", "tampered", "hard link"] {
+        let fixture = imported_v2_fixture(false);
+        drop(fixture.open(false).unwrap().unwrap());
+        let saved: Value =
+            serde_json::from_slice(&bytes(&fixture.live(".migration.json"))).unwrap();
+        let source = fixture
+            .custody
+            .join("legacy-backups")
+            .join(saved["backup"].as_str().unwrap())
+            .join(LABEL);
+        match problem {
+            "missing" => {
+                clear_readonly(&source);
+                fs::remove_file(&source).unwrap();
+            }
+            "tampered" => {
+                clear_readonly(&source);
+                fs::write(&source, b"different retained source").unwrap();
+                let mut permissions = fs::metadata(&source).unwrap().permissions();
+                permissions.set_readonly(true);
+                fs::set_permissions(&source, permissions).unwrap();
+            }
+            "hard link" => {
+                fs::hard_link(&source, fixture.root.path().join("source-alias")).unwrap();
+            }
+            _ => unreachable!(),
+        }
+        let recovery = tempfile::tempdir_in(fixture.root.path()).unwrap();
+        let before = tree_fingerprint(fixture.root.path());
+        for _ in 0..2 {
+            assert!(fixture.restore(recovery.path()).is_err(), "{problem}");
+            assert!(
+                fs::read_dir(recovery.path()).unwrap().next().is_none(),
+                "{problem}"
+            );
+            assert_eq!(tree_fingerprint(fixture.root.path()), before, "{problem}");
+        }
+    }
+}
+
+#[test]
+fn version_one_snapshots_and_unchanged_preparations_remain_recoverable() {
+    let legacy =
+        LegacyAuthorizationBinding::from_session_parts(17, 123, 2, "migration-test").unwrap();
+    for (prepared_only, stale_receipt) in
+        [(false, false), (true, false), (false, true), (true, true)]
+    {
+        let fixture = imported_v2_fixture(false);
+        if stale_receipt {
+            let path = fixture.live(".migration.json");
+            let mut saved: Value = serde_json::from_slice(&bytes(&path)).unwrap();
+            saved["authorization"] = json!(legacy.fingerprint());
+            private_fixture_write(&path, &serde_json::to_vec(&saved).unwrap());
+        }
+        let open = |root: &Path| {
+            open_store_with_legacy(
+                root,
+                LABEL,
+                &binding(),
+                stale_receipt.then_some(&legacy),
+                false,
+            )
+        };
+        drop(open(fixture.root.path()).unwrap().unwrap());
+        install_version_one_manifest(&fixture, prepared_only);
+        let prepared = bytes(&fixture.snapshot().join("prepared.json"));
+        let original = bytes(&fixture.live(STORE));
+        let captured_receipt = bytes(&fixture.snapshot().join(".migration.json"));
+        if prepared_only {
+            // A real interrupted preparation still has the captured receipt. The
+            // successful fixture setup above already normalized the live copy.
+            private_fixture_write(&fixture.live(".migration.json"), &captured_receipt);
+            drop(open(fixture.root.path()).unwrap().unwrap());
+            assert_eq!(bytes(&fixture.live(STORE)), original);
+        }
+        let recovery = tempfile::tempdir_in(fixture.root.path()).unwrap();
+        fixture.restore(recovery.path()).unwrap();
+        assert_eq!(
+            bytes(
+                &recovery
+                    .path()
+                    .join("secret-chats")
+                    .join(format!("{LABEL}.migration.json"))
+            ),
+            captured_receipt
+        );
+        supply_recovery_key(&fixture, recovery.path(), LABEL);
+        drop(open(recovery.path()).unwrap().unwrap());
+        assert_eq!(bytes(&fixture.snapshot().join("prepared.json")), prepared);
+        assert_eq!(bytes(&fixture.snapshot().join("receipt.json")), prepared);
+        assert_eq!(bytes(&fixture.live(STORE)), original);
+    }
+}
+
+#[test]
+fn version_one_snapshots_refuse_uncaptured_consumer_recovery() {
+    for indication in [
+        "live source",
+        "later receipt",
+        "unfinished preparation",
+        "unfinished preparation with retained input only",
+    ] {
+        let fixture = imported_v2_fixture(indication != "unfinished preparation");
+        drop(fixture.open(false).unwrap().unwrap());
+        let unfinished = indication.starts_with("unfinished preparation");
+        install_version_one_manifest(&fixture, unfinished);
+        if indication == "later receipt" {
+            fs::remove_file(fixture.live("-consumer.json")).unwrap();
+        } else if indication == "unfinished preparation" {
+            private_fixture_write(&fixture.live("-consumer.json"), &pending_consumer(501));
+        } else if unfinished {
+            // Model an import interrupted after retaining the consumer backup but
+            // before publishing native sidecars or the updated migration receipt.
+            fs::remove_file(fixture.live("-consumer.json")).unwrap();
+            for suffix in [
+                ".history.v1.json",
+                ".media.v1.json",
+                ".archive.v1.json",
+                ".migration.json",
+            ] {
+                let captured = fixture.snapshot().join(suffix);
+                let live = fixture.live(suffix);
+                if captured.is_file() {
+                    private_fixture_write(&live, &bytes(&captured));
+                } else if live.is_file() {
+                    fs::remove_file(live).unwrap();
+                }
+            }
+        }
+        let recovery = tempfile::tempdir_in(fixture.root.path()).unwrap();
+        let before = tree_fingerprint(fixture.root.path());
+        if unfinished {
+            assert!(
+                fixture.open(false).is_err(),
+                "An old prepared plan must not omit a now-pending input"
+            );
+        } else {
+            let error = fixture.restore(recovery.path()).expect_err(
+                "An old snapshot cannot recover a consumer input it never authenticated",
+            );
+            assert!(
+                format!("{error:#}")
+                    .to_ascii_lowercase()
+                    .contains("incomplete")
+            );
+        }
+        assert!(fs::read_dir(recovery.path()).unwrap().next().is_none());
+        assert_eq!(
+            tree_fingerprint(fixture.root.path()),
+            before,
+            "{indication}"
+        );
+    }
+}
+
+#[test]
+fn snapshot_restore_uses_captured_pending_consumer_after_source_changes() {
+    for pending in [false, true] {
+        let fixture = imported_v2_fixture(pending);
+        let captured = pending.then(|| bytes(&fixture.live("-consumer.json")));
+        drop(fixture.open(false).unwrap().unwrap());
+        let manifest: Value =
+            serde_json::from_slice(&bytes(&fixture.snapshot().join("receipt.json"))).unwrap();
+        assert_eq!(manifest["inventory"]["version"], 2);
+        assert_eq!(
+            manifest["inventory"]["files"]
+                .get("-consumer.json")
+                .is_some(),
+            pending
+        );
+        private_fixture_write(&fixture.live("-consumer.json"), &pending_consumer(502));
+        let recovery = tempfile::tempdir_in(fixture.root.path()).unwrap();
+        let before = tree_fingerprint(&fixture.custody);
+        fixture.restore(recovery.path()).unwrap();
+        let recovered = recovery.path().join("secret-chats");
+        let consumer_path = recovered.join(format!("{LABEL}-consumer.json"));
+        if let Some(captured) = captured {
+            assert_eq!(bytes(&consumer_path), captured);
+        } else {
+            assert!(!consumer_path.exists());
+        }
+        supply_recovery_key(&fixture, recovery.path(), LABEL);
+        drop(
+            open_store_with_legacy(recovery.path(), LABEL, &binding(), None, false)
+                .unwrap()
+                .unwrap(),
+        );
+        let history: Value =
+            serde_json::from_slice(&bytes(&recovered.join(format!("{LABEL}.history.v1.json"))))
+                .unwrap();
+        let mut ids: Vec<_> = history["13"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["message_id"].as_i64().unwrap())
+            .collect();
+        ids.sort_unstable();
+        assert_eq!(ids, if pending { vec![321, 501] } else { vec![321] });
+        assert_eq!(tree_fingerprint(&fixture.custody), before);
+    }
 }
 
 #[test]

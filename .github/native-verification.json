@@ -66,7 +66,14 @@
       "server::tests::account_health::custody_startup_refusal_returns_redacted_status_without_dispatch",
       "secret::runtime::calls::upgrade_tests::backend_status_tracks_auto_save_configuration_across_reopen",
       "secret::runtime::calls::upgrade_tests::backend_status_propagates_unreadable_archive_configuration",
-      "rust_secret_migration::v080::snapshot_restore_preserves_pending_consumer_and_native_history"
+      "rust_secret_migration::v080::snapshot_restore_preserves_pending_consumer_and_native_history",
+      "rust_secret_migration::v080::snapshot_restore_without_legacy_receipt_reopens_in_one_call",
+      "rust_secret_migration::v080::snapshot_restore_preserves_original_backup_names_after_label_rename",
+      "rust_secret_migration::v080::snapshot_restore_refuses_missing_tampered_or_aliased_legacy_backups_before_publication",
+      "rust_secret_migration::v080::version_one_snapshots_and_unchanged_preparations_remain_recoverable",
+      "rust_secret_migration::v080::version_one_snapshots_refuse_uncaptured_consumer_recovery",
+      "rust_secret_migration::v080::snapshot_restore_uses_captured_pending_consumer_after_source_changes",
+      "secret::migration::snapshot::recovery::tests::cleanup_removes_only_unpublished_readonly_recovery_files"
     ],
     "filesystem_boundaries": [
       "symlink_escape_for_existing_and_new_files_is_rejected",
@@ -79,7 +86,14 @@
       "rust_secret_migration::v080::snapshot_refuses_hard_link_conflict_and_tampered_receipt_without_rewriting_live",
       "rust_secret_migration::v080::rejects_duplicate_sidecar_and_migration_receipt_before_snapshot",
       "rust_secret_migration::v080::rejects_ambiguous_legacy_json_before_creating_store_key",
-      "rust_secret_migration::v080::snapshot_restore_preserves_pending_consumer_and_native_history"
+      "rust_secret_migration::v080::snapshot_restore_preserves_pending_consumer_and_native_history",
+      "rust_secret_migration::v080::snapshot_restore_without_legacy_receipt_reopens_in_one_call",
+      "rust_secret_migration::v080::snapshot_restore_preserves_original_backup_names_after_label_rename",
+      "rust_secret_migration::v080::snapshot_restore_refuses_missing_tampered_or_aliased_legacy_backups_before_publication",
+      "rust_secret_migration::v080::version_one_snapshots_and_unchanged_preparations_remain_recoverable",
+      "rust_secret_migration::v080::version_one_snapshots_refuse_uncaptured_consumer_recovery",
+      "rust_secret_migration::v080::snapshot_restore_uses_captured_pending_consumer_after_source_changes",
+      "secret::migration::snapshot::recovery::tests::cleanup_removes_only_unpublished_readonly_recovery_files"
     ],
     "human_approval": [
       "caller_confirmation_bool_cannot_approve",

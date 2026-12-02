@@ -82,6 +82,7 @@
     "src/secret/migration/locks.rs": "Native secret-chat migration lock validation and lease safeguards; full file retained as migration core.",
     "src/secret/migration/receipts.rs": "Native Secret Chat runtime acceptance, history, receipt, and migration module; full file retained.",
     "src/secret/migration/snapshot.rs": "Native secret-chat pre-upgrade snapshots, verification receipts, and offline restore; full file retained as migration core.",
+    "src/secret/migration/snapshot/recovery.rs": "Native offline recovery split from measured migration/snapshot.rs, including authenticated original-backup reconstruction and pending consumer preservation; full file retained as migration core.",
     "src/secret/migration/status.rs": "Native secret-chat custody upgrade results and redacted refusal classification; full file retained as migration core.",
     "src/secret/migration/strict_json.rs": "Native secret-chat legacy metadata parser that rejects ambiguous JSON; full file retained as migration core.",
     "src/secret/mod.rs": "Native secret-chat module root and shared path/identity helpers corresponding to legacy measured telegram_mcp.secret_common contracts; full file retained.",

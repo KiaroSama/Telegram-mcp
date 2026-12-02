@@ -667,11 +667,11 @@ impl SecretRuntime {
 
     fn backend_status(
         label: &str,
-        _history: &SecretHistory,
+        history: &SecretHistory,
         upgrade: crate::secret::CustodyUpgrade,
     ) -> Result<Value> {
         Ok(
-            json!({"account":label,"mode":"ingress","ready":true,"durable_ingress":true,"auto_save_folder":null,"custody_upgrade":upgrade.json()}),
+            json!({"account":label,"mode":"ingress","ready":true,"durable_ingress":true,"auto_save_folder":history.auto_save_folder()?,"custody_upgrade":upgrade.json()}),
         )
     }
 }

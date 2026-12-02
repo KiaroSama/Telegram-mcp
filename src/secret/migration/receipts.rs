@@ -5,7 +5,7 @@ use std::fs::File;
 #[cfg(windows)]
 use std::fs::OpenOptions;
 
-pub(super) fn validate_backup<'a>(base: &Path, receipt: &'a Receipt) -> Result<&'a str> {
+pub(super) fn backup_label(receipt: &Receipt) -> Result<&str> {
     // Account renames leave the original label in the receipt and backup.
     let (label, timestamp) = receipt
         .backup
@@ -20,12 +20,25 @@ pub(super) fn validate_backup<'a>(base: &Path, receipt: &'a Receipt) -> Result<&
         "Invalid migration backup timestamp"
     );
     ensure!(
-        metadata(base)?.is_some_and(|m| m.is_dir()),
-        "Secret-chat backup directory is unavailable"
-    );
-    ensure!(
         receipt.sha256.contains_key(label),
         "Secret-chat backup has no legacy store checksum"
+    );
+    for name in receipt.sha256.keys() {
+        ensure!(
+            SOURCES
+                .iter()
+                .any(|suffix| *name == format!("{label}{suffix}")),
+            "Invalid migration backup filename"
+        );
+    }
+    Ok(label)
+}
+
+pub(super) fn validate_backup<'a>(base: &Path, receipt: &'a Receipt) -> Result<&'a str> {
+    let label = backup_label(receipt)?;
+    ensure!(
+        metadata(base)?.is_some_and(|m| m.is_dir()),
+        "Secret-chat backup directory is unavailable"
     );
     let directory = base.join(&receipt.backup);
     ensure!(
@@ -33,12 +46,6 @@ pub(super) fn validate_backup<'a>(base: &Path, receipt: &'a Receipt) -> Result<&
         "Secret-chat backup is not a regular directory"
     );
     for (name, expected) in &receipt.sha256 {
-        ensure!(
-            SOURCES
-                .iter()
-                .any(|suffix| *name == format!("{label}{suffix}")),
-            "Invalid migration backup filename"
-        );
         let path = directory.join(name);
         let bytes = Zeroizing::new(
             read_private(&path, MAX_BYTES)?.context("Secret-chat backup is incomplete")?,
