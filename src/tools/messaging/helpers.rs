@@ -1,5 +1,5 @@
 use crate::{args, backend::Telegram};
-use anyhow::{Result, anyhow, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde_json::{Value, json};
 
 pub fn validate_typing(a: &Value) -> Result<(f64, Option<i64>)> {

@@ -96,6 +96,7 @@ fn consumer_receipts_are_validated_before_publication_and_deduplicated_on_restar
     fs::write(&source, consumer.to_string()).unwrap();
     assert!(migrate_legacy(dir.path(), LABEL, &binding()).is_err());
     consumer["chats"]["12"]["0"]["media_reference"] = media.clone();
+    consumer["chats"]["12"]["0"]["committed_at"] = json!(100.0625);
     let valid = serde_json::to_vec(&consumer).unwrap();
     fs::write(&source, &valid).unwrap();
     for _ in 0..2 {
@@ -107,10 +108,12 @@ fn consumer_receipts_are_validated_before_publication_and_deduplicated_on_restar
         let history = read(".history.v1.json");
         assert_eq!(history["12"].as_array().unwrap().len(), 1);
         assert_eq!(history["12"][0]["message_id"], 42);
+        assert_eq!(history["12"][0]["date"], "1970-01-01T00:01:40.062500+00:00");
         assert!(history["12"][0].get("private").is_none());
         let refs = read(".media.v1.json");
         assert_eq!(refs["12"].as_object().unwrap().len(), 1);
         assert_eq!(refs["12"]["42"]["reference"], media);
+        assert_eq!(refs["12"]["42"]["received_at"], history["12"][0]["date"]);
         let receipts = read(".archive.v1.json");
         assert_eq!(receipts["delivery_receipts"]["12:0"], 42);
         assert_eq!(receipts["delivery_receipts"]["12:1"], 42);

@@ -239,7 +239,8 @@ fn import_consumer(
                 (delivery.committed_at.fract() * 1e9) as i32,
             )
             .context("Invalid legacy consumer timestamp")?;
-            row["date"] = json!(crate::time::format_utc_rfc3339(date));
+            let date = crate::time::format_utc_rfc3339(date);
+            row["date"] = json!(date);
             row["consumer_committed_at"] = json!(delivery.committed_at);
             row["date_basis"] = json!("consumer_commit");
             if !delivery.media_reference.is_null() {
