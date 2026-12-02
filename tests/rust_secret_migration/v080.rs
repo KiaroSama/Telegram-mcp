@@ -97,13 +97,45 @@ fn clear_readonly(path: &Path) {
 
 impl Drop for V2 {
     fn drop(&mut self) {
-        if let Ok(entries) = fs::read_dir(self.snapshot()) {
+        fn writable_owned_files(directory: &Path) {
+            let Ok(entries) = fs::read_dir(directory) else {
+                return;
+            };
             for entry in entries.flatten() {
-                if entry.file_type().is_ok_and(|kind| kind.is_file()) {
-                    clear_readonly(&entry.path());
+                let Ok(metadata) = fs::symlink_metadata(entry.path()) else {
+                    continue;
+                };
+                if metadata.file_type().is_symlink() {
+                    continue;
+                }
+                #[cfg(windows)]
+                {
+                    use std::os::windows::fs::MetadataExt;
+                    if metadata.file_attributes() & 0x400 != 0 {
+                        continue;
+                    }
+                }
+                if metadata.is_dir() {
+                    writable_owned_files(&entry.path());
+                } else if metadata.is_file() {
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        let _ =
+                            fs::set_permissions(entry.path(), fs::Permissions::from_mode(0o600));
+                    }
+                    #[cfg(windows)]
+                    {
+                        let mut permissions = metadata.permissions();
+                        permissions.set_readonly(false);
+                        let _ = fs::set_permissions(entry.path(), permissions);
+                    }
                 }
             }
         }
+        // Recovery now includes readonly backup files in nested fixture directories.
+        // Only this temporary fixture is owned; never follow its link candidates.
+        writable_owned_files(self.root.path());
     }
 }
 
@@ -152,6 +184,110 @@ fn snapshot_captures_original_v2_and_sidecars_then_restores_offline() {
     }
     assert!(!recovered.join(format!("{LABEL}.store.key")).exists());
     assert_eq!(bytes(&fixture.live(STORE)), current);
+
+    // The operator supplies the retained key separately; recovery never exports it.
+    // A raw encrypted-store open is insufficient when the restored receipt still
+    // requires its checksum-bound legacy backups at the application boundary.
+    private_fixture_write(
+        &recovered.join(format!("{LABEL}.store.key")),
+        &bytes(&fixture.live(".store.key")),
+    );
+    let reopened = open_store_with_legacy(recovery.path(), LABEL, &binding(), None, false)
+        .expect("A restored snapshot must reopen through the application migration boundary")
+        .expect("The restored encrypted store must remain present");
+    assert_eq!(
+        serde_json::to_value(reopened.load().unwrap().unwrap()).unwrap(),
+        serde_json::to_value(state).unwrap(),
+    );
+}
+
+#[test]
+fn snapshot_restore_preserves_pending_consumer_and_native_history() {
+    let source = json!({
+        "chats":{"13":{
+            "id":13,"access_hash":31,"peer_user_id":43,"is_outbound":true,
+            "state":"ready","key":lowercase_hex(&[0x5a;256]),
+            "in_seq_no":0,"out_seq_no":0
+        }},
+        "in":{},"out":{},"settings":{}
+    });
+    let (root, _) = fixture(&source);
+    let custody = root.path().join("secret-chats");
+    let fixture = V2 { root, custody };
+    private_fixture_write(
+        &fixture.live("-history.json"),
+        br#"{"13":[{"message_id":321,"text":"retained native history"}]}"#,
+    );
+    let store = fixture.open(false).unwrap().unwrap();
+    let expected_state = serde_json::to_value(store.load().unwrap().unwrap()).unwrap();
+    drop(store);
+    for entry in fs::read_dir(fixture.snapshot()).unwrap() {
+        clear_readonly(&entry.unwrap().path());
+    }
+    fs::remove_dir_all(fixture.snapshot()).unwrap();
+
+    // This input is pending at the snapshot boundary, before apply_upgrade imports it.
+    let consumer = serde_json::to_vec(&json!({
+        "version":1,"chats":{"13":{"0":{
+            "seq_no":0,"committed_at":1700000000,
+            "message":{"message_id":501,"text":"pending consumer history",
+                "can_be_saved":true,"self_destructs_after_seconds":0},
+            "media_reference":null
+        }}}
+    }))
+    .unwrap();
+    private_fixture_write(&fixture.live("-consumer.json"), &consumer);
+    drop(fixture.open(false).unwrap().unwrap());
+    let captured_receipt: Value =
+        serde_json::from_slice(&bytes(&fixture.snapshot().join(".migration.json"))).unwrap();
+    assert!(
+        captured_receipt["sha256"]
+            .get(format!("{LABEL}-consumer.json"))
+            .is_none()
+    );
+    let live_ciphertext = bytes(&fixture.live(STORE));
+    let captured_ciphertext = bytes(&fixture.snapshot().join(STORE));
+    let recovery = tempfile::tempdir_in(fixture.root.path()).unwrap();
+    fixture.restore(recovery.path()).unwrap();
+    let recovered = recovery.path().join("secret-chats");
+    assert!(!recovered.join(format!("{LABEL}.store.key")).exists());
+    private_fixture_write(
+        &recovered.join(format!("{LABEL}.store.key")),
+        &bytes(&fixture.live(".store.key")),
+    );
+    let store = open_store_with_legacy(recovery.path(), LABEL, &binding(), None, false)
+        .expect("Recovery must preserve the pending consumer input needed by application reopen")
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(store.load().unwrap().unwrap()).unwrap(),
+        expected_state
+    );
+    drop(store);
+    let history_path = recovered.join(format!("{LABEL}.history.v1.json"));
+    let history: Value = serde_json::from_slice(&bytes(&history_path)).unwrap();
+    let mut ids: Vec<_> = history["13"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["message_id"].as_i64().unwrap())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, vec![321, 501]);
+    let before_reopen = [
+        STORE,
+        ".history.v1.json",
+        ".media.v1.json",
+        ".archive.v1.json",
+        ".migration.json",
+    ]
+    .map(|suffix| (suffix, bytes(&recovered.join(format!("{LABEL}{suffix}")))));
+    drop(open_store_with_legacy(recovery.path(), LABEL, &binding(), None, false).unwrap());
+    for (suffix, before) in before_reopen {
+        assert_eq!(bytes(&recovered.join(format!("{LABEL}{suffix}"))), before);
+    }
+    assert_eq!(bytes(&fixture.live(STORE)), live_ciphertext);
+    assert_eq!(bytes(&fixture.snapshot().join(STORE)), captured_ciphertext);
+    assert_eq!(bytes(&fixture.live("-consumer.json")), consumer);
 }
 
 #[test]

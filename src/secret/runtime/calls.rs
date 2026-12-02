@@ -81,9 +81,11 @@ impl SecretRuntime {
             "secret_chat_status"
                 if args["chat_id"].is_null() && args["secret_chat_id"].is_null() =>
             {
-                Ok(self.backend_status())
+                Self::backend_status(&self.label, &self.history, self.upgrade)
             }
-            "get_secret_backend_status" => Ok(self.backend_status()),
+            "get_secret_backend_status" => {
+                Self::backend_status(&self.label, &self.history, self.upgrade)
+            }
             "configure_secret_backend" => {
                 let mode = args["mode"].as_str().unwrap_or("ingress");
                 ensure!(
@@ -111,7 +113,7 @@ impl SecretRuntime {
                         "Changing the running strong-ingress limit {key} is unsupported"
                     );
                 }
-                let mut status = self.backend_status();
+                let mut status = Self::backend_status(&self.label, &self.history, self.upgrade)?;
                 if mode == "normal" {
                     status["unchanged"] = json!(true);
                     status["note"] = json!("The native backend keeps durable ingress enabled");
@@ -663,8 +665,14 @@ impl SecretRuntime {
         Ok(())
     }
 
-    fn backend_status(&self) -> Value {
-        json!({"account":self.label,"mode":"ingress","ready":true,"durable_ingress":true,"auto_save_folder":null,"custody_upgrade":self.upgrade.json()})
+    fn backend_status(
+        label: &str,
+        _history: &SecretHistory,
+        upgrade: crate::secret::CustodyUpgrade,
+    ) -> Result<Value> {
+        Ok(
+            json!({"account":label,"mode":"ingress","ready":true,"durable_ingress":true,"auto_save_folder":null,"custody_upgrade":upgrade.json()}),
+        )
     }
 }
 

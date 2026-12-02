@@ -63,7 +63,10 @@
       "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
       "rust_secret_migration::v080::snapshot_captures_original_v2_and_sidecars_then_restores_offline",
       "rust_secret_migration::v080::two_key_buffered_gaps_require_authenticated_provenance_in_v1_and_v2",
-      "server::tests::account_health::custody_startup_refusal_returns_redacted_status_without_dispatch"
+      "server::tests::account_health::custody_startup_refusal_returns_redacted_status_without_dispatch",
+      "secret::runtime::calls::upgrade_tests::backend_status_tracks_auto_save_configuration_across_reopen",
+      "secret::runtime::calls::upgrade_tests::backend_status_propagates_unreadable_archive_configuration",
+      "rust_secret_migration::v080::snapshot_restore_preserves_pending_consumer_and_native_history"
     ],
     "filesystem_boundaries": [
       "symlink_escape_for_existing_and_new_files_is_rejected",
@@ -75,7 +78,8 @@
       "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
       "rust_secret_migration::v080::snapshot_refuses_hard_link_conflict_and_tampered_receipt_without_rewriting_live",
       "rust_secret_migration::v080::rejects_duplicate_sidecar_and_migration_receipt_before_snapshot",
-      "rust_secret_migration::v080::rejects_ambiguous_legacy_json_before_creating_store_key"
+      "rust_secret_migration::v080::rejects_ambiguous_legacy_json_before_creating_store_key",
+      "rust_secret_migration::v080::snapshot_restore_preserves_pending_consumer_and_native_history"
     ],
     "human_approval": [
       "caller_confirmation_bool_cannot_approve",
