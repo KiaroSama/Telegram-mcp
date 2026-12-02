@@ -256,20 +256,25 @@ impl Mcp {
             {
                 Ok(slot) => Some(slot),
                 Err(err) => {
-                    if matches!(name, "get_secret_backend_status" | "check_secret_custody")
-                        && let Some(refusal) = err
-                            .chain()
-                            .find_map(|cause| cause.downcast_ref::<CustodyUpgradeRefusal>())
-                            // Anyhow keeps typed context out of the standard error chain.
-                            .or_else(|| err.downcast_ref::<CustodyUpgradeRefusal>())
-                    {
+                    let refusal =
+                        if matches!(name, "get_secret_backend_status" | "check_secret_custody") {
+                            err.chain()
+                                .find_map(|cause| cause.downcast_ref::<CustodyUpgradeRefusal>())
+                                // Anyhow keeps typed context out of the standard error chain.
+                                .or_else(|| err.downcast_ref::<CustodyUpgradeRefusal>())
+                                .copied()
+                        } else {
+                            None
+                        };
+                    if let Some(refusal) = refusal {
+                        drop(err);
                         self.runtime.guard.check_approval_channel(&args)?;
                         self.runtime
                             .policy
                             .check(name, &args, &LocalApi(self.clone()))
                             .await?;
                         // Custody never opened, so report only the typed reason and do not dispatch.
-                        let upgrade = CustodyUpgrade::Blocked(*refusal).json();
+                        let upgrade = CustodyUpgrade::Blocked(refusal).json();
                         return Ok(if name == "get_secret_backend_status" {
                             json!({"account":account,"mode":"ingress","ready":false,"durable_ingress":false,"auto_save_folder":null,"custody_upgrade":upgrade})
                         } else {
