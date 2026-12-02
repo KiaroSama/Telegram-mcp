@@ -3,7 +3,7 @@ mod receipts;
 use super::{MAX_BYTES, metadata, read_private, write_atomic};
 use crate::state::{FileAccess, State};
 use anyhow::{Context, Result, ensure};
-use kiaro_secret_chat::{
+use grammers_secret_chat::{
     enums::{DecryptedMessageAction, DecryptedMessageMedia, DocumentAttribute},
     manager::{Event, MessageReceived},
     media::MediaReference,
@@ -617,7 +617,7 @@ fn load(path: &Path) -> Result<Map<String, Value>> {
     let Some(bytes) = read_private(path, MAX_BYTES)? else {
         return Ok(Map::new());
     };
-    serde_json::from_slice(&bytes)
+    super::migration::strict_json::from_slice(&bytes)
         .map_err(|_| anyhow::anyhow!("Secret-chat history or media registry is not valid JSON"))
 }
 

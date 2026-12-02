@@ -65,7 +65,7 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
     for (index, name) in manifests.iter().enumerate() {
         let manifest = read_json(name);
         assert_eq!(manifest["name"], "telegram-operator", "{name}");
-        assert_eq!(manifest["version"], "1.6.0", "{name}");
+        assert_eq!(manifest["version"], "1.7.0", "{name}");
         for field in ["mcpServers", "logo", "icon", "composerIcon"] {
             assert!(manifest.get(field).is_none(), "{name}: {field}");
             assert!(
@@ -91,7 +91,7 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
             marketplace["plugins"][0]["name"], "telegram-operator",
             "{name}"
         );
-        assert_eq!(marketplace["plugins"][0]["version"], "1.6.0", "{name}");
+        assert_eq!(marketplace["plugins"][0]["version"], "1.7.0", "{name}");
         for object in [&marketplace, &marketplace["plugins"][0]] {
             for field in ["mcpServers", "logo", "icon", "composerIcon"] {
                 assert!(object.get(field).is_none(), "{name}: {field}");
@@ -100,7 +100,7 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
     }
     assert_eq!(
         read_json(".claude-plugin/marketplace.json")["metadata"]["version"],
-        "1.6.0"
+        "1.7.0"
     );
     for name in obsolete {
         let path = format!("telegram-operator/{name}");

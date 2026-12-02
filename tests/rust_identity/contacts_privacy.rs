@@ -2,6 +2,30 @@ use super::common::*;
 use serde_json::json;
 
 #[tokio::test]
+async fn contact_chat_results_require_whole_chats_and_proven_aliases() {
+    use telegram_mcp::server::access::AccessPolicy;
+    let api = Mock::new();
+    api.set_peer(
+        "@shared",
+        json!({"_":"inputPeerChannel","channel_id":"7","access_hash":"70"}),
+    );
+    let args = json!({"contact_id":8});
+    let policy = AccessPolicy::parse(Some("8,@shared,-9:5"))
+        .unwrap()
+        .scoped("get_contact_chats", &args, &api)
+        .await
+        .unwrap();
+    api.reply("messages.getPeerDialogs",json!({"dialogs":[{"_":"dialog","peer":{"_":"peerUser","user_id":"8"}},{"_":"dialog","peer":{"_":"peerUser","user_id":"99"}}]}));
+    api.reply("messages.getCommonChats",json!({"chats":[{"_":"channel","id":"7","title":"Shared"},{"_":"chat","id":"9","title":"Topic only","username":"shared"},{"_":"channel","id":"6","title":"Unrelated","username":"shared"}]}));
+    let mut out = run(&api, "get_contact_chats", args).await.unwrap();
+    policy.filter_for("get_contact_chats", &mut out).unwrap();
+    let rows = out["results"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["chat_id"], "8");
+    assert_eq!(rows[1]["chat_id"], "-1000000000007");
+}
+
+#[tokio::test]
 async fn direct_contact_chat_returns_normalized_rows_without_unrelated_raw_entities() {
     let m = Mock::new();
     m.reply(
@@ -24,6 +48,10 @@ async fn direct_contact_chat_returns_normalized_rows_without_unrelated_raw_entit
 #[tokio::test]
 async fn common_contact_chats_return_marked_group_ids() {
     let m = Mock::new();
+    m.reply(
+        "messages.getPeerDialogs",
+        json!({"dialogs":[{"_":"dialog","peer":{"_":"peerUser","user_id":"8"}}]}),
+    );
     m.reply("messages.getCommonChats",json!({"chats":[{"_":"channel","id":"7","title":"Shared"},{"_":"chat","id":"9","title":"Basic"}]}));
     let r = run(&m, "get_contact_chats", json!({"contact_id":8}))
         .await
@@ -127,6 +155,10 @@ async fn resolved_channel_cannot_be_added_as_contact() {
 #[tokio::test]
 async fn contact_chats_gets_direct_dialog_without_listing_every_dialog() {
     let m = Mock::new();
+    m.reply(
+        "messages.getPeerDialogs",
+        json!({"dialogs":[{"_":"dialog","peer":{"_":"peerUser","user_id":"8"}}]}),
+    );
     m.reply("messages.getCommonChats", json!({"chats":[]}));
     let r = run(&m, "get_contact_chats", json!({"contact_id":8}))
         .await

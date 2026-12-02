@@ -1,4 +1,4 @@
-use kiaro_secret_chat::{
+use grammers_secret_chat::{
     binding::AuthorizationBinding,
     custody::{CustodyLimits, CustodyStorage},
     ingress::EncryptedIngressStorage,
@@ -10,6 +10,8 @@ use telegram_mcp::secret::migrate_legacy;
 
 #[path = "rust_secret_migration/binding_upgrade.rs"]
 mod binding_upgrade;
+#[path = "rust_secret_migration/v080.rs"]
+mod v080;
 
 const LABEL: &str = "offline";
 
@@ -53,7 +55,7 @@ fn consumer_receipts_are_validated_before_publication_and_deduplicated_on_restar
     let source = custody.join("offline-consumer.json");
     let receipt = |seq, id, ttl, save| json!({"seq_no":seq,"message":{"message_id":id,"can_be_saved":save,"self_destructs_after_seconds":ttl,"text":"fixture","private":"never exposed"},"media_reference":null,"committed_at":100+seq});
     let mut consumer = json!({"version":1,"chats":{"12":{"0":receipt(0,42,0,true),"1":receipt(1,42,0,true),"2":receipt(2,43,1,true),"3":receipt(4,44,0,false)}}});
-    use kiaro_secret_chat::{
+    use grammers_secret_chat::{
         files::FileKey,
         media::{DocumentMediaInput, MediaKind, MediaReference, Metadata, document_media},
     };
@@ -310,7 +312,7 @@ fn renamed_migrated_account_reopens_without_changing_historical_backup() {
 #[test]
 fn multiple_chats_and_sidecars_survive_migration() {
     let burned = [0x5a; 256];
-    let fingerprint = kiaro_secret_chat::crypto::SharedKey::from_slice(&burned)
+    let fingerprint = grammers_secret_chat::crypto::SharedKey::from_slice(&burned)
         .unwrap()
         .fingerprint();
     let chat = |id| json!({"id":id,"access_hash":31,"peer_user_id":43,"is_outbound":true,"state":"ready","ttl":10,"layer":73,"wrapper_layer":46,"in_seq_no":4,"out_seq_no":5,"peer_in_seq_no":3,"key":{"__bytes__":"5a".repeat(burned.len())},"key_fingerprint":fingerprint});
@@ -379,8 +381,8 @@ fn multiple_chats_and_sidecars_survive_migration() {
 #[tokio::test]
 async fn migrated_store_accepts_a_baseline_on_the_original_unstarted_pool() {
     use grammers_mtsender::SenderPool;
+    use grammers_secret_chat::{custody::IngressLimits, ingress::DurableIngress};
     use grammers_session::{SessionData, storages::MemorySession, updates::MessageBoxes};
-    use kiaro_secret_chat::{custody::IngressLimits, ingress::DurableIngress};
     use std::sync::Arc;
     let (dir, _) = fixture(&json!({"chats":{},"in":{},"out":{},"settings":{}}));
     let store = migrate_legacy(dir.path(), LABEL, &binding())
@@ -535,7 +537,7 @@ async fn deleted_chat_export_requires_choices_and_resolves_the_supplied_user() {
 
 #[test]
 fn auth_key_tag_matches_grammers_client_vector_and_v2_reopen_is_idempotent() {
-    use kiaro_secret_chat::binding_migration::LegacyAuthorizationBinding;
+    use grammers_secret_chat::binding_migration::LegacyAuthorizationBinding;
     use sha1::{Digest, Sha1};
 
     let key: [u8; 256] = std::array::from_fn(|i| i as u8);
@@ -567,7 +569,7 @@ fn auth_key_tag_matches_grammers_client_vector_and_v2_reopen_is_idempotent() {
 
 #[test]
 fn interrupted_v1_receipt_resumes_to_v2_in_one_open() {
-    use kiaro_secret_chat::binding_migration::LegacyAuthorizationBinding;
+    use grammers_secret_chat::binding_migration::LegacyAuthorizationBinding;
     use sha1::{Digest, Sha1};
 
     for create in [false, true] {

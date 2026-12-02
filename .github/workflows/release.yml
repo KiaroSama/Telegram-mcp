@@ -99,16 +99,19 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $version -notcontains "host: $env:NATIVE_TARGET") {
             throw 'The Rust compiler host does not match the release target.'
           }
-          cargo build --locked --release --bins --target $env:NATIVE_TARGET
+          cargo build --locked --release --bin telegram-mcp --target $env:NATIVE_TARGET
           if ($LASTEXITCODE -ne 0) { throw 'The locked release build failed.' }
           $null = New-Item -ItemType Directory 'unsigned'
           $suffix = if ($IsWindows) { '.exe' } else { '' }
-          foreach ($name in @('telegram-mcp', 'emoji-studio', 'operator-plugin')) {
-            $binary = "./target/$env:NATIVE_TARGET/release/$name$suffix"
-            $help = (& $binary --help) -join "`n"
-            if ($LASTEXITCODE -ne 0 -or $help -notmatch '(?m)^Usage:') { throw "$name --help failed." }
-            Copy-Item -LiteralPath $binary -Destination 'unsigned'
+          $binary = Join-Path $env:GITHUB_WORKSPACE "target/$env:NATIVE_TARGET/release/telegram-mcp$suffix"
+          foreach ($subcommand in @('', 'emoji-studio', 'operator-plugin')) {
+            $smokeArgs = @(if ($subcommand) { $subcommand }; '--help')
+            $help = (& $binary @smokeArgs) -join "`n"
+            if ($LASTEXITCODE -ne 0 -or $help -notmatch '(?m)^Usage:') {
+              throw "telegram-mcp $smokeArgs failed for $env:NATIVE_TARGET."
+            }
           }
+          Copy-Item -LiteralPath $binary -Destination 'unsigned'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: telegram-mcp-unsigned-${{ matrix.platform }}
@@ -135,6 +138,16 @@ jobs:
         with:
           name: telegram-mcp-unsigned-${{ matrix.platform }}
           path: release-package/bin
+      - name: Verify the signing input contains one executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expected = if ($IsWindows) { 'telegram-mcp.exe' } else { 'telegram-mcp' }
+          $entries = @(Get-ChildItem -LiteralPath 'release-package/bin' -Force)
+          if ($entries.Count -ne 1 -or $entries[0].Name -cne $expected -or
+              $entries[0].PSIsContainer -or ($entries[0].Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "The signing input must contain exactly bin/$expected."
+          }
       - &verify-release-tag
         name: Verify the tag points to this workflow commit
         shell: bash
@@ -209,42 +222,40 @@ jobs:
               throw 'The signing PFX does not match the pinned publisher certificate.'
             }
             $untrustedRoot = [ComponentModel.Win32Exception]::new([int]0x800B0109).Message
-            foreach ($name in @('telegram-mcp', 'emoji-studio', 'operator-plugin')) {
-              $binary = "release-package/bin/$name.exe"
-              & $signtool sign /fd SHA256 /s My /sha1 $cert.Thumbprint /tr http://timestamp.digicert.com /td SHA256 $binary *> $null
-              if ($LASTEXITCODE -ne 0) { throw "Authenticode signing or timestamping failed: $name." }
-              $signature = Get-AuthenticodeSignature -LiteralPath $binary
-              $valid = $signature.Status -eq 'Valid' -or
-                ($signature.Status -eq 'UnknownError' -and $signature.StatusMessage -ceq $untrustedRoot)
-              if (-not $valid -or $signature.SignerCertificate.Thumbprint -ne $publisher.certificate_thumbprint -or
-                  -not $signature.TimeStamperCertificate) {
-                throw "Authenticode verification failed: $name ($($signature.Status)): $($signature.StatusMessage)"
-              }
-
-              $tampered = Join-Path $env:RUNNER_TEMP "tampered-$name.exe"
-              Copy-Item -LiteralPath $binary -Destination $tampered
-              try {
-                $stream = [IO.File]::Open($tampered, 'Open', 'ReadWrite')
-                try {
-                  $reader = [IO.BinaryReader]::new($stream)
-                  $stream.Position = 0x3c
-                  $peOffset = $reader.ReadUInt32()
-                  $stream.Position = $peOffset + 20
-                  $optionalHeaderSize = $reader.ReadUInt16()
-                  # PointerToRawData in the first PE section header locates a hashed byte.
-                  $stream.Position = $peOffset + 24 + $optionalHeaderSize + 20
-                  $offset = $reader.ReadUInt32()
-                  if ($offset -eq 0 -or $offset -ge $stream.Length) { throw "Invalid PE section offset: $name." }
-                  $stream.Position = $offset
-                  $value = $stream.ReadByte()
-                  $stream.Position = $offset
-                  $stream.WriteByte([byte]($value -bxor 1))
-                } finally { $stream.Dispose() }
-                if ((Get-AuthenticodeSignature -LiteralPath $tampered).Status -ne 'HashMismatch') {
-                  throw "Authenticode did not reject the modified executable: $name."
-                }
-              } finally { Remove-Item -LiteralPath $tampered -Force }
+            $binary = 'release-package/bin/telegram-mcp.exe'
+            & $signtool sign /fd SHA256 /s My /sha1 $cert.Thumbprint /tr http://timestamp.digicert.com /td SHA256 $binary *> $null
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing or timestamping failed: telegram-mcp." }
+            $signature = Get-AuthenticodeSignature -LiteralPath $binary
+            $valid = $signature.Status -eq 'Valid' -or
+              ($signature.Status -eq 'UnknownError' -and $signature.StatusMessage -ceq $untrustedRoot)
+            if (-not $valid -or $signature.SignerCertificate.Thumbprint -ne $publisher.certificate_thumbprint -or
+                -not $signature.TimeStamperCertificate) {
+              throw "Authenticode verification failed: telegram-mcp ($($signature.Status)): $($signature.StatusMessage)"
             }
+
+            $tampered = Join-Path $env:RUNNER_TEMP 'tampered-telegram-mcp.exe'
+            Copy-Item -LiteralPath $binary -Destination $tampered
+            try {
+              $stream = [IO.File]::Open($tampered, 'Open', 'ReadWrite')
+              try {
+                $reader = [IO.BinaryReader]::new($stream)
+                $stream.Position = 0x3c
+                $peOffset = $reader.ReadUInt32()
+                $stream.Position = $peOffset + 20
+                $optionalHeaderSize = $reader.ReadUInt16()
+                # PointerToRawData in the first PE section header locates a hashed byte.
+                $stream.Position = $peOffset + 24 + $optionalHeaderSize + 20
+                $offset = $reader.ReadUInt32()
+                if ($offset -eq 0 -or $offset -ge $stream.Length) { throw "Invalid PE section offset: telegram-mcp." }
+                $stream.Position = $offset
+                $value = $stream.ReadByte()
+                $stream.Position = $offset
+                $stream.WriteByte([byte]($value -bxor 1))
+              } finally { $stream.Dispose() }
+              if ((Get-AuthenticodeSignature -LiteralPath $tampered).Status -ne 'HashMismatch') {
+                throw "Authenticode did not reject the modified executable: telegram-mcp."
+              }
+            } finally { Remove-Item -LiteralPath $tampered -Force }
           } finally {
             if ($cert) {
               Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force -ErrorAction SilentlyContinue
@@ -262,10 +273,24 @@ jobs:
             Copy-Item -LiteralPath 'Manage-Accounts.ps1', 'start-mcp.ps1' -Destination 'release-package'
             Compress-Archive -Path 'release-package/*' -DestinationPath $archive
           } else {
-            & chmod 755 release-package/bin/telegram-mcp release-package/bin/emoji-studio release-package/bin/operator-plugin
+            & chmod 755 release-package/bin/telegram-mcp
             if ($LASTEXITCODE -ne 0) { throw 'Cannot restore executable permissions.' }
             & tar -czf $archive -C 'release-package' .
             if ($LASTEXITCODE -ne 0) { throw 'Cannot package the Linux release.' }
+          }
+          if ($IsWindows) {
+            $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $archive).Path)
+            try { $entries = @($zip.Entries.FullName) } finally { $zip.Dispose() }
+            $expected = 'bin/telegram-mcp.exe'
+          } else {
+            $entries = @(& tar -tzf $archive)
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot read the Linux release archive.' }
+            $expected = 'bin/telegram-mcp'
+          }
+          $bin = @($entries | ForEach-Object { $_.Replace([char]92, [char]47) -replace '^\./', '' } |
+            Where-Object { $_ -match '^bin/' -and $_ -ne 'bin/' })
+          if ($bin.Count -ne 1 -or $bin[0] -cne $expected) {
+            throw "The release archive must contain exactly $expected under bin/."
           }
       - name: Sign the archive and verify tamper rejection
         shell: bash

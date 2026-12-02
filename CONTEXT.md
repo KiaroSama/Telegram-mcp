@@ -16,7 +16,7 @@ proof that every implementation or test has reached parity. CI reports those gap
 - **Cloud chat:** ordinary Telegram conversation routed through grammers. Fetching a
   message does not automatically mark it read or prove a delivery/view acknowledgment.
 - **Secret chat:** end-to-end encrypted protocol state with independent key/counter
-  custody, provided by the pinned `kiaro-secret-chat` backend over the account's
+  custody, provided by the pinned `grammers-secret-chat` v0.8.0 backend over the account's
   shared connection. Durable ingress and verified authorization identity must be
   established before normal update consumption. An ordinary Telegram session cannot
   regenerate lost secret-chat keys.

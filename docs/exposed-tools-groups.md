@@ -1,6 +1,6 @@
 # Native tool exposure and chat restrictions
 
-The server validates all 391 native tools before exposing them: 356 cloud tools
+The server validates all 392 native tools before exposing them: 357 cloud tools
 and 35 secret-chat tools. Startup fails if a configured tool name is unknown or a
 catalogue entry has no native route.
 
@@ -10,7 +10,7 @@ catalogue entry has no native route.
 
 | Value | Result |
 | --- | --- |
-| `all` | All 391 native tools, including secret-chat tools |
+| `all` | All 392 native tools, including secret-chat tools |
 | `read-only` | Only tools annotated as read-only |
 | `read-only+send_message,reply_to_message` | Read-only tools plus the explicitly named additions |
 | `all-delete_message,clear_secret_history` | All tools except the named exclusions |
@@ -21,10 +21,13 @@ are errors; they are not ignored. Filtering applies to discovery and invocation,
 calling a hidden name directly does not bypass it. Tool annotations describe effects;
 they do not grant owner approval, account access or Telegram administrator rights.
 
+`list_peer_gifts` is read-only. It requires whole-peer access for a user, channel
+or supergroup and refuses topic-only access.
+
 ## Secret-chat groups
 
 The [secret-chat catalogue](COMMANDS.md#secret-chat-tools) lists all 35 native
-MTProto 2.0 tools from the [locked `kiaro-secret-chat` backend](../Cargo.lock):
+MTProto 2.0 tools from the [locked `grammers-secret-chat` backend](../Cargo.lock):
 
 | Group | Tools |
 | --- | ---: |

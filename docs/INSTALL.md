@@ -13,19 +13,11 @@ Choose the archive for your operating system and CPU on [GitHub Releases](https:
 | Linux | x64 | `telegram-mcp-vVERSION-linux-x64.tar.gz` |
 | Linux | arm64 | `telegram-mcp-vVERSION-linux-arm64.tar.gz` |
 
-Each release includes a `.sha256` checksum and a detached `.sig` for each archive, along with `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem` and `publisher-key.pem`. Check the certificate and public key against [the pinned publisher metadata](signing/publisher.json) from a trusted copy of the repository. Before extracting, use the pinned public key to verify the archive's `.sig`, or verify `SHA256SUMS.sig` and compare the archive's hash with its entry in `SHA256SUMS`. To calculate the hash, use `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux, followed by the archive path. On Windows, verify the Authenticode signatures on the `.exe` files in `bin/` against the pinned certificate. To check GitHub build provenance, run `gh attestation verify <archive> --repo KiaroSama/Telegram-mcp`.
+Each release includes a `.sha256` checksum and a detached `.sig` for each archive, along with `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem` and `publisher-key.pem`. Check the certificate and public key against [the pinned publisher metadata](signing/publisher.json) from a trusted copy of the repository. Before extracting, use the pinned public key to verify the archive's `.sig`, or verify `SHA256SUMS.sig` and compare the archive's hash with its entry in `SHA256SUMS`. To calculate the hash, use `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux, followed by the archive path. On Windows, verify the Authenticode signature on `bin/telegram-mcp.exe` against the pinned certificate. To check GitHub build provenance, run `gh attestation verify <archive> --repo KiaroSama/Telegram-mcp`.
 
-All three executables (`telegram-mcp`, `emoji-studio` and `operator-plugin`) are in `bin/`. Windows executables have the `.exe` extension. The Windows archive keeps `start-mcp.ps1` and `Manage-Accounts.ps1` at its root. If a Linux extraction tool drops executable permissions, run `chmod +x bin/telegram-mcp bin/emoji-studio bin/operator-plugin` in the extracted directory.
+Each archive has one executable: `bin/telegram-mcp.exe` on Windows or `bin/telegram-mcp` on Linux. Both helpers are subcommands: `telegram-mcp emoji-studio` and `telegram-mcp operator-plugin`. The Windows archive also includes the PowerShell 7 launchers `start-mcp.ps1` and `Manage-Accounts.ps1`. If extraction drops Linux executable permissions, run `chmod +x bin/telegram-mcp`.
 
-To build from source, install [Rust through rustup](https://rustup.rs/). The repository selects Rust 1.100.1. Windows needs the MSVC build tools and Windows SDK. Native Windows arm64 builds also need arm64 `clang` and `clang-cl` on `PATH`. Linux needs its C compiler, linker and system development libraries.
-
-```bash
-git clone --branch vVERSION https://github.com/KiaroSama/Telegram-mcp.git
-cd Telegram-mcp
-cargo build --locked --release --bin telegram-mcp --bin emoji-studio --bin operator-plugin
-```
-
-The source build puts the executables in `target/release/`. Add the directory that contains `telegram-mcp` to `PATH` for the commands below, or invoke the executable by its full path. The server does not require Python, uv or a virtual environment. The Windows launchers require PowerShell 7.
+For the commands below, add the `bin/` directory to `PATH` or use the full path to the executable. The server does not require Python. The launchers use `bin/` by default; to use a different executable, set `TELEGRAM_MCP_BINARY` to its full path. See [CONTRIBUTING.md](../CONTRIBUTING.md) for hosted build and test details.
 
 ### Optional media tools
 
@@ -131,7 +123,7 @@ when a broad ancestor is allowed. See [personal data](personal-data.md).
 
 ## Stdio MCP clients
 
-Use the absolute path to the executable in `bin/` for a release archive or in `target/release/` for a Cargo build. Pass `serve` in the client's arguments. For example:
+Use the absolute path to the executable in `bin/`. Pass `serve` in the client's arguments. For example:
 
 ```json
 {

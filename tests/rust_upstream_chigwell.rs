@@ -40,6 +40,16 @@ impl Telegram for Fixture {
 }
 
 #[tokio::test]
+async fn bare_dialog_title_is_authorized_by_its_resolved_identity_not_the_title_text() {
+    let api = Fixture::default();
+    let args = json!({"chat_id":"Fixture title"});
+    let allowed = server::access::AccessPolicy::parse(Some("7")).unwrap();
+    assert!(allowed.check("get_messages", &args, &api).await.is_ok());
+    let denied = server::access::AccessPolicy::parse(Some("8")).unwrap();
+    assert!(denied.check("get_messages", &args, &api).await.is_err());
+}
+
+#[tokio::test]
 async fn message_read_reports_distinct_kinds_without_changing_text_or_utf16_entities() {
     let text = "  سلام 🙂\nline  ";
     let entities = json!([

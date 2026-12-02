@@ -123,7 +123,7 @@ fn junit_rejects_invalid_xml_and_empty_reports() {
     assert!(parse_report(r#"<testsuite name="native" tests="0"/>"#).is_err());
 }
 #[test]
-fn release_package_contains_all_native_clis_and_actual_binary_hashes() {
+fn release_package_contains_one_native_executable_and_its_actual_hash() {
     for (_, _, target) in NATIVE_TARGETS {
         let root = tempfile::TempDir::new().unwrap();
         let source = root.path().join("release");
@@ -133,13 +133,12 @@ fn release_package_contains_all_native_clis_and_actual_binary_hashes() {
         } else {
             ""
         };
-        for name in ["telegram-mcp", "emoji-studio", "operator-plugin"] {
-            fs::write(
-                source.join(format!("{name}{suffix}")),
-                package_image_for_target(name, target),
-            )
-            .unwrap();
-        }
+        let filename = format!("telegram-mcp{suffix}");
+        fs::write(
+            source.join(&filename),
+            package_image_for_target("telegram-mcp", target),
+        )
+        .unwrap();
         for name in ["LICENSE", "NOTICE", "README.md"] {
             fs::write(root.path().join(name), name).unwrap();
         }
@@ -154,25 +153,21 @@ fn release_package_contains_all_native_clis_and_actual_binary_hashes() {
         .unwrap();
         let metadata: serde_json::Value =
             serde_json::from_slice(&fs::read(output.join("build.json")).unwrap()).unwrap();
-        assert_eq!(metadata["binaries"].as_object().unwrap().len(), 3);
-        for name in ["telegram-mcp", "emoji-studio", "operator-plugin"] {
-            assert_eq!(
-                metadata["binaries"][name]["sha256"],
-                process::digest(&output.join(format!("{name}{suffix}"))).unwrap()
-            );
-        }
+        assert_eq!(metadata["binaries"].as_object().unwrap().len(), 1);
+        let entry = &metadata["binaries"]["telegram-mcp"];
+        assert_eq!(entry["filename"], filename);
+        let bin = output.join("bin");
+        assert_eq!(fs::read_dir(&bin).unwrap().count(), 1);
+        let executable = bin.join(filename);
+        assert_eq!(entry["sha256"], process::digest(&executable).unwrap());
+        assert_eq!(entry["bytes"], fs::metadata(executable).unwrap().len());
     }
 }
 #[test]
-fn release_package_refuses_missing_helper_before_creating_output() {
+fn release_package_refuses_missing_executable_before_creating_output() {
     let root = tempfile::TempDir::new().unwrap();
     let source = root.path().join("release");
     fs::create_dir(&source).unwrap();
-    fs::write(
-        source.join("telegram-mcp.exe"),
-        package_image_for_target("server", "x86_64-pc-windows-msvc"),
-    )
-    .unwrap();
     let output = root.path().join("package");
     let error = package_files(
         &source,
@@ -193,9 +188,7 @@ fn release_package_cannot_upload_stale_or_owner_files() {
     let root = tempfile::TempDir::new().unwrap();
     let source = root.path().join("release");
     fs::create_dir(&source).unwrap();
-    for name in ["telegram-mcp", "emoji-studio", "operator-plugin"] {
-        fs::write(source.join(name), package_image(name)).unwrap();
-    }
+    fs::write(source.join("telegram-mcp"), package_image("telegram-mcp")).unwrap();
     for name in ["LICENSE", "NOTICE", "README.md"] {
         fs::write(root.path().join(name), name).unwrap();
     }
@@ -228,13 +221,38 @@ fn release_package_cannot_upload_stale_or_owner_files() {
 }
 
 #[test]
+fn release_package_refuses_stale_helper_and_dev_executables() {
+    let root = tempfile::TempDir::new().unwrap();
+    let source = root.path().join("release");
+    fs::create_dir(&source).unwrap();
+    fs::write(source.join("telegram-mcp"), package_image("telegram-mcp")).unwrap();
+    for name in ["LICENSE", "NOTICE", "README.md"] {
+        fs::write(root.path().join(name), name).unwrap();
+    }
+    let output = root.path().join("package");
+    for name in ["emoji-studio", "operator-plugin", "ci", "unexpected.exe"] {
+        let unexpected = source.join(name);
+        fs::write(&unexpected, package_image(name)).unwrap();
+        let error = package_files(
+            &source,
+            &output,
+            root.path(),
+            "",
+            serde_json::json!({"target":"x86_64-unknown-linux-gnu"}),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("Unexpected release executable"));
+        assert!(!output.exists());
+        fs::remove_file(unexpected).unwrap();
+    }
+}
+
+#[test]
 fn release_package_refuses_an_image_with_another_native_architecture() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("release");
     fs::create_dir(&source).unwrap();
-    for name in ["telegram-mcp", "emoji-studio", "operator-plugin"] {
-        fs::write(source.join(name), package_image(name)).unwrap();
-    }
+    fs::write(source.join("telegram-mcp"), package_image("telegram-mcp")).unwrap();
     for name in ["LICENSE", "NOTICE", "README.md"] {
         fs::write(root.path().join(name), name).unwrap();
     }

@@ -407,7 +407,7 @@ pub fn package(target: &str) -> Result<()> {
     let metadata = serde_json::json!({"commit":process::git(&["rev-parse","HEAD"])?.trim(),"target":target,"lock_sha256":process::digest(Path::new("Cargo.lock"))?,"rustc":process::text(Command::new("rustc").arg("--version"),15)?.trim()});
     package_files(&source, &destination, Path::new("."), suffix, metadata)?;
     summary(&format!(
-        "Packaged all three actual `{target}` native CLIs with binary hashes and commit/lock/compiler provenance."
+        "Packaged the actual `{target}` telegram-mcp executable with its SHA-256 and commit/lock/compiler provenance."
     ))
 }
 
@@ -425,35 +425,49 @@ fn package_files(
     let target = metadata["target"]
         .as_str()
         .context("Release package provenance has no target triple")?;
-    let mut binaries = serde_json::Map::new();
-    for name in ["telegram-mcp", "emoji-studio", "operator-plugin"] {
-        let filename = format!("{name}{suffix}");
-        let path = source.join(&filename);
-        let file = fs::symlink_metadata(&path)
-            .context("A required native release executable is missing")?;
-        ensure!(
-            file.is_file() && !file.file_type().is_symlink() && file.len() > 0,
-            "A native release executable is invalid"
-        );
-        process::verify_binary_target(&path, target)?;
-        binaries.insert(name.into(), serde_json::json!({"filename":filename,"sha256":process::digest(&path)?,"bytes":file.len()}));
+    let filename = format!("telegram-mcp{suffix}");
+    let path = source.join(&filename);
+    let file =
+        fs::symlink_metadata(&path).context("A required native release executable is missing")?;
+    ensure!(
+        file.is_file() && file.len() > 0,
+        "A native release executable is invalid"
+    );
+    process::verify_binary_target(&path, target)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == filename.as_str() || entry.file_type()?.is_dir() {
+            continue;
+        }
+        let name = name.to_string_lossy().to_ascii_lowercase();
+        // Cargo keeps build metadata alongside the executable; it is never copied.
+        let executable = name.ends_with(".exe")
+            || matches!(
+                name.as_str(),
+                "emoji-studio" | "operator-plugin" | "ci" | "telegram-mcp"
+            );
+        #[cfg(unix)]
+        let executable = {
+            use std::os::unix::fs::PermissionsExt;
+            executable || entry.metadata()?.permissions().mode() & 0o111 != 0
+        };
+        ensure!(!executable, "Unexpected release executable: {name}");
     }
-    fs::create_dir_all(destination)?;
-    for entry in binaries.values() {
-        let filename = entry["filename"]
-            .as_str()
-            .expect("Validated binary filename");
-        fs::copy(source.join(filename), destination.join(filename))?;
-        ensure!(
-            Some(process::digest(&destination.join(filename))?.as_str())
-                == entry["sha256"].as_str(),
-            "Copied native executable digest mismatch"
-        );
-    }
+    let sha256 = process::digest(&path)?;
+    fs::create_dir_all(destination.join("bin"))?;
+    let installed = destination.join("bin").join(&filename);
+    fs::copy(&path, &installed)?;
+    ensure!(
+        process::digest(&installed)? == sha256,
+        "Copied native executable digest mismatch"
+    );
     for file in ["LICENSE", "NOTICE", "README.md"] {
         fs::copy(repository.join(file), destination.join(file))?;
     }
-    metadata["binaries"] = serde_json::Value::Object(binaries);
+    metadata["binaries"] = serde_json::json!({
+        "telegram-mcp": {"filename": filename, "sha256": sha256, "bytes": file.len()}
+    });
     fs::write(
         destination.join("build.json"),
         serde_json::to_vec_pretty(&metadata)?,

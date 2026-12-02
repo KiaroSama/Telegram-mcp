@@ -552,6 +552,7 @@ async fn forward(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         req["top_msg_id"] = json!(topic);
     }
     if let Some(identity) = a.get("send_as").filter(|v| !v.is_null()) {
+        // MCP dispatch hands us the reference that recipient preflight fingerprinted.
         req["send_as"] = api.resolve_peer(identity).await?;
     }
     if let Some(when) = when {

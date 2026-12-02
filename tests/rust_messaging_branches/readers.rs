@@ -2,6 +2,75 @@ use super::support::*;
 use serde_json::{Value, json};
 
 #[tokio::test]
+async fn id_lookup_deduplicates_in_request_order_and_drops_other_peers_and_topics() {
+    let response = json!({"messages":[
+        {"_":"message","id":1,"peer_id":{"_":"peerChannel","channel_id":"7"},"reply_to":{"forum_topic":true,"reply_to_top_id":5},"message":"First"},
+        {"_":"message","id":2,"peer_id":{"_":"peerChannel","channel_id":"8"},"reply_to":{"forum_topic":true,"reply_to_top_id":5},"message":"Wrong channel"},
+        {"_":"message","id":3,"peer_id":{"_":"peerChannel","channel_id":"7"},"reply_to":{"forum_topic":true,"reply_to_top_id":6},"message":"Wrong topic"},
+        {"_":"message","id":4,"peer_id":{"_":"peerChannel","channel_id":"7"},"reply_to":{"forum_topic":true,"reply_to_msg_id":5},"message":"Fourth"},
+        {"_":"messageEmpty","id":5},
+        {"_":"message","id":99,"peer_id":{"_":"peerChannel","channel_id":"7"},"reply_to":{"forum_topic":true,"reply_to_top_id":5},"message":"Not requested"}
+    ]});
+    let api = Api::new(vec![("channels.getMessages", response)]).identity(
+        json!(7),
+        json!({"_":"inputPeerChannel","channel_id":"7","access_hash":"70"}),
+    );
+    let result = run(
+        &api,
+        "get_messages",
+        json!({"chat_id":7,"topic_id":5,"message_ids":[4,1,"4",2,3,5]}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(result["returned"], 2);
+    assert_eq!(result["messages"][0]["id"], 4);
+    assert_eq!(result["messages"][1]["id"], 1);
+    assert!(result.get("page").is_none());
+    let calls = api.calls();
+    assert_eq!(calls.len(), 1);
+    let ids = calls[0].1["id"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v["id"].as_i64().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(ids, [4, 1, 2, 3, 5]);
+}
+
+#[tokio::test]
+async fn id_lookup_rejects_invalid_ids_and_conflicting_page_input_before_dispatch() {
+    let api = Api::new(vec![]);
+    for ids in [
+        json!([]),
+        json!("1"),
+        json!([0]),
+        json!([-1]),
+        json!([1.5]),
+        json!([2147483648i64]),
+        json!(["1e2"]),
+        json!(vec![1; 201]),
+    ] {
+        assert!(
+            run(&api, "get_messages", json!({"chat_id":7,"message_ids":ids}))
+                .await
+                .is_err()
+        );
+    }
+    for key in ["page", "page_size"] {
+        assert!(
+            run(
+                &api,
+                "get_messages",
+                json!({"chat_id":7,"message_ids":[1],(key):1})
+            )
+            .await
+            .is_err()
+        );
+    }
+    assert!(api.calls().is_empty());
+}
+
+#[tokio::test]
 async fn message_reads_only_link_channel_messages_when_usernames_overlap() {
     let response = json!({"messages":[
         {"_":"message","id":9,"peer_id":{"_":"peerUser","user_id":"7"},"message":"Direct message"},

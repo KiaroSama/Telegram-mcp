@@ -41,7 +41,7 @@ fn custody(f: &Fixture) -> std::path::PathBuf {
 }
 
 fn native_custody(f: &Fixture, key: u8) -> std::path::PathBuf {
-    use kiaro_secret_chat::{
+    use grammers_secret_chat::{
         binding::AuthorizationBinding,
         chat::{Chat, ChatState},
         crypto::SharedKey,

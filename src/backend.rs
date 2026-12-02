@@ -168,7 +168,8 @@ impl Native {
         if !staged {
             startup::ensure_self_peer(&session, api_id, &route, &identity).await?;
         }
-        crate::session::check_deferred_custody_with_config(&state, &leased_label, snapshot)?;
+        crate::session::check_deferred_custody_with_config(&state, &leased_label, snapshot)
+            .map_err(crate::secret::custody_startup_error)?;
         let source =
             source.map(|(key, value)| (key, crate::account_manager::config_digest(&value)));
         session.bind_source(
@@ -190,7 +191,9 @@ impl Native {
         let mut prepared = if staged {
             None
         } else {
-            crate::secret::SecretRuntime::prepare(Arc::clone(&state), label, &session).await?
+            crate::secret::SecretRuntime::prepare(Arc::clone(&state), label, &session)
+                .await
+                .map_err(crate::secret::custody_startup_error)?
         };
         route.configure(&mut connection);
         let SenderPool {
@@ -200,7 +203,10 @@ impl Native {
         } = SenderPool::with_configuration(Arc::clone(&session), api_id, connection);
         let client = Client::new(handle.clone());
         if let Some(prepared) = &mut prepared {
-            prepared.attach(&handle).await?;
+            prepared
+                .attach(&handle)
+                .await
+                .map_err(crate::secret::custody_startup_error)?;
         }
         let closed = Arc::new(AtomicBool::new(false));
         let mut task = tokio::spawn({
@@ -221,7 +227,8 @@ impl Native {
             &handle,
             &mut task,
         )
-        .await?;
+        .await
+        .map_err(crate::secret::custody_startup_error)?;
         let native = Self(Arc::new(Inner {
             client: client.clone(),
             handle,
@@ -460,7 +467,17 @@ impl Telegram for Native {
             "local.connection_route" => Ok(self.0.route.metadata()),
             _ if let Some(secret) = method.strip_prefix("local.secret.") => {
                 self.0.session.check_health()?;
-                self.secret_runtime()?.call(self, secret, params).await
+                if self.0.secret.is_none() && secret == "get_secret_backend_status" {
+                    Ok(
+                        json!({"account":self.0.label,"mode":null,"ready":false,"durable_ingress":false,"auto_save_folder":null,"custody_upgrade":crate::secret::CustodyUpgrade::NotApplicable.json()}),
+                    )
+                } else if self.0.secret.is_none() && secret == "check_secret_custody" {
+                    Ok(
+                        json!({"account":self.0.label,"mode":null,"paused_chats":[],"custody_upgrade":crate::secret::CustodyUpgrade::NotApplicable.json()}),
+                    )
+                } else {
+                    self.secret_runtime()?.call(self, secret, params).await
+                }
             }
             _ => self.invoke_raw(method, params).await,
         };

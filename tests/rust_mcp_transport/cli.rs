@@ -11,7 +11,11 @@ async fn cli_help_and_version_need_no_config_credentials_or_state() {
     assert!(help.status.success());
     let text = String::from_utf8(help.stdout).unwrap();
     assert!(text.contains("Native Rust Telegram MCP server"));
-    assert!(text.contains("session-validate"));
+    for command in ["session-validate", "emoji-studio", "operator-plugin"] {
+        assert!(text.contains(command), "Missing public command {command}");
+    }
+    assert!(!text.contains("__document-worker"));
+    assert!(!text.contains("__capture-worker"));
     let version = cli(&fixture, &["--version"], None).await;
     assert!(version.status.success());
     assert_eq!(

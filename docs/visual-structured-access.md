@@ -39,7 +39,7 @@ do not round them.
 
 ## Emoji Studio
 
-The standalone native `emoji-studio` executable replaces the former skill scripts.
+Run `telegram-mcp emoji-studio` from the signed release executable.
 `sheet` produces labelled contact sheets, `gif` samples actual animation frames, and
 `index`, `refresh` and `nearest` maintain and query visual fingerprints. Local pack
 exports use `--packs-dir` or `TELEGRAM_MCP_EMOJI_PACKS`; `--cache` selects the local cache.
@@ -51,9 +51,8 @@ visual ranking rather than a semantic description of the artwork.
 boundaries. Remote operations use the authenticated shared MCP service selected with
 `--url` and optional `--account`, including the normal owner-approval gate for edits.
 `accuracy --catalog PATH` reads known original/republished pairs from a local SQLite
-catalog without modifying it. Use `emoji-studio --help` and the subcommand help for
-current bounds and output options. Release artifacts include this executable;
-the server-only Docker image currently does not.
+catalog without modifying it. Run `telegram-mcp emoji-studio --help` or ask for help on a specific action for
+its limits and output options.
 
 ## Native capture
 

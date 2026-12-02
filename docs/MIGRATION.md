@@ -16,8 +16,8 @@ The native secret-chat integration for `v3.1.0` has since merged into `main`.
 - Build Windows and Linux releases for x64 and arm64 and report checks against the
   exact commit. Build success alone does not establish runtime behavior.
 - Review upstream changes and dependency documentation.
-- Use the [locked `kiaro-secret-chat` backend](../Cargo.lock) for native MTProto 2.0 secret chats, without the legacy
-  Python runtime. The native server exposes 391 tools: 356 ordinary tools and all
+- Use the [locked `grammers-secret-chat` backend](../Cargo.lock) for native MTProto 2.0 secret chats, without the legacy
+  Python runtime. The native server exposes 392 tools: 357 ordinary tools and all
   35 [secret-chat tools](COMMANDS.md#secret-chat-tools), including `accept_secret_chat`
   and automatic incoming `ChatRequested` acceptance.
 
@@ -113,15 +113,17 @@ names, establish the practical limits of coverage.
 Release builds run before behavioral gates. Artifacts can exist for a commit whose
 other checks failed; read the full exact-head status set. Cancelled, skipped, missing,
 wrong-commit or stale-attempt evidence never produces a successful custom status.
-Each of the four Windows and Linux CI build artifacts includes `telegram-mcp`,
-`emoji-studio` and `operator-plugin`, plus `build.json` containing per-binary SHA-256 and
-commit/compiler/lock provenance after executable machine-header validation. The signed
-GitHub Release archives use the `bin/` layout documented in [INSTALL.md](INSTALL.md),
-with archive checksums, detached signatures and GitHub attestations; they do not contain
-the CI artifact's `build.json`. Case reports record the actual operating system,
-CPU architecture and native compiler host; all expected base/renderer legs are required.
-The Docker image provides the shared server; it does not currently distribute the two
-standalone helper CLIs.
+Each of the four Windows and Linux CI artifacts contains one executable under
+`bin/`, plus `build.json` with the `binaries.telegram-mcp` SHA-256, executable size,
+and commit, compiler and lockfile provenance. Signed [GitHub Release archives](INSTALL.md)
+use the same `bin/` layout with archive checksums, detached signatures and GitHub
+attestations. They do not contain the CI artifact's `build.json`. Case reports record
+the actual OS, CPU architecture and compiler host; all base and renderer legs are required.
+
+From v3.6.0, call `telegram-mcp emoji-studio` or `telegram-mcp operator-plugin`
+instead of invoking either retired helper executable. Update scripts and shortcuts
+before removing the old copies. The Docker executable has the same subcommands;
+installing operator skills still requires an explicit source and destination.
 
 Gitleaks scans the entire current tracked tree and the exact introduced PR/push range.
 New branches use the verified merge-base with origin/main. Full-history Gitleaks is a
@@ -187,7 +189,7 @@ establish that instrumentation works on a new target.
 ## Secret-chat store migration
 
 [Grammers Secret Chat](https://github.com/KiaroSama/Grammers-Secret-Chat) provides
-native MTProto 2.0 secret chats through the `kiaro-secret-chat` crate. Ordinary and secret chats share one connection
+native MTProto 2.0 secret chats through the `grammers-secret-chat` crate. Ordinary and secret chats share one connection
 per authorization key. The server commits incoming encrypted updates to durable
 storage before acknowledging them.
 
@@ -231,6 +233,18 @@ it or inventing a v1 backup from v2 bytes. After an I/O or durability error, sto
 using that attempt and reopen from disk; do not retry a poisoned handle or roll
 custody back automatically. The ciphertext, sidecars and receipt are separate
 files, so interruption recovery does not imply a cross-file atomic transaction.
+
+### Upgrading an existing v2 store to Grammers Secret Chat v0.8.0
+
+Before v0.8.0 writes to a compatible v2 store, startup verifies an independent,
+read-only snapshot of the ciphertext and its matching sidecars. A fresh store has
+no pre-upgrade snapshot. A failed snapshot check or buffered gap without verifiable
+key provenance stops startup. Use `check_secret_custody` for the refusal status.
+
+Recovery is offline and writes to a separate, empty state directory. It never
+rewinds live custody or copies the store key. Before attempting a downgrade, stop
+all processes that own the account and retain the original store, its sidecars and
+its key. Keep those files private.
 
 ### Recovering an older pooled account whose custody used `default`
 

@@ -4,15 +4,11 @@ use super::{
     studio::{Pictures, Studio},
 };
 use anyhow::{Context, Result, ensure};
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Subcommand};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::PathBuf};
 
-#[derive(Parser)]
-#[command(
-    about = "Choose custom emoji from their actual images and compose UTF-16-safe messages",
-    version
-)]
+#[derive(Args)]
 pub struct Cli {
     #[arg(long, global = true, env = "TELEGRAM_MCP_URL")]
     pub url: Option<String>,
@@ -174,8 +170,7 @@ pub(super) fn tail(id: &str) -> String {
         .collect()
 }
 
-pub async fn run() -> Result<()> {
-    let cli = Cli::parse();
+pub async fn run(cli: Cli) -> Result<()> {
     crate::logging::initialize()?;
     match &cli.command {
         Command::Sheet {

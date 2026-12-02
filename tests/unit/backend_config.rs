@@ -416,12 +416,12 @@ async fn pooled_first_import_skips_an_authorization_already_leased_by_another_la
 #[tokio::test]
 async fn pooled_legacy_default_custody_requires_verified_explicit_owner() {
     use crate::{secret::SecretHistory, session::PersistentSession};
-    use grammers_session::{Session, types::PeerInfo};
-    use kiaro_secret_chat::{
+    use grammers_secret_chat::{
         chat::{Chat, ChatState},
         crypto::SharedKey,
         storage::{SecretRecord, Storage},
     };
+    use grammers_session::{Session, types::PeerInfo};
 
     let (temp, state) = pool_state();
     let original = pool_string(0x4d);

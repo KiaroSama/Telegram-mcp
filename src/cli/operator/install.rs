@@ -161,7 +161,9 @@ where
             };
             let target = destination.join(relative);
             directory(
-                target.parent().expect("Skill payload has a parent"),
+                target
+                    .parent()
+                    .context("A skill payload target has no parent")?,
                 &mut directories,
             )?;
             // Track a failed partially created file too, while never deleting an existing one.

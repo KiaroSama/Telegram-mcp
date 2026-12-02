@@ -219,7 +219,11 @@ async fn gif(api: &dyn Telegram, name: &str, args: &Value) -> Result<Value> {
     if let Some(topic) = crate::tools::messaging::helpers::topic_root(args)? {
         p["reply_to"] = json!({"_":"inputReplyToMessage","reply_to_msg_id":topic});
     }
-    api.invoke("messages.sendInlineBotResult", p).await
+    let random_id = p["random_id"].clone();
+    let response = api.invoke("messages.sendInlineBotResult", p).await?;
+    Ok(crate::tools::messaging::helpers::with_sent_message_id(
+        response, &random_id,
+    ))
 }
 async fn mini_app(api: &dyn Telegram, args: &Value) -> Result<Value> {
     ensure!(
@@ -239,7 +243,9 @@ async fn mini_app(api: &dyn Telegram, args: &Value) -> Result<Value> {
         params["url"] = url.clone();
         "messages.requestWebView"
     } else if let Some(s) = args.get("short_name").filter(|v| !v.is_null()) {
-        params.as_object_mut().unwrap().remove("bot");
+        if let Some(fields) = params.as_object_mut() {
+            fields.remove("bot");
+        }
         params["app"] = json!({"_":"inputBotAppShortName","bot_id":bot,"short_name":s});
         "messages.requestAppWebView"
     } else {
@@ -282,7 +288,8 @@ async fn translate(api: &dyn Telegram, args: &Value) -> Result<Value> {
         p["text"] = json!(values);
     } else {
         p["peer"] = a::peer(api, args, "chat_id").await?;
-        p["id"] = json!(ids(messages.unwrap(), 100)?);
+        let messages = messages.ok_or_else(|| anyhow::anyhow!("message_ids are required"))?;
+        p["id"] = json!(ids(messages, 100)?);
     }
     api.invoke("messages.translateText", p).await
 }

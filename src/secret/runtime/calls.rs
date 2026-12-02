@@ -1,11 +1,60 @@
 use super::{accept::snapshot, arguments::*, *};
 use base64::{Engine, engine::general_purpose::STANDARD};
 
-use kiaro_secret_chat::{
+use grammers_secret_chat::{
     enums::SendMessageAction,
     media::{MediaKind, Metadata},
 };
 use serde_json::json;
+
+async fn retire_after_close(
+    transport: &GrammersTransport,
+    chat_id: i32,
+    commit: impl std::future::Future<Output = std::result::Result<(), SecretError>>,
+) -> Result<()> {
+    commit.await?;
+    // A local terminal commit retires the access hash even if raw discard fails.
+    transport.unregister_chat(chat_id);
+    Ok(())
+}
+
+fn forget_closed(
+    transport: &GrammersTransport,
+    history: &SecretHistory,
+    id: i32,
+    state: ChatState,
+) -> Result<()> {
+    ensure!(
+        state == ChatState::Closed,
+        "Only a closed secret chat can be forgotten"
+    );
+    history.forget_chat(id)?;
+    transport.unregister_chat(id);
+    Ok(())
+}
+
+pub(super) fn on_chat_closed(
+    transport: &GrammersTransport,
+    history: &SecretHistory,
+    event: Event,
+) -> std::result::Result<(), SecretError> {
+    if let Event::ChatClosed {
+        chat_id,
+        history_deleted,
+        ..
+    } = event
+    {
+        // Ingress retains non-resumable paused custody even after a terminal event.
+        transport.unregister_chat(chat_id);
+        let cleared = if history_deleted {
+            history.clear(chat_id).map(|_| ())
+        } else {
+            history.clear_media(chat_id)
+        };
+        cleared.map_err(|_| SecretError::Storage)?;
+    }
+    Ok(())
+}
 
 impl SecretRuntime {
     /// Dispatch a public secret-chat method using its tool parameter names.
@@ -32,9 +81,9 @@ impl SecretRuntime {
             "secret_chat_status"
                 if args["chat_id"].is_null() && args["secret_chat_id"].is_null() =>
             {
-                self.backend_status()
+                Ok(self.backend_status())
             }
-            "get_secret_backend_status" => self.backend_status(),
+            "get_secret_backend_status" => Ok(self.backend_status()),
             "configure_secret_backend" => {
                 let mode = args["mode"].as_str().unwrap_or("ingress");
                 ensure!(
@@ -62,7 +111,7 @@ impl SecretRuntime {
                         "Changing the running strong-ingress limit {key} is unsupported"
                     );
                 }
-                let mut status = self.backend_status()?;
+                let mut status = self.backend_status();
                 if mode == "normal" {
                     status["unchanged"] = json!(true);
                     status["note"] = json!("The native backend keeps durable ingress enabled");
@@ -108,17 +157,18 @@ impl SecretRuntime {
             | "forget_secret_chat" => {
                 let id = close_id()?;
                 if method == "forget_secret_chat" {
-                    ensure!(
-                        self.manager.status(id)?.state == ChatState::Closed,
-                        "Only a closed secret chat can be forgotten"
-                    );
-                    self.history.forget_chat(id)?;
+                    forget_closed(
+                        &self.transport,
+                        &self.history,
+                        id,
+                        self.manager.status(id)?.state,
+                    )?;
                     return Ok(
                         json!({"chat_id":id,"closed":true,"forgotten":true,"protocol_tombstone_retained":true,"messages_removed":0}),
                     );
                 }
                 let both = method == "delete_secret_chat_both_sides";
-                self.manager.close(id).await?;
+                retire_after_close(&self.transport, id, self.manager.close(id)).await?;
                 let result = self
                     .client
                     .invoke(&tl::functions::messages::DiscardEncryption {
@@ -361,7 +411,7 @@ impl SecretRuntime {
             }
             "send_secret_typing" => {
                 let id = id()?;
-                use kiaro_secret_chat::types::*;
+                use grammers_secret_chat::types::*;
                 let name = args["action"].as_str().unwrap_or("typing");
                 let action: SendMessageAction = match name {
                     "typing" => SendMessageTypingAction {}.into(),
@@ -396,9 +446,9 @@ impl SecretRuntime {
                     json!({"chat_id":id,"paused":pause.paused,"resumable":pause.resumable,"reason":pause.reason.map(|reason|format!("{reason:?}")),"records":pause.records,"bytes":pause.bytes}),
                 )
             }
-            "check_secret_custody" => {
-                Ok(json!({"paused_chats":self.manager.check_custody()?,"mode":"ingress"}))
-            }
+            "check_secret_custody" => Ok(
+                json!({"paused_chats":self.manager.check_custody()?,"mode":"ingress","custody_upgrade":self.upgrade.json()}),
+            ),
             "list_secret_deliveries" => {
                 let id = id()?;
                 let offset = integer(&args, "offset").unwrap_or_default().clamp(0, 4096) as usize;
@@ -613,9 +663,10 @@ impl SecretRuntime {
         Ok(())
     }
 
-    fn backend_status(&self) -> Result<Value> {
-        Ok(
-            json!({"account":self.label,"mode":"ingress","ready":true,"durable_ingress":true,"auto_save_folder":self.history.auto_save_folder()?}),
-        )
+    fn backend_status(&self) -> Value {
+        json!({"account":self.label,"mode":"ingress","ready":true,"durable_ingress":true,"auto_save_folder":null,"custody_upgrade":self.upgrade.json()})
     }
 }
+
+#[cfg(test)]
+mod upgrade_tests;

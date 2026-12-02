@@ -1,6 +1,6 @@
 # Native API coverage
 
-The native catalogue has 391 tools: 356 cloud tools and 35 secret-chat tools.
+The native catalogue has 392 tools: 357 cloud tools and 35 secret-chat tools.
 Before startup, the server checks that every advertised tool has a native dispatch
 route. The Rust tests exercise requests, responses and failures. The route check
 alone does not establish parity.
@@ -9,7 +9,7 @@ alone does not establish parity.
 | --- | --- |
 | `advanced` | 94 |
 | `documents and upload preparation` | 2 |
-| `identity` | 149 |
+| `identity` | 150 |
 | `local` | 24 |
 | `messaging` | 79 |
 | `visual` | 8 |
@@ -50,7 +50,7 @@ reviewing the assertions or for authorized live Telegram checks.
 
 ## Secret chats
 
-[Grammers Secret Chat](https://github.com/KiaroSama/Grammers-Secret-Chat) (`kiaro-secret-chat` 0.5.0) handles
+[Grammers Secret Chat](https://github.com/KiaroSama/Grammers-Secret-Chat) (`grammers-secret-chat` v0.8.0) handles
 native MTProto 2.0 secret chats over the existing account connection. The server
 commits incoming encrypted updates to durable storage before acknowledging them.
 On first open, it creates a read-only backup of a supported legacy secret-chat store
@@ -78,6 +78,28 @@ upstream Python behavior available.
 Live Telegram sign-in, Premium-only features, administrator permissions, proxy routing
 and server-side acceptance need real authorized credentials/inputs. Offline CI does not
 claim those checks ran.
+
+## Upstream sync (2026-12-02, v3.6.0)
+
+- Keep [Lonami/grammers `11e13a98`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) for `grammers-mtproto` and `grammers-tl-types` (Layer 234).
+- Adopt [Grammers Secret Chat v0.8.0](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.0) at [`710c7d776ff9`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/710c7d776ff927652b3bcf0171a87fce2a7dd541). The renamed `grammers-secret-chat` runs without default features; `grammers-client`, `grammers-mtsender` and `grammers-session` use the same revision.
+
+The upgrade addresses all three custody blockers: it verifies an independent, read-only pre-upgrade snapshot of the v2 store and its matching sidecars before the first write, with restore limited to offline recovery; it rejects two-key buffered gaps without key provenance; and it rejects duplicate JSON keys, numeric aliases, and migration locks that are nonempty or not regular files. Fresh stores are marked separately so they cannot be selected as pre-upgrade snapshots.
+
+[Upstream `chigwell/telegram-mcp` v3.3.50](https://github.com/chigwell/telegram-mcp/releases/tag/v3.3.50), HEAD [`238fd1a1427d`](https://github.com/chigwell/telegram-mcp/commit/238fd1a1427db80ada4019e1da3315c446db83b2):
+
+| Upstream PRs | Decision |
+| --- | --- |
+| [#430](https://github.com/chigwell/telegram-mcp/pull/430) | Already handles `STATS_MIGRATE` for channel statistics. |
+| [#432](https://github.com/chigwell/telegram-mcp/pull/432), [#437](https://github.com/chigwell/telegram-mcp/pull/437) | Adapted exact-title fallback after username errors for non-`@` inputs. This addresses [issue #431](https://github.com/chigwell/telegram-mcp/issues/431) without widening the allowlist. |
+| [#433](https://github.com/chigwell/telegram-mcp/pull/433), [#438](https://github.com/chigwell/telegram-mcp/pull/438) | Adapted topic and silent options for polls and contacts and exposed the topic selector for scheduled sends. |
+| [#434](https://github.com/chigwell/telegram-mcp/pull/434), [#441](https://github.com/chigwell/telegram-mcp/pull/441) | Adapted explicit message-ID reads, topic and sender selection for forwards, and sanitized display filenames. Each result must pass access checks, and forward options remain bound to approval. The native forwarder already supports `drop_author`. |
+| [#435](https://github.com/chigwell/telegram-mcp/pull/435) | Not applicable: Telethon's `:memory:` session behavior. |
+| [#436](https://github.com/chigwell/telegram-mcp/pull/436) | Adapted message IDs for poll, contact, GIF and voice sends. The response includes an ID only when Telegram correlates it with the send's `random_id`. |
+| [#439](https://github.com/chigwell/telegram-mcp/pull/439) | Already uses the native `SenderPool`. |
+| [#440](https://github.com/chigwell/telegram-mcp/pull/440) | Not applicable: Telethon's reconnect loop. Keep the native keepalive and unknown-outcome handling. |
+
+`list_peer_gifts` uses `payments.getSavedStarGifts` and can also request `payments.getStarGiftCollections`. `get_common_chats` keeps raw output by default and adds a summary format with pagination. Both tools enforce whole-peer access where applicable.
 
 ## Upstream sync (2026-11-28, v3.5.0)
 

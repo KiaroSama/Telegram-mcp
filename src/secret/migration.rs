@@ -1,11 +1,19 @@
 mod binding_upgrade;
+pub(super) mod locks;
 mod receipts;
+use locks::{check_store_paths, migration_lock, validate_lock_path};
+mod snapshot;
+mod status;
+pub(super) mod strict_json;
 use receipts::validate_backup;
+pub use snapshot::restore_pre_upgrade_v2_snapshot;
+pub(crate) use status::custody_startup_error;
+pub use status::{CustodyUpgrade, CustodyUpgradeRefusal};
 
 use super::{MAX_BYTES, metadata, plain_file, private_directory, read_private, write_atomic};
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use kiaro_secret_chat::{
+use grammers_secret_chat::{
     binding::AuthorizationBinding,
     binding_migration::LegacyAuthorizationBinding,
     chat::{Chat, ChatState, DhRecord, Envelope, Exchange, Outgoing, ServiceDelivery},
@@ -21,7 +29,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
-    fs::{self, File, OpenOptions},
+    fs,
     path::{Component, Path, PathBuf},
 };
 use zeroize::Zeroizing;
@@ -122,6 +130,19 @@ pub fn open_store_with_legacy(
     legacy_binding: Option<&LegacyAuthorizationBinding>,
     create: bool,
 ) -> Result<Option<EncryptedIngressStorage>> {
+    Ok(
+        open_store_with_status(root, label, binding, legacy_binding, create)?
+            .map(|(store, _)| store),
+    )
+}
+
+pub(super) fn open_store_with_status(
+    root: &Path,
+    label: &str,
+    binding: &AuthorizationBinding,
+    legacy_binding: Option<&LegacyAuthorizationBinding>,
+    create: bool,
+) -> Result<Option<(EncryptedIngressStorage, CustodyUpgrade)>> {
     crate::session::validate_label(label)?;
     binding.validate()?;
     let directory = custody_dir(root)?;
@@ -135,8 +156,8 @@ pub fn open_store_with_legacy(
     let encrypted = directory.join(format!("{label}.v1.enc"));
     let key = directory.join(format!("{label}.store.key"));
     let receipt = directory.join(format!("{label}.migration.json"));
-    let store_lock = directory.join(format!("{label}.v1.enc.lock"));
-    for file in [&lock, &encrypted, &key, &receipt, &store_lock] {
+    validate_lock_path(&lock).context(CustodyUpgradeRefusal::InvalidMigrationLock)?;
+    for file in [&encrypted, &key, &receipt] {
         plain_file(file)?;
     }
     if !create
@@ -148,9 +169,7 @@ pub fn open_store_with_legacy(
     }
     let _guard = migration_lock(&lock)?;
     let legacy = has_legacy(&directory, label)?;
-    for suffix in [".history.v1.json", ".media.v1.json"] {
-        plain_file(&directory.join(format!("{label}{suffix}")))?;
-    }
+    snapshot::validate_sidecars(&directory, label)?;
     if let Some(owner) = legacy_owner(&directory, label)? {
         ensure!(
             owner == binding.user_id(),
@@ -159,8 +178,8 @@ pub fn open_store_with_legacy(
     }
     let saved_receipt = read_private(&receipt, 16 * 1024)?
         .map(|bytes| {
-            serde_json::from_slice::<Receipt>(&bytes)
-                .map_err(|_| anyhow::anyhow!("Invalid secret-chat migration receipt"))
+            strict_json::from_slice::<Receipt>(&bytes)
+                .context(CustodyUpgradeRefusal::InvalidLegacyMetadata)
         })
         .transpose()?;
     if let Some(saved) = &saved_receipt {
@@ -182,16 +201,18 @@ pub fn open_store_with_legacy(
             receipts::preflight_upgrade(&directory, label, saved)?;
         }
         let bytes = key_bytes(&key, false)?;
+        check_store_paths(&encrypted)?;
         if let Some(old) = legacy_binding {
             binding_upgrade::upgrade(&directory, label, &encrypted, *bytes, old, binding)
                 .context("Cannot upgrade legacy encrypted secret-chat custody binding to v2")?;
         }
-        let store = EncryptedIngressStorage::open(encrypted, *bytes, binding.clone(), MAX_BYTES)?;
+        let (store, upgrade) =
+            binding_upgrade::open_existing(&directory, label, &encrypted, &bytes, binding)?;
         if let Some(saved) = saved_receipt {
             receipts::apply_upgrade(&directory, label, &receipt, &saved, &binding.digest())?;
         }
         crate::state::storage::sync_directory(&directory)?;
-        return Ok(Some(store));
+        return Ok(Some((store, upgrade)));
     }
     if !legacy {
         ensure!(
@@ -202,12 +223,11 @@ pub fn open_store_with_legacy(
             return Ok(None);
         }
         let bytes = key_bytes(&key, true)?;
-        return Ok(Some(EncryptedIngressStorage::open(
-            encrypted,
-            *bytes,
-            binding.clone(),
-            MAX_BYTES,
-        )?));
+        snapshot::mark(&directory, binding, &bytes, snapshot::Kind::Fresh)?;
+        return Ok(Some((
+            EncryptedIngressStorage::open(encrypted, *bytes, binding.clone(), MAX_BYTES)?,
+            CustodyUpgrade::Fresh,
+        )));
     }
 
     let mut files = BTreeMap::new();
@@ -320,43 +340,26 @@ pub fn open_store_with_legacy(
         saved_receipt.authorization = binding.digest();
         write_atomic(&receipt, &serde_json::to_vec(&saved_receipt)?, true)?;
     }
+    snapshot::mark(&directory, binding, &bytes, snapshot::Kind::SourceMigration)?;
     // Publish the complete store last; the receipt permits an interrupted migration to resume.
-    fs::hard_link(staged_store, &encrypted).context("Cannot publish migrated secret-chat state")?;
+    tempfile::TempPath::try_from_path(staged_store)?
+        .persist_noclobber(&encrypted)
+        .map_err(|error| error.error)
+        .context("Cannot publish migrated secret-chat state")?;
     crate::state::storage::sync_directory(&directory)?;
     ensure!(
         saved_receipt.authorization == binding.digest(),
         "Secret-chat migration authorization changed"
     );
-    Ok(Some(EncryptedIngressStorage::open(
-        encrypted,
-        *bytes,
-        binding.clone(),
-        MAX_BYTES,
-    )?))
-}
-
-fn migration_lock(path: &Path) -> Result<File> {
-    let mut options = OpenOptions::new();
-    options.read(true).write(true).create(true).truncate(false);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
-    }
-    let file = options
-        .open(path)
-        .context("Cannot open secret-chat migration lock")?;
-    plain_file(path)?;
-    fs2::FileExt::try_lock_exclusive(&file)
-        .context("Secret-chat migration is locked by another process")?;
-    crate::state::storage::restrict(path, false)?;
-    Ok(file)
+    drop(stage);
+    Ok(Some((
+        EncryptedIngressStorage::open(encrypted, *bytes, binding.clone(), MAX_BYTES)?,
+        CustodyUpgrade::Ready { snapshot: false },
+    )))
 }
 
 fn key_bytes(path: &Path, create: bool) -> Result<Zeroizing<[u8; 32]>> {
-    if let Some(bytes) = read_private(path, 32)? {
+    if let Some(bytes) = super::read_independent_private(path, 32)? {
         let bytes = Zeroizing::new(bytes);
         #[cfg(unix)]
         {
@@ -380,7 +383,9 @@ fn hash(bytes: &[u8]) -> String {
     crate::lowercase_hex(&Sha256::digest(bytes))
 }
 fn parse(bytes: &[u8], message: &'static str) -> Result<Value> {
-    serde_json::from_slice(bytes).map_err(|_| anyhow::anyhow!(message))
+    strict_json::from_slice(bytes)
+        .map_err(|_| anyhow::anyhow!(message))
+        .context(CustodyUpgradeRefusal::InvalidLegacyMetadata)
 }
 fn object(value: &Value) -> Result<&Map<String, Value>> {
     value
@@ -504,6 +509,13 @@ fn convert(value: &Value, binding: &AuthorizationBinding) -> Result<State> {
                 );
             }
         }
+        // The Python records do not authenticate which key opened a buffered gap.
+        if !chat.gaps.is_empty()
+            && (chat.previous_key.is_some()
+                || matches!(chat.exchange, Some(Exchange::Accepted { .. })))
+        {
+            return Err(CustodyUpgradeRefusal::GapProvenanceMissing.into());
+        }
         if let Some(queue) = outgoing.get(key) {
             for item in queue.as_array().context("Invalid legacy outgoing queue")? {
                 let row = Outgoing {
@@ -529,12 +541,12 @@ fn convert(value: &Value, binding: &AuthorizationBinding) -> Result<State> {
                 .context("Invalid legacy delivery queue")?
             {
                 let (seq, envelope) = incoming_row(item)?;
-                let wrapper = kiaro_secret_chat::framing::unwrap(&envelope.body)
+                let wrapper = grammers_secret_chat::framing::unwrap(&envelope.body)
                     .context("Invalid legacy pending delivery")?;
                 let service = matches!(
                     wrapper.message,
-                    kiaro_secret_chat::enums::DecryptedMessage::Service(_)
-                        | kiaro_secret_chat::enums::DecryptedMessage::ServiceLegacyaa48327d(_)
+                    grammers_secret_chat::enums::DecryptedMessage::Service(_)
+                        | grammers_secret_chat::enums::DecryptedMessage::ServiceLegacyaa48327d(_)
                 );
                 let old = if service {
                     chat.service_deliveries

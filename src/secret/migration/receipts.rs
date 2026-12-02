@@ -1,5 +1,9 @@
 use super::*;
 use crate::secret::read_independent_private;
+#[cfg(unix)]
+use std::fs::File;
+#[cfg(windows)]
+use std::fs::OpenOptions;
 
 pub(super) fn validate_backup<'a>(base: &Path, receipt: &'a Receipt) -> Result<&'a str> {
     // Account renames leave the original label in the receipt and backup.
@@ -55,7 +59,7 @@ use crate::secret::{
     history::message_id,
     receipts::{eligible, retain_history},
 };
-use kiaro_secret_chat::media::MediaReference;
+use grammers_secret_chat::media::MediaReference;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -82,8 +86,8 @@ pub(super) fn sidecars(files: &Sidecars, settings: &BTreeMap<String, Value>) -> 
         ("-media.json", ".media.v1.json"),
     ] {
         if let Some(bytes) = files.get(source) {
-            let _: Map<String, Value> =
-                serde_json::from_slice(bytes).context("Invalid legacy secret-chat sidecar")?;
+            let _: Map<String, Value> = strict_json::from_slice(bytes)
+                .context(CustodyUpgradeRefusal::InvalidLegacyMetadata)?;
             outputs.insert(target, bytes.clone());
         }
     }
@@ -100,13 +104,13 @@ fn import_consumer(
     archive: Option<Value>,
     settings: &BTreeMap<String, Value>,
 ) -> Result<()> {
-    let consumer: Consumer = serde_json::from_slice(raw)
-        .map_err(|_| anyhow::anyhow!("Invalid legacy consumer receipts"))?;
+    let consumer: Consumer =
+        strict_json::from_slice(raw).context(CustodyUpgradeRefusal::InvalidLegacyMetadata)?;
     ensure!(consumer.version == 1, "Unknown legacy consumer version");
     let load = |name| -> Result<Map<String, Value>> {
         Ok(outputs
             .get(name)
-            .map(|b| serde_json::from_slice(b))
+            .map(|b| strict_json::from_slice(b))
             .transpose()?
             .unwrap_or_default())
     };
@@ -363,7 +367,7 @@ fn prepare_upgrade(
     }
     let archive = before
         .get(".archive.v1.json")
-        .map(|b| serde_json::from_slice(b))
+        .map(|b| strict_json::from_slice(b))
         .transpose()?;
     let mut after = before.clone();
     import_consumer(&raw, &mut after, archive, &BTreeMap::new())?;
@@ -428,7 +432,7 @@ pub(super) fn apply_upgrade(
     if let Err(error) = commit {
         // A directory-sync error may follow a successful atomic receipt rename.
         if read_private(receipt, 16 * 1024)?.is_some_and(|bytes| {
-            serde_json::from_slice::<Receipt>(&bytes).is_ok_and(|r| r == saved)
+            strict_json::from_slice::<Receipt>(&bytes).is_ok_and(|r| r == saved)
         }) {
             return Err(error);
         }
@@ -448,7 +452,7 @@ pub(super) fn apply_upgrade(
 mod tests {
     use super::*;
     use crate::secret::SecretHistory;
-    use kiaro_secret_chat::storage::FileStorage;
+    use grammers_secret_chat::storage::FileStorage;
 
     #[test]
     fn consumer_upgrade_reloads_native_history_after_preflight() {

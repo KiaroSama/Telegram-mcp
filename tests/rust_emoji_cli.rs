@@ -2,10 +2,12 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 fn invoke(root: &Path, args: &[&str]) -> std::process::Output {
-    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_emoji-studio"))
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_telegram-mcp"))
+        .arg("emoji-studio")
         .args(args)
         .current_dir(root)
         .env("TELEGRAM_STATE_DIR", root.join("state"))
+        .env_remove("TELEGRAM_ENV_FILE")
         .env_remove("TELEGRAM_MCP_URL")
         .env_remove("TELEGRAM_MCP_EMOJI_PACKS")
         .env_remove("TELEGRAM_MCP_LOG_FILE")
@@ -60,6 +62,8 @@ fn emoji_cli_help_lists_every_actual_native_workflow_without_connecting() {
 #[test]
 fn emoji_cli_indexes_refreshes_and_compares_local_art_without_a_server() {
     let temp = tempfile::tempdir().unwrap();
+    // Use a real command so Clap's early help exit cannot hide a configuration read.
+    std::fs::write(temp.path().join(".env"), [0xff, 0xfe]).unwrap();
     let packs = temp.path().join("packs");
     exported(&packs);
     let cache = temp.path().join("fingerprints.json");

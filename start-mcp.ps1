@@ -65,17 +65,10 @@ function Get-NativeBinary {
         }
         return (Get-Item -LiteralPath $env:TELEGRAM_MCP_BINARY).FullName
     }
-    $names = if ($env:OS -eq 'Windows_NT') { @('telegram-mcp.exe', 'telegram-mcp') } else { @('telegram-mcp', 'telegram-mcp.exe') }
-    foreach ($directory in @('bin', '', 'target/release', 'target/debug')) {
-        foreach ($name in $names) {
-            $relative = if ($directory) { Join-Path $directory $name } else { $name }
-            $candidate = Join-Path $Root $relative
-            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
-        }
-    }
-    $command = Get-Command telegram-mcp -ErrorAction SilentlyContinue
-    if ($command) { return $command.Source }
-    throw 'The native telegram-mcp executable is missing. Place it in bin/, run cargo build --locked --release, or set TELEGRAM_MCP_BINARY.'
+    $name = if ($IsWindows) { 'telegram-mcp.exe' } else { 'telegram-mcp' }
+    $candidate = Join-Path $Root "bin/$name"
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    throw "Cannot find bin/$name. Install the signed release or set TELEGRAM_MCP_BINARY."
 }
 
 function Get-StateDirectory {

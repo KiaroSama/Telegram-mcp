@@ -151,6 +151,15 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         "get_contact_chats" => {
             let p = peer(api, a, "contact_id").await?;
             let u = user(&p)?;
+            let expected = if let Some(id) =
+                crate::server::access::marked_peer(&p).or_else(|| api.pinned_identity(&p))
+            {
+                id
+            } else {
+                let resolved = crate::tools::messaging::helpers::requested_peer(api, &p).await?;
+                crate::server::access::marked_peer(&resolved)
+                    .context("The contact has no stable Telegram identity")?
+            };
             let direct = api
                 .invoke(
                     "messages.getPeerDialogs",
@@ -171,7 +180,10 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
                 .flatten()
             {
                 // getPeerDialogs can answer with dialogFolder; it is not a private chat.
-                if d.get("peer").is_some() {
+                if d["peer"]["_"] == "peerUser"
+                    && crate::server::access::marked_peer(&d["peer"]).as_deref()
+                        == Some(expected.as_str())
+                {
                     results.push(json!({"chat_id":entity_id(&d["peer"])?,"type":"Private","unread":d.get("unread_count").unwrap_or(&json!(0))}));
                 }
             }
@@ -181,13 +193,11 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
                 .into_iter()
                 .flatten()
             {
-                let id = int_value(req(c, "id")?, "chat id")?;
-                let marked = if kind(c) == "channel" {
-                    (-1_000_000_000_000_i64 - id).to_string()
-                } else {
-                    (-id).to_string()
-                };
-                results.push(json!({"chat_id":marked,"name":display_name(c),"type":if kind(c)=="channel" {"Supergroup"} else {"Group"}}));
+                if let Some(marked) = crate::server::access::row_identity(c)
+                    && super::common_chats::chat_type(c).is_some()
+                {
+                    results.push(json!({"chat_id":marked,"name":display_name(c),"type":if kind(c)=="channel" {"Supergroup"} else {"Group"}}));
+                }
             }
             Ok(json!({"results":results,"untrusted_content":true}))
         }
@@ -255,7 +265,15 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
             let phone = text(a, "phone_number")?;
             let first = text(a, "first_name")?;
             let p = peer(api, a, "chat_id").await?;
-            api.invoke("messages.sendMedia",json!({"peer":p,"media":{"_":"inputMediaContact","phone_number":phone,"first_name":first,"last_name":string(a,"last_name","")?,"vcard":string(a,"vcard","")?},"message":"","random_id":crate::args::random_id()})).await
+            let mut request = json!({"peer":p,"media":{"_":"inputMediaContact","phone_number":phone,"first_name":first,"last_name":string(a,"last_name","")?,"vcard":string(a,"vcard","")?},"message":"","random_id":crate::args::random_id(),"silent":boolean(a,"silent",false)?});
+            if let Some(reply) = crate::tools::messaging::helpers::reply(a, None)? {
+                request["reply_to"] = reply;
+            }
+            let random_id = request["random_id"].clone();
+            let response = api.invoke("messages.sendMedia", request).await?;
+            Ok(crate::tools::messaging::helpers::with_sent_message_id(
+                response, &random_id,
+            ))
         }
         _ => unreachable!("identity dispatcher restricts names"),
     }

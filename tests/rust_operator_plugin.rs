@@ -6,11 +6,15 @@ fn temporary_root() -> tempfile::TempDir {
 }
 
 fn command(root: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_operator-plugin"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
     let files = root.join("files");
     fs::create_dir_all(&files).unwrap();
     command
+        .arg("operator-plugin")
         .current_dir(root)
+        .env_remove("TELEGRAM_ENV_FILE")
+        .env_remove("TELEGRAM_MCP_LOG_FILE")
+        .env_remove("TELEGRAM_MCP_LOG_MAX_BYTES")
         .env("TELEGRAM_STATE_DIR", root.join("private-state"))
         .env(
             "TELEGRAM_FILE_ROOTS",
@@ -75,6 +79,7 @@ fn native_installer_cli_uses_explicit_source_and_preserves_collision() {
 #[test]
 fn native_packager_cli_creates_a_real_archive_without_runtime_state() {
     let root = temporary_root();
+    fs::write(root.path().join(".env"), [0xff, 0xfe]).unwrap();
     let output = root.path().join("operator.zip");
     let run = command(root.path())
         .args(["package", "--client", "portable", "--output"])

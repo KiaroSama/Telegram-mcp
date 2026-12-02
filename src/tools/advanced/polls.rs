@@ -112,6 +112,8 @@ fn deadline(when: i64) -> Result<()> {
     Ok(())
 }
 async fn create(api: &dyn Telegram, args: &Value) -> Result<Value> {
+    let silent = a::boolean(args, "silent", false)?;
+    let reply = crate::tools::messaging::helpers::reply(args, None)?;
     let question = parsed(a::text(args, "question")?, args)?;
     nonempty(
         question["text"].as_str().unwrap_or_default(),
@@ -317,7 +319,16 @@ async fn create(api: &dyn Telegram, args: &Value) -> Result<Value> {
         deadline(c)?;
     }
     let caption = parsed(string(args, "description", "")?, args)?;
-    api.invoke("messages.sendMedia",json!({"peer":p,"media":media,"message":caption["text"],"entities":caption["entities"],"random_id":a::random_id()})).await
+    let mut request = json!({"peer":p,"media":media,"message":caption["text"],"entities":caption["entities"],"random_id":a::random_id()});
+    request["silent"] = json!(silent);
+    if let Some(reply) = reply {
+        request["reply_to"] = reply;
+    }
+    let random_id = request["random_id"].clone();
+    let response = api.invoke("messages.sendMedia", request).await?;
+    Ok(crate::tools::messaging::helpers::with_sent_message_id(
+        response, &random_id,
+    ))
 }
 async fn run(api: &dyn Telegram, name: &str, args: &Value) -> Result<Value> {
     let added_option = if name == "add_poll_option" {
@@ -438,7 +449,8 @@ async fn part(
             base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
         )
     } else {
-        let tid = positive(task.unwrap())?;
+        let task = task.ok_or_else(|| anyhow::anyhow!("A checklist task id is required"))?;
+        let tid = positive(task)?;
         let todo = &msg["media"]["todo"];
         ensure!(
             todo["list"]

@@ -25,6 +25,9 @@ pub async fn call(api: &dyn Telegram, name: &str, a: &Value) -> Option<Result<Va
         | "get_media_details"
         | "list_disappearing_media" => Some(run(api, name, a).await.map(|result| {
             let mut r = with_formatting(result);
+            if name == "get_messages" && a.get("message_ids").is_some() {
+                return r;
+            }
             if let Some(returned) = r["messages"].as_array().map(Vec::len) {
                 let (key, default, max) = match name {
                     "search_global" => ("page_size", 20, 100),
@@ -118,7 +121,82 @@ fn describe_formatting(message: &mut Value) {
     }
 }
 
+async fn get_by_ids(api: &dyn Telegram, args: &Value) -> Result<Value> {
+    ensure!(
+        args.get("page").is_none() && args.get("page_size").is_none(),
+        "message_ids cannot be combined with page or page_size"
+    );
+    let selected = args["message_ids"]
+        .as_array()
+        .context("message_ids must be an array")?;
+    ensure!(
+        (1..=200).contains(&selected.len()),
+        "message_ids must contain 1 to 200 ids"
+    );
+    let mut seen = std::collections::BTreeSet::new();
+    let mut ids = Vec::new();
+    for value in selected {
+        ensure!(
+            value
+                .as_str()
+                .is_none_or(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())),
+            "message_ids must contain positive integers or decimal strings"
+        );
+        let mid = id(&json!({"message_id":value}), "message_id")?;
+        if seen.insert(mid) {
+            ids.push(mid);
+        }
+    }
+    let topic = args
+        .get("topic_id")
+        .filter(|v| !v.is_null())
+        .map(|_| id(args, "topic_id"))
+        .transpose()?;
+    let peer = args::peer(api, args, "chat_id").await?;
+    let expected = requested_peer(api, &peer).await?;
+    if let Some(topic) = topic {
+        ensure!(
+            channel(&peer).is_some(),
+            "topic_id requires a Telegram channel or supergroup"
+        );
+        if topic == 1 {
+            general::verify_forum(api, &peer).await?;
+        }
+    }
+    let mut request = json!({"id":ids.iter().map(|id| json!({"_":"inputMessageID","id":id})).collect::<Vec<_>>()});
+    let method = if let Some(channel) = channel(&peer) {
+        request["channel"] = channel;
+        "channels.getMessages"
+    } else {
+        "messages.getMessages"
+    };
+    let response = projection::link_page(api.invoke(method, request).await?);
+    let mut permitted = std::collections::BTreeMap::new();
+    for message in result_messages(&response) {
+        if !matches!(message["_"].as_str(), Some("message" | "messageService"))
+            || !same_peer(&message["peer_id"], &expected)
+            || topic.is_some_and(|topic| {
+                crate::tools::local::upstream_events::message_topic_id(&message, true)
+                    != Some(topic)
+            })
+        {
+            continue;
+        }
+        if let Ok(mid) = id(&message, "id") {
+            permitted.entry(mid).or_insert(message);
+        }
+    }
+    let rows: Vec<_> = ids
+        .into_iter()
+        .filter_map(|id| permitted.remove(&id))
+        .collect();
+    Ok(json!({"returned":rows.len(),"messages":rows}))
+}
+
 async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
+    if name == "get_messages" && a.get("message_ids").is_some() {
+        return get_by_ids(api, a).await;
+    }
     if name == "search_global" {
         return global::global(api, a).await.map(projection::link_page);
     }

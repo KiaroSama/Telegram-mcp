@@ -127,6 +127,15 @@ pub(super) async fn bind(
     }
     if matches!(
         name,
+        "forward_message" | "forward_messages" | "copy_message"
+    ) {
+        selectors.push(("/send_as".into(), false));
+        if args.get("topic_id").is_some_and(|value| !value.is_null()) {
+            approval["topic_id"] = json!(crate::tools::messaging::helpers::id(args, "topic_id")?);
+        }
+    }
+    if matches!(
+        name,
         "get_full_user" | "resolve_username" | "lookup_username" | "add_contact"
     ) {
         selectors.push(("/username".into(), false));
@@ -187,6 +196,15 @@ pub(super) async fn bind(
                 input.clone()
             };
             let peer = bound.resolve_peer(&normalized).await?;
+            if name == "list_peer_gifts" {
+                anyhow::ensure!(
+                    matches!(
+                        peer["_"].as_str(),
+                        Some("inputPeerUser" | "inputPeerSelf" | "inputPeerChannel")
+                    ),
+                    "Peer gifts require a user or channel; basic chats are not supported"
+                );
+            }
             let id = if peer["_"] == "inputPeerSelf" {
                 let own = bound
                     .inner
@@ -223,7 +241,9 @@ pub(super) async fn bind(
             .context("Bound recipient field is unavailable")? = if list {
             json!(identities)
         } else {
-            identities.pop().expect("A scalar recipient was resolved")
+            identities
+                .pop()
+                .context("A scalar recipient was not resolved")?
         };
     }
     if !originals.is_empty() {

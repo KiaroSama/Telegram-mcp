@@ -6,7 +6,7 @@ Contributions are GPL-3.0-or-later; retain the notices for adapted upstream work
 
 ## Work on the native implementation
 
-Build with `cargo build --locked`. Change the source module that owns a behavior,
+Change the source module that owns a behavior,
 including its tool schema, validation, output, tests and documentation. Tools depend
 on the mockable `backend::Telegram` interface; tests must prove request construction,
 refusals, pagination and outcomes without using a real account.
@@ -16,39 +16,18 @@ strings, auth keys, login codes, passwords, Mini App launch credentials, raw MCP
 arguments or incoming Telegram content. Use explicit UTF-8 for text artifacts and
 preserve entity offsets in UTF-16 code units.
 
-## Required local checks
-
-Use a disposable checkout without live Telegram credentials. Set `TELEGRAM_STATE_DIR`
-to a private test directory and `TELEGRAM_FILE_ROOTS` to a JSON array of existing
-fixture directories before running behavioral tests. CI creates these directories
-separately for each leg under `RUNNER_TEMP`; tests must not share live account state.
+## Local checks and hosted CI
 
 ```bash
 cargo fmt --all --check
-cargo clippy --locked --all-targets --all-features -- -D warnings
-cargo test --locked --all-features -- --test-threads=1
-cargo build --locked --release --bin telegram-mcp
-cargo run --locked --bin ci -- privacy
-cargo run --locked --bin ci -- privacy-history
+git diff --check
 ```
 
-The standard Cargo runner runs these tests serially because Unix subprocess tests
-can briefly inherit a sibling test's open file lease before `exec` closes it.
-This can make an immediate close/reopen assertion observe temporary contention.
-CI uses Nextest's separate process for each case, preserving parallel execution
-without sharing incidental lease descriptors between cases. For CI's bounded
-runner, install the versions declared in `tests.yml` and run:
-
-```bash
-cargo nextest run --locked --all-features --profile ci
-cargo run --locked --bin ci -- record linux-x86_64 target/nextest/ci/junit.xml cases/linux-x86_64.json
-```
-
-This example uses Linux x86_64. Select your actual OS/architecture label from
-`.github/expected-native-legs.json`; another compiler host cannot be relabeled as that
-target. The runner applies a three-minute stalled-test
-ceiling. Tests that exercise external processes must also prove cleanup of their owned
-children; stopping a test process alone is not proof its descendants exited.
+Run builds, Clippy and the native test suite in GitHub Actions. CI creates private
+fixture directories under `RUNNER_TEMP` for each leg. Tests must not share live
+account state. Nextest runs each case in its own process so subprocess tests do not
+inherit a sibling test's open file lease. Tests that launch children must prove that
+those children exit on success and failure.
 
 Approval Bot API tests must distinguish an observed HTTP request from a consumed,
 validated delivery acknowledgment. Exercise partial delivery with one owner's
@@ -92,12 +71,11 @@ or deliberately renaming tests. Missing records and unreviewed changes fail.
 `tests/rust_launchers.rs` exercises the native account manager and the retained
 PowerShell launchers. Its portable cases run with the native suite; Windows-only
 cases in `tests/rust_launchers/windows.rs` run on both Windows architectures, including
-the separate launcher jobs. Run `cargo test --locked --test rust_launchers` after
-launcher changes. These tests invoke the actual compiled Rust executable where
+the separate launcher jobs. Check those jobs after launcher changes. These tests invoke the actual compiled Rust executable where
 native behavior is required and use a synthetic child for protocol/exit forwarding.
 The four historical PowerShell suites remain recorded in the migration baseline;
-they are not files executed by the current workflow. Release jobs separately invoke
-all three actual release CLIs with `--help` on each supported architecture.
+they are not files executed by the current workflow. Release jobs use the same `telegram-mcp` executable to check top-level help,
+`emoji-studio --help` and `operator-plugin --help` on each supported architecture.
 
 ## CI and coverage
 

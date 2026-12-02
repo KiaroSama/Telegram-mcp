@@ -50,6 +50,8 @@ const TRUSTED_METADATA_KEYS: &[&str] = &[
     "human_action",
     "local_warnings",
     "next_cursor",
+    "next_offset",
+    "next_max_id",
     "cursor",
     "link",
     "permalink",

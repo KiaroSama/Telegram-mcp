@@ -15,6 +15,8 @@ pub struct AccessPolicy {
     enabled: bool,
     chats: BTreeMap<String, Option<BTreeSet<i64>>>,
     secret_chats: BTreeSet<i32>,
+    id_read_peer: Option<String>,
+    id_read_general_verified: bool,
 }
 fn key(text: &str) -> String {
     text.trim().trim_start_matches('@').to_ascii_lowercase()
@@ -25,33 +27,58 @@ pub fn marked_peer(peer: &Value) -> Option<String> {
             .as_str()
             .and_then(|s| s.parse::<i64>().ok())
             .or_else(|| peer[k].as_i64())
+            .filter(|id| *id > 0)
     };
     match peer["_"].as_str()? {
         "inputPeerUser" | "peerUser" => Some(integer("user_id")?.to_string()),
         "inputPeerChat" | "peerChat" => Some((-integer("chat_id")?).to_string()),
-        "inputPeerChannel" | "peerChannel" => {
-            Some((-1_000_000_000_000i64 - integer("channel_id")?).to_string())
-        }
+        "inputPeerChannel" | "peerChannel" => (-1_000_000_000_000i64)
+            .checked_sub(integer("channel_id")?)
+            .map(|id| id.to_string()),
         _ => None,
     }
 }
-fn row_identity(row: &Value) -> Option<String> {
+pub(crate) fn row_identity(row: &Value) -> Option<String> {
     let id = || {
         row["id"]
             .as_i64()
             .or_else(|| row["id"].as_str().and_then(|id| id.parse().ok()))
+            .filter(|id| *id > 0)
     };
     match row["_"].as_str().unwrap_or_default() {
         "user" | "userEmpty" => Some(id()?.to_string()),
-        "chat" | "chatForbidden" => Some((-id()?).to_string()),
-        "channel" | "channelForbidden" | "community" => {
-            Some((-1_000_000_000_000i64 - id()?).to_string())
+        "chat" | "chatForbidden" | "chatEmpty" => Some((-id()?).to_string()),
+        "channel" | "channelForbidden" | "community" | "communityForbidden" => {
+            (-1_000_000_000_000i64)
+                .checked_sub(id()?)
+                .map(|id| id.to_string())
         }
         "dialog" => marked_peer(&row["peer"]),
         "message" | "messageService" => marked_peer(&row["peer_id"]),
         _ => None,
     }
 }
+async fn verify_general(api: &dyn Telegram, peer: &Value, marked: Option<&str>) -> Result<()> {
+    let channel = crate::tools::messaging::helpers::channel(peer)
+        .context("General requires a Telegram forum")?;
+    let details = api
+        .invoke("channels.getChannels", json!({"id":[channel]}))
+        .await?;
+    ensure!(
+        details["chats"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|row| {
+                row["_"] == "channel"
+                    && row["forum"] == true
+                    && row_identity(row).as_deref() == marked
+            }),
+        "General requires a Telegram forum"
+    );
+    Ok(())
+}
+
 impl AccessPolicy {
     pub fn from_environment() -> Result<Self> {
         Self::parse(std::env::var("TELEGRAM_ALLOWED_CHAT_IDS").ok().as_deref())
@@ -148,6 +175,20 @@ impl AccessPolicy {
             return self.scoped_secret(name, args, api).await;
         }
         let mut scoped = self.clone();
+        let whole_chat_lookup = matches!(
+            name,
+            "get_common_chats" | "get_contact_chats" | "list_peer_gifts"
+        );
+        if whole_chat_lookup {
+            for (alias, entry) in &self.chats {
+                if entry.is_none()
+                    && alias.parse::<i64>().is_err()
+                    && let Ok(peer) = api.resolve_peer(&json!(format!("@{alias}"))).await
+                {
+                    scoped.bind(marked_peer(&peer), entry);
+                }
+            }
+        }
         if name == "add_contact" && args.get("username").is_none_or(|value| value.is_null()) {
             bail!(
                 "Phone-only contact import cannot prove a permitted identity while a chat allowlist is active"
@@ -197,9 +238,24 @@ impl AccessPolicy {
             let literal = value.as_str().map(key).unwrap_or_else(|| value.to_string());
             let resolved = api.resolve_peer(value).await?;
             let marked = marked_peer(&resolved).or_else(|| api.pinned_identity(&resolved));
-            let entry = self
-                .scope_for(&literal, marked.as_deref())
+            let lookup_policy = if whole_chat_lookup { &scoped } else { self };
+            let entry = lookup_policy
+                .resolved_scope(value, &literal, marked.as_deref(), api)
+                .await
                 .context("Chat is outside TELEGRAM_ALLOWED_CHAT_IDS")?;
+            let whole_peer_required = whole_chat_lookup
+                || (matches!(
+                    name,
+                    "forward_message" | "forward_messages" | "copy_message"
+                ) && field != "to_chat_id");
+            ensure!(
+                !whole_peer_required || entry.is_none(),
+                "This operation requires whole-chat access"
+            );
+            let id_read = name == "get_messages" && args.get("message_ids").is_some();
+            if id_read {
+                scoped.id_read_peer = marked.clone();
+            }
             if let Some(topics) = &entry {
                 let topic = args
                     .get("topic_id")
@@ -208,10 +264,60 @@ impl AccessPolicy {
                         v.as_i64()
                             .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
                     });
-                if !topic.is_some_and(|id| topics.contains(&id)) {
-                    bail!(
-                        "This chat is restricted to specific forum topics; an allowed topic_id is required"
+                if id_read && topic.is_none() {
+                    if topics.contains(&1) {
+                        scoped.id_read_general_verified =
+                            verify_general(api, &resolved, marked.as_deref())
+                                .await
+                                .is_ok();
+                    }
+                    scoped.bind(marked, &entry);
+                    continue;
+                }
+                let topic = topic.filter(|id| (1..=i64::from(i32::MAX)).contains(id) && topics.contains(id))
+                    .context("This chat is restricted to specific forum topics; an allowed topic_id is required")?;
+                let scoped_send = matches!(
+                    name,
+                    "create_poll"
+                        | "send_contact"
+                        | "send_scheduled_message"
+                        | "schedule_message"
+                        | "forward_message"
+                        | "forward_messages"
+                        | "copy_message"
+                );
+                if scoped_send {
+                    ensure!(
+                        args.get("topic_id").is_some_and(|id| !id.is_null())
+                            && resolved["_"] == "inputPeerChannel",
+                        "A topic-scoped send requires a channel and an explicit topic_id"
                     );
+                    if topic == 1 {
+                        verify_general(api, &resolved, marked.as_deref()).await?;
+                    } else {
+                        let details = api
+                            .invoke(
+                                "messages.getForumTopicsByID",
+                                json!({"peer":resolved,"topics":[topic]}),
+                            )
+                            .await?;
+                        ensure!(
+                            details["topics"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .any(|row| {
+                                    row["_"] == "forumTopic"
+                                        && row["id"].as_i64() == Some(topic)
+                                        && marked_peer(&row["peer"]).as_deref() == marked.as_deref()
+                                }),
+                            "The destination topic could not be verified"
+                        );
+                    }
+                }
+                if id_read && topic == 1 {
+                    // The ID reader validates General before invoking the message lookup.
+                    scoped.id_read_general_verified = true;
                 }
                 if !matches!(
                     name,
@@ -221,6 +327,13 @@ impl AccessPolicy {
                         | "list_messages"
                         | "search_messages"
                         | "send_message"
+                        | "create_poll"
+                        | "send_contact"
+                        | "send_scheduled_message"
+                        | "schedule_message"
+                        | "forward_message"
+                        | "forward_messages"
+                        | "copy_message"
                         | "send_file"
                         | "send_photo"
                         | "send_video"
@@ -250,13 +363,7 @@ impl AccessPolicy {
                     let message_id = crate::tools::messaging::helpers::id(args, field)?;
                     let message =
                         crate::tools::messaging::helpers::fetch(api, &resolved, message_id).await?;
-                    crate::documents::check_message_topic(
-                        api,
-                        &resolved,
-                        &message,
-                        topic.expect("The permitted topic was checked above"),
-                    )
-                    .await?;
+                    crate::documents::check_message_topic(api, &resolved, &message, topic).await?;
                 }
             }
             scoped.bind(marked, &entry);
@@ -270,11 +377,14 @@ impl AccessPolicy {
                     let resolved = api.resolve_peer(value).await?;
                     let literal = value.as_str().map(key).unwrap_or_else(|| value.to_string());
                     let marked = marked_peer(&resolved).or_else(|| api.pinned_identity(&resolved));
-                    let entry = self.scope_for(&literal, marked.as_deref());
-                    if !entry.as_ref().is_some_and(Option::is_none) {
-                        bail!("A peer list contains a chat outside its permitted whole-chat scope");
-                    }
-                    scoped.bind(marked, &entry.expect("Whole-chat scope was checked"));
+                    let entry = self
+                        .resolved_scope(value, &literal, marked.as_deref(), api)
+                        .await
+                        .filter(Option::is_none)
+                        .context(
+                            "A peer list contains a chat outside its permitted whole-chat scope",
+                        )?;
+                    scoped.bind(marked, &entry);
                 }
             }
         }
@@ -300,7 +410,8 @@ impl AccessPolicy {
             let resolved = api.resolve_peer(value).await?;
             let marked = marked_peer(&resolved).or_else(|| api.pinned_identity(&resolved));
             let entry = self
-                .scope_for(&literal, marked.as_deref())
+                .resolved_scope(value, &literal, marked.as_deref(), api)
+                .await
                 .context("Peer lookup is outside the configured chat scope")?;
             scoped.bind(marked, &entry);
         }
@@ -336,7 +447,6 @@ impl AccessPolicy {
                 | "search_contacts"
                 | "list_chats"
                 | "search_chats"
-                | "get_contact_chats"
                 | "get_direct_chat_by_contact"
         ) {
             for (alias, entry) in &self.chats {
@@ -386,13 +496,47 @@ impl AccessPolicy {
             let literal = value.as_str().map(key).unwrap_or_else(|| value.to_string());
             let marked = marked_peer(&resolved).or_else(|| api.pinned_identity(&resolved));
             ensure!(
-                self.scope_for(&literal, marked.as_deref())
+                self.resolved_scope(value, &literal, marked.as_deref(), api)
+                    .await
                     .is_some_and(|scope| scope.is_none()),
                 "Cloud peer is outside the permitted whole-chat scope in TELEGRAM_ALLOWED_CHAT_IDS"
             );
         }
         Ok(scoped)
     }
+    async fn resolved_scope(
+        &self,
+        selector: &Value,
+        literal: &str,
+        marked: Option<&str>,
+        api: &dyn Telegram,
+    ) -> Option<Option<BTreeSet<i64>>> {
+        let marked = marked?;
+        let peer_scope = self.chats.get(marked).cloned();
+        if peer_scope == Some(None) {
+            return peer_scope;
+        }
+        if let Some(text) = selector.as_str() {
+            let explicit_username = text.trim().starts_with('@');
+            let self_selector = matches!(literal, "me" | "self" | "saved" | "saved messages");
+            if explicit_username || self_selector {
+                return self.scope_for(literal, Some(marked));
+            }
+            let username = crate::permalinks::strip_username_prefix(text, None);
+            if username != text.trim() {
+                return self.scope_for(&key(&username), Some(marked));
+            }
+            // A bare title or local alias is not proof of ownership of the same username.
+            if self.chats.contains_key(literal)
+                && let Ok(peer) = api.resolve_peer(&json!(format!("@{literal}"))).await
+                && marked_peer(&peer).as_deref() == Some(marked)
+            {
+                return self.scope_for(literal, Some(marked));
+            }
+        }
+        peer_scope
+    }
+
     fn scope_for(&self, literal: &str, marked: Option<&str>) -> Option<Option<BTreeSet<i64>>> {
         match (
             self.chats.get(literal),
@@ -449,6 +593,74 @@ impl AccessPolicy {
             return Ok(());
         }
         if self.enabled
+            && name == "get_messages"
+            && let Some(target) = &self.id_read_peer
+        {
+            if let Some(rows) = value["messages"].as_array_mut() {
+                rows.retain(|row| {
+                    marked_peer(&row["peer_id"]).as_ref() == Some(target)
+                        && self.chats.get(target).is_some_and(|scope| {
+                            scope.as_ref().is_none_or(|topics| {
+                                row["peer_id"]["_"] == "peerChannel"
+                                    && crate::tools::local::upstream_events::message_topic_id(
+                                        row, true,
+                                    )
+                                    .is_some_and(|topic| {
+                                        (topic != 1 || self.id_read_general_verified)
+                                            && topics.contains(&topic)
+                                    })
+                            })
+                        })
+                });
+                value["returned"] = json!(rows.len());
+            }
+            value["access_filtered"] = json!(true);
+            return Ok(());
+        }
+        if self.enabled && matches!(name, "get_common_chats" | "get_contact_chats") {
+            let field = if name == "get_common_chats" {
+                "chats"
+            } else {
+                "results"
+            };
+            let summary = value["format"] == "summary";
+            if let Some(rows) = value[field].as_array_mut() {
+                rows.retain(|row| {
+                    let id = if summary || field == "results" {
+                        row["chat_id"]
+                            .as_i64()
+                            .or_else(|| row["chat_id"].as_str()?.parse().ok())
+                            .map(|id| id.to_string())
+                    } else if matches!(
+                        row["_"].as_str(),
+                        Some(
+                            "chat"
+                                | "chatEmpty"
+                                | "chatForbidden"
+                                | "channel"
+                                | "channelForbidden"
+                                | "community"
+                                | "communityForbidden"
+                        )
+                    ) {
+                        row_identity(row)
+                    } else {
+                        None
+                    };
+                    id.is_some_and(|id| self.allows_event(&id))
+                });
+                let count = rows.len();
+                if summary {
+                    value["returned"] = json!(count);
+                    value["total"] = Value::Null;
+                } else if field == "chats" && value.get("count").is_some() {
+                    value["count"] = json!(count);
+                }
+            }
+            value["access_filtered"] = json!(true);
+            return Ok(());
+        }
+        if self.enabled
             && matches!(
                 name,
                 "list_contacts"
@@ -456,7 +668,6 @@ impl AccessPolicy {
                     | "search_contacts"
                     | "list_chats"
                     | "search_chats"
-                    | "get_contact_chats"
                     | "get_direct_chat_by_contact"
             )
         {

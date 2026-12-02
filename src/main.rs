@@ -1,5 +1,8 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+use telegram_mcp::emoji;
+
+mod cli;
 
 #[derive(Parser)]
 #[command(version, about = "Native Rust Telegram MCP server")]
@@ -90,6 +93,12 @@ enum Command {
     StatePath,
     /// Print the resolved shared-service address from the selected configuration.
     BindAddress,
+    /// Choose custom emoji from their images and compose UTF-16-safe messages.
+    #[command(version)]
+    EmojiStudio(emoji::cli::Cli),
+    /// Install or package the Telegram operator skills.
+    #[command(version)]
+    OperatorPlugin(cli::operator::Cli),
 }
 fn main() -> Result<()> {
     if std::env::args_os()
@@ -111,6 +120,20 @@ fn main() -> Result<()> {
             });
     }
     let mut cli = Cli::parse();
+    // Helpers use their own options and must not load server configuration.
+    cli.command = match cli.command {
+        Some(Command::EmojiStudio(args)) => {
+            return tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()?
+                .block_on(emoji::cli::run(args));
+        }
+        Some(Command::OperatorPlugin(args)) => {
+            cli::operator::run(args);
+            return Ok(());
+        }
+        command => command,
+    };
     let explicit = match &cli.command {
         Some(Command::Login { env_file, .. })
         | Some(Command::SessionHealth { env_file, .. })
@@ -170,6 +193,9 @@ fn main() -> Result<()> {
 }
 async fn run(cli: Cli, env_file: &std::path::Path, loaded_env: &[String]) -> Result<()> {
     match cli.command.unwrap_or(Command::Serve { http: None }) {
+        Command::EmojiStudio(_) | Command::OperatorPlugin(_) => {
+            anyhow::bail!("Helper commands must run before server configuration");
+        }
         Command::Manage => {
             telegram_mcp::account_manager::interactive::run_with_loaded_env(env_file, loaded_env)
                 .await?

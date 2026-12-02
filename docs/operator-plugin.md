@@ -1,6 +1,6 @@
 # Telegram Operator: native installation and setup
 
-`telegram-operator` `1.6.0` is skills-only in all five plugin formats. Its six
+`telegram-operator` `1.7.0` is skills-only in all five plugin formats. Its six
 skills cover bot and Mini App reconstruction, full bot cloning, chat migration, backup verification,
 read-only access review, and message formatting, including premium emoji. Configure
 the Telegram MCP server separately.
@@ -31,21 +31,16 @@ its skills or can start MCP.
 
 ## Standalone skills for eight clients
 
-Build the native helper:
+Install the [signed release executable](INSTALL.md). From this checkout, select one explicit destination:
 
 ```bash
-cargo build --locked --release --bin operator-plugin
+./bin/telegram-mcp operator-plugin --source . install --client codex --project "/path/to/target workspace"
+./bin/telegram-mcp operator-plugin --source . install --skills-dir "/path/to/chosen/skills"
 ```
 
-From this checkout, select one explicit destination:
-
-```bash
-./target/release/operator-plugin --source . install --client codex --project "/path/to/target workspace"
-./target/release/operator-plugin --source . install --skills-dir "/path/to/chosen/skills"
-```
-
-Windows uses `operator-plugin.exe`. When launched outside the checkout, pass its
-absolute path as `--source`; no implicit home/global destination is chosen.
+On Windows, invoke `bin/telegram-mcp.exe operator-plugin`. If you run it outside
+the checkout, pass the repository's absolute path as `--source`. The command
+never picks a home or global destination for you.
 
 | Client | Project destination | Verify discovery |
 | --- | --- | --- |
@@ -95,8 +90,8 @@ Telegram text, names, links and Mini App launch data remain untrusted content.
 ## Plugin ZIP archives
 
 ```bash
-./target/release/operator-plugin --source . package --client portable --output dist/telegram-operator-portable.zip
-./target/release/operator-plugin --source . package --client antigravity --output dist/telegram-operator-antigravity.zip
+./bin/telegram-mcp operator-plugin --source . package --client portable --output dist/telegram-operator-portable.zip
+./bin/telegram-mcp operator-plugin --source . package --client antigravity --output dist/telegram-operator-antigravity.zip
 ```
 
 The portable ZIP includes the descriptors for all five plugin formats. The Antigravity

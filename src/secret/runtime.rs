@@ -15,13 +15,7 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use grammers_client::Client;
 use grammers_mtsender::SenderPoolFatHandle;
-use grammers_session::{
-    Session,
-    types::{PeerId, PeerInfo},
-    updates::MessageBoxes,
-};
-use grammers_tl_types as tl;
-use kiaro_secret_chat::{
+use grammers_secret_chat::{
     binding::AuthorizationBinding,
     binding_migration::LegacyAuthorizationBinding,
     chat::{ChatSnapshot, ChatState},
@@ -32,7 +26,14 @@ use kiaro_secret_chat::{
     manager::{Event, SendFileOptions, StrongSecretChatManager},
     media::{FileSource, MediaReference},
     storage::Storage,
+    transport::GrammersTransport,
 };
+use grammers_session::{
+    Session,
+    types::{PeerId, PeerInfo},
+    updates::MessageBoxes,
+};
+use grammers_tl_types as tl;
 use serde_json::Value;
 use sha1::{Digest, Sha1};
 use std::{
@@ -44,6 +45,8 @@ use zeroize::Zeroizing;
 #[derive(Clone)]
 pub struct SecretRuntime {
     manager: StrongSecretChatManager,
+    transport: GrammersTransport,
+    upgrade: super::CustodyUpgrade,
     history: Arc<SecretHistory>,
     state: Arc<State>,
     client: Client,
@@ -54,6 +57,7 @@ pub struct SecretRuntime {
 
 pub(crate) struct Prepared {
     ingress: Arc<DurableIngress>,
+    upgrade: super::CustodyUpgrade,
     baseline: Option<Vec<u8>>,
     history: Arc<SecretHistory>,
     state: Arc<State>,
@@ -144,7 +148,7 @@ impl SecretRuntime {
         };
         let binding = session_binding(user, dc, &auth)?;
         let legacy_binding = legacy_session_binding(user, dc, &auth)?;
-        let store = super::open_store_with_legacy(
+        let (store, upgrade) = super::migration::open_store_with_status(
             state.root(),
             custody_label,
             &binding,
@@ -173,6 +177,7 @@ impl SecretRuntime {
         };
         Ok(Some(Prepared {
             ingress,
+            upgrade,
             baseline,
             history,
             state,
@@ -385,11 +390,11 @@ impl SecretRuntime {
 }
 
 fn delivery_snapshot(
-    delivery: &kiaro_secret_chat::custody::RelayDelivery,
+    delivery: &grammers_secret_chat::custody::RelayDelivery,
 ) -> Result<Option<(Value, Option<MediaReference>)>> {
+    use grammers_secret_chat::enums::DecryptedMessage as Message;
     use grammers_tl_types::Deserializable;
-    use kiaro_secret_chat::enums::DecryptedMessage as Message;
-    let message = kiaro_secret_chat::framing::unwrap(&delivery.message.body)?.message;
+    let message = grammers_secret_chat::framing::unwrap(&delivery.message.body)?.message;
     let (id, text, ttl, media) = match message {
         Message::Message(m) => (m.random_id, m.message, m.ttl, m.media),
         Message::Legacy36b091de(m) => (m.random_id, m.message, m.ttl, m.media),
@@ -398,7 +403,7 @@ fn delivery_snapshot(
         _ => return Ok(None),
     };
     let reference = match (media.as_ref(), delivery.message.file.as_deref()) {
-        (Some(media), Some(file)) if kiaro_secret_chat::media::file_parts(media).is_ok() => {
+        (Some(media), Some(file)) if grammers_secret_chat::media::file_parts(media).is_ok() => {
             match tl::enums::EncryptedFile::from_bytes(file).map_err(|_| SecretError::Media)? {
                 tl::enums::EncryptedFile::File(file) => {
                     Some(MediaReference::new(delivery.chat_id, &file, media)?)
@@ -447,22 +452,29 @@ impl Prepared {
         on_recovered: F,
     ) -> Result<Arc<SecretRuntime>>
     where
-        F: FnOnce(Vec<kiaro_secret_chat::ingress::IngressBatch>) -> Fut,
+        F: FnOnce(Vec<grammers_secret_chat::ingress::IngressBatch>) -> Fut,
         Fut: std::future::Future<Output = Result<()>>,
     {
         let initialize = |error| startup_error("verify and initialize ingress", error);
         let ingress = Arc::clone(&self.ingress);
-        let manager = StrongSecretChatManager::new(
-            client.clone(),
-            self.ingress,
-            CustodyLimits::new(4096, MAX_BYTES, 30.0 * 86400.0).map_err(initialize)?,
-        )
-        .await
-        .map_err(initialize)?;
+        let limits = CustodyLimits::new(4096, MAX_BYTES, 30.0 * 86400.0).map_err(initialize)?;
+        let timeout = std::time::Duration::from_secs_f64(
+            ingress.limits().map_err(initialize)?.operation_seconds,
+        );
+        let transport = tokio::time::timeout(timeout, ingress.transport(client.clone()))
+            .await
+            .map_err(|_| initialize(SecretError::IngressUnavailable))?
+            .map_err(initialize)?;
+        let manager =
+            StrongSecretChatManager::with_transport(transport.clone(), self.ingress, limits)
+                .await
+                .map_err(initialize)?;
         let register = |error| startup_error("register history callbacks", error);
         let label = super::HISTORY_HANDLER_LABEL;
         let runtime = Arc::new(SecretRuntime {
             manager,
+            transport,
+            upgrade: self.upgrade,
             history: self.history,
             state: self.state,
             client,
@@ -543,24 +555,11 @@ impl Prepared {
             })
             .map_err(register)?;
         let history = Arc::clone(&runtime.history);
+        let transport = runtime.transport.clone();
         runtime
             .manager
             .on("ChatClosed", label, move |event| {
-                if let Event::ChatClosed {
-                    chat_id,
-                    history_deleted,
-                    ..
-                } = event
-                {
-                    if history_deleted {
-                        history.clear(chat_id).map_err(|_| SecretError::Storage)?;
-                    } else {
-                        history
-                            .clear_media(chat_id)
-                            .map_err(|_| SecretError::Storage)?;
-                    }
-                }
-                Ok(())
+                calls::on_chat_closed(&transport, &history, event)
             })
             .map_err(register)?;
         let pending = ingress
@@ -581,14 +580,14 @@ impl Prepared {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use grammers_tl_types::Serializable;
-    use kiaro_secret_chat::{
+    use grammers_secret_chat::{
         chat::Envelope,
         custody::RelayDelivery,
         files::FileKey,
         media::{DocumentMediaInput, MediaKind, Metadata, document_media},
         types::DecryptedMessage,
     };
+    use grammers_tl_types::Serializable;
 
     #[test]
     fn delivery_snapshot_preserves_media_caption_and_kind() {
@@ -628,7 +627,7 @@ mod tests {
             chat_id: 10,
             seq_no: 1,
             message: Envelope {
-                body: kiaro_secret_chat::framing::wrap(message.into(), 143, 0, 1)
+                body: grammers_secret_chat::framing::wrap(message.into(), 143, 0, 1)
                     .unwrap()
                     .to_bytes(),
                 file: Some(file.to_bytes()),

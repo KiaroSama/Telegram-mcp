@@ -402,15 +402,15 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.9.1
       # Build precedes every behavioral gate, so a parity failure never suppresses it.
       - name: Build the native release binary
         id: release
         if: always()
-        run: cargo build --locked --release --all-features --target ${{ matrix.target }} --bin telegram-mcp --bin emoji-studio --bin operator-plugin
-      - name: Execute all three actual native release CLIs
+        run: cargo build --locked --release --all-features --target ${{ matrix.target }} --bin telegram-mcp
+      - name: Smoke-test the native release and its helper commands
         id: release_smoke
         if: always() && steps.release.outcome == 'success'
         timeout-minutes: 2
@@ -420,13 +420,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $suffix = if ($IsWindows) { '.exe' } else { '' }
-          foreach ($name in @('telegram-mcp', 'emoji-studio', 'operator-plugin')) {
-            $binary = Join-Path $env:GITHUB_WORKSPACE "target/$env:NATIVE_TARGET/release/$name$suffix"
-            $help = (& $binary --help) -join "`n"
+          $binary = Join-Path $env:GITHUB_WORKSPACE "target/$env:NATIVE_TARGET/release/telegram-mcp$suffix"
+          foreach ($subcommand in @('', 'emoji-studio', 'operator-plugin')) {
+            $smokeArgs = @(if ($subcommand) { $subcommand }; '--help')
+            $help = (& $binary @smokeArgs) -join "`n"
             if ($LASTEXITCODE -ne 0 -or $help -notmatch '(?m)^Usage:') {
-              throw "The actual native $name release could not execute its help command."
+              throw "telegram-mcp $smokeArgs failed for $env:NATIVE_TARGET."
             }
-            Write-Host "Executed actual $env:NATIVE_TARGET release: $name --help"
           }
       - name: Package the actual release and provenance
         id: package
@@ -575,10 +575,12 @@ jobs:
         shell: pwsh
         timeout-minutes: 3
         env:
-          TELEGRAM_MCP_BINARY: ${{ github.workspace }}/target/${{ matrix.target }}/release/telegram-mcp
+          NATIVE_TARGET: ${{ matrix.target }}
           TELEGRAM_STATE_DIR: ${{ runner.temp }}/native-launcher-${{ matrix.label }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $null = New-Item -ItemType Directory -Path 'bin' -Force
+          Copy-Item -LiteralPath "target/$env:NATIVE_TARGET/release/telegram-mcp" -Destination 'bin/telegram-mcp'
           $files = Get-Item -LiteralPath 'Manage-Accounts.ps1', 'start-mcp.ps1'
           foreach ($file in $files) {
             $tokens = $null
@@ -825,7 +827,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: renderer-${{ matrix.label }}
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.9.1
       - name: Fetch the reviewed native renderer dependency
@@ -1114,7 +1116,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: 1.100.1
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-audit@0.23.0
       # RUSTSEC-2026-0543 is the reviewed chrono unmaintained notice; no version fixes it.

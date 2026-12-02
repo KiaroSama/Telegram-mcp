@@ -9,6 +9,7 @@ use crate::{
             SavedMessagesTransport, SavedReply, dialog_available,
         },
     },
+    tools::messaging::helpers::sent_message_id,
 };
 use anyhow::Result;
 use rmcp::{
@@ -204,22 +205,6 @@ impl<'a> SavedMessages<'a> {
             saved_messages: saved.map(|adapter| adapter as &dyn SavedMessagesTransport),
         }
     }
-}
-
-fn sent_message_id(response: &Value, random_id: &Value) -> Option<i32> {
-    match response["_"].as_str() {
-        Some("updateShortSentMessage") => positive_id(&response["id"]),
-        Some("updates" | "updatesCombined") => {
-            let mut ids = response["updates"]
-                .as_array()?
-                .iter()
-                .filter(|item| item["_"] == "updateMessageID" && item["random_id"] == *random_id);
-            let first = positive_id(&ids.next()?["id"])?;
-            ids.next().is_none().then_some(first)
-        }
-        _ => None,
-    }
-    .and_then(|id| i32::try_from(id).ok())
 }
 
 fn matches_user(peer: &Value, owner: i64) -> bool {

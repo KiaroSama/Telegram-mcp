@@ -10,11 +10,11 @@
 [![Core test coverage floor 85 percent](https://img.shields.io/badge/coverage-85%25%2B%20core-0d9488?style=flat-square)](docs/api-coverage.md)
 [![Built with Rust 1.100.1](https://img.shields.io/badge/rust-1.100.1-8b5cf6?style=flat-square)](Cargo.toml)
 [![Runs on Windows and Linux 64-bit](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%2064--bit-0891b2?style=flat-square)](.github/workflows/release.yml)
-[![Install from GitHub releases or Cargo](https://img.shields.io/badge/install-release%20%7C%20cargo-4f46e5?style=flat-square)](docs/INSTALL.md)
+[![Install from GitHub Releases](https://img.shields.io/badge/install-signed%20release-4f46e5?style=flat-square)](docs/INSTALL.md)
 [![Command and migration documentation](https://img.shields.io/badge/docs-commands%20%7C%20migration-0284c7?style=flat-square)](docs/COMMANDS.md)
-[![Repository size](https://img.shields.io/badge/repo%20size-8.3%20MiB-ca8a04?style=flat-square)](#development)
+[![Repository size](https://img.shields.io/github/repo-size/KiaroSama/Telegram-mcp?style=flat-square&color=ca8a04&label=size)](#development)
 [![grammers 0.12 on Telegram layer 234](https://img.shields.io/badge/grammers-0.12%20%7C%20layer%20234-15803d?style=flat-square)](docs/MIGRATION.md)
-[![391 native MCP tools](https://img.shields.io/badge/tools-391%20native-7c3aed?style=flat-square)](docs/api-coverage.md)
+[![392 native MCP tools](https://img.shields.io/badge/tools-392%20native-7c3aed?style=flat-square)](docs/api-coverage.md)
 
 [![MCP Badge](https://badge.mcpx.dev)](https://modelcontextprotocol.io)
 [![M8ven Score](https://m8ven.ai/badge/mcp/kiarosama/telegram-mcp)](https://m8ven.ai/mcp/kiarosama/telegram-mcp)
@@ -24,7 +24,7 @@
 
 </div>
 
-Telegram MCP reads and searches chats, sends messages, handles media, and manages groups and channels within your account's Telegram permissions. It uses [`grammers`](https://codeberg.org/Lonami/grammers) for Telegram API layer 234, [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) for MCP, and [`kiaro-secret-chat`](https://github.com/KiaroSama/Grammers-Secret-Chat) for native MTProto 2.0 secret chats. The [tag badge](#releases-and-tags) tracks the published version; [Cargo.lock](Cargo.lock) records the exact dependency versions and Git revisions for this checkout. The server does not need Python or a virtual environment.
+Telegram MCP reads and searches chats, sends messages, handles media, and manages groups and channels within your account's Telegram permissions. It uses [`grammers`](https://codeberg.org/Lonami/grammers) for Telegram API layer 234, [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) for MCP, and [`grammers-secret-chat`](https://github.com/KiaroSama/Grammers-Secret-Chat) for native MTProto 2.0 secret chats. The [tag badge](#releases-and-tags) tracks the published version; [Cargo.lock](Cargo.lock) records the exact dependency versions and Git revisions for this checkout. The server does not need Python or a virtual environment.
 
 ## Releases and tags
 
@@ -34,13 +34,7 @@ The tag badge updates automatically from [GitHub tags](https://github.com/KiaroS
 
 Choose an archive from [GitHub Releases](https://github.com/KiaroSama/Telegram-mcp/releases) for Windows or Linux on x64 or arm64. After extraction, the server is at `bin/telegram-mcp.exe` on Windows and `bin/telegram-mcp` on Linux. If the Linux file is not executable, run `chmod +x bin/telegram-mcp`.
 
-To build from source, install [Rust 1.100.1 through rustup](https://rustup.rs/) and a native linker. Windows needs the MSVC build tools and Windows SDK. Linux needs its C compiler, linker and system development libraries. In a checkout of the release source, run:
-
-```bash
-cargo build --locked --release --bin telegram-mcp --bin emoji-studio --bin operator-plugin
-```
-
-Cargo puts the executables in `target/release/`. See [installation](docs/INSTALL.md) for optional media dependencies, artifact verification and state configuration.
+The same executable runs both helpers: `telegram-mcp emoji-studio --help` and `telegram-mcp operator-plugin --help`. See the [installation guide](docs/INSTALL.md) for verification and optional media dependencies.
 
 ### Authorize an account
 
@@ -55,7 +49,7 @@ Enter login codes and two-factor passwords at the terminal prompt. Keep the `.en
 
 ### Windows launchers
 
-Run these with PowerShell 7 from the extracted Windows archive or a source checkout with a release build. If the binary is stored elsewhere, set `TELEGRAM_MCP_BINARY` to its full path.
+Run these with PowerShell 7 from the extracted Windows archive or a checkout with the signed executable in `bin/`. If the binary is stored elsewhere, set `TELEGRAM_MCP_BINARY` to its full path.
 
 ```powershell
 pwsh -NoProfile -File .\start-mcp.ps1
@@ -66,7 +60,7 @@ pwsh -NoProfile -File .\Manage-Accounts.ps1
 
 ## Connect an MCP client
 
-Choose one of these stdio configurations. Replace `/path/to/Telegram-mcp` with your installation's absolute path. For Cargo builds, use `target/release/` instead of `bin/`. On Windows, use `telegram-mcp.exe` and double each backslash (`\\`) in JSON strings.
+Choose one of these stdio configurations. Replace `/path/to/Telegram-mcp` with your installation's absolute path. On Windows, use `telegram-mcp.exe` and double each backslash (`\\`) in JSON strings.
 
 ### Standard configuration (default system temp and cache)
 
@@ -120,7 +114,7 @@ On Windows, the launchers write `logs/start-mcp_YYYY-MM-DD_HH-mm-ss_UTC.log` and
 
 ## Tools and access
 
-The server has 391 native tools: 356 cloud tools, including standalone `transcribe_audio`, and 35 secret-chat tools. See the [command catalogue](docs/COMMANDS.md) and [API coverage](docs/api-coverage.md). Use [exposure filters](docs/exposed-tools-groups.md) to choose which tools a client can call. Telegram permissions, Premium requirements and server limits still apply.
+The server has 392 native tools: 357 cloud tools, including `list_peer_gifts` and standalone `transcribe_audio`, and 35 secret-chat tools. See the [command catalogue](docs/COMMANDS.md) and [API coverage](docs/api-coverage.md). Use [exposure filters](docs/exposed-tools-groups.md) to choose which tools a client can call. Telegram permissions, Premium requirements and server limits still apply.
 
 `view_video` returns sampled frames with an optional local Whisper transcript. The stdio bridge reconnects after owner restart or session expiry. If the owner may have executed a mutation but its reply was lost, inspect the result before retrying.
 
@@ -142,13 +136,13 @@ If the bot is unset or the service cannot deliver a prompt to any owner, use `te
 
 ### Secret chats
 
-[Grammers Secret Chat](https://github.com/KiaroSama/Grammers-Secret-Chat) provides native MTProto 2.0 secret chats over the same account connection as ordinary chats. The server commits incoming encrypted updates to durable storage before acknowledging them. All [35 secret-chat tools](docs/COMMANDS.md#secret-chat-tools) are subject to the same MCP exposure filters and safeguards. When the connected backend receives a `ChatRequested` update, it automatically attempts the incoming handshake. Use `accept_secret_chat` with a known `chat_id` to accept a pending incoming request explicitly. This tool changes chat state and is subject to owner approval.
+[Grammers Secret Chat v0.8.0](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.0) provides native MTProto 2.0 secret chats over the same account connection as ordinary chats. The server commits incoming encrypted updates to durable storage before acknowledging them. All [35 secret-chat tools](docs/COMMANDS.md#secret-chat-tools) are subject to the same MCP exposure filters and safeguards. When the connected backend receives a `ChatRequested` update, it automatically attempts the incoming handshake. Use `accept_secret_chat` with a known `chat_id` to accept a pending incoming request explicitly. This tool changes chat state and is subject to owner approval.
 
 On first open of an account with a supported legacy secret-chat store, the server verifies the authorization identity, makes a read-only backup and migrates the store before starting normal update consumption. An imported session without a cached self identity may first need a request that suppresses updates to verify its owner. See [secret-chat store migration](docs/MIGRATION.md#secret-chat-store-migration).
 
 ## Telegram Operator plugin
 
-`telegram-operator` 1.6.0 ships six workflow skills in five formats: Portable Agent Plugins 1.0.0, Claude Code, Codex, Cursor and Antigravity. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
+`telegram-operator` 1.7.0 ships six workflow skills in five formats: Portable Agent Plugins 1.0.0, Claude Code, Codex, Cursor and Antigravity. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
 
 ## Docker
 
@@ -176,8 +170,7 @@ The repository-size badge shows the size GitHub reports for the repository. The 
 
 ```bash
 cargo fmt --all --check
-cargo clippy --locked --all-targets --all-features -- -D warnings
-cargo test --locked --all-features -- --test-threads=1
+git diff --check
 ```
 
 [CI](.github/workflows/tests.yml) checks the four release targets, enforces an 85% application-core line coverage floor, and runs the Windows launcher tests. CI also includes [CodeQL](.github/workflows/codeql.yml) and [Gitleaks](.github/workflows/gitleaks.yml) workflows. Offline tests do not establish live Telegram behavior. See [contributing](CONTRIBUTING.md) for the CI evidence and the reproduction bundle.

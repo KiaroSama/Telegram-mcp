@@ -7,5 +7,6 @@ mod rust_messaging_branches {
     mod readers;
     mod search_safety;
     mod send;
+    mod send_parity;
     mod support;
 }

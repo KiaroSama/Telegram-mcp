@@ -3,9 +3,11 @@
 mod base;
 mod channels;
 mod chats;
+mod common_chats;
 mod communities;
 mod compatibility;
 mod contacts;
+mod gifts;
 mod groups;
 mod invites;
 mod notifications;
@@ -122,6 +124,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "list_authorizations",
     "list_chats",
     "list_contacts",
+    "list_peer_gifts",
     "list_discussion_candidates",
     "list_invite_link_admins",
     "list_invite_links",
@@ -204,6 +207,7 @@ pub const TOOL_NAMES: &[&str] = &[
 pub fn names() -> Vec<&'static str> {
     [
         contacts::NAMES,
+        &["list_peer_gifts"],
         chats::NAMES,
         groups::NAMES,
         rights::NAMES,
@@ -223,6 +227,9 @@ pub async fn call(api: &dyn Telegram, name: &str, args: &Value) -> Option<Result
     }
     if contacts::NAMES.contains(&name) {
         return Some(contacts::run(api, name, args).await);
+    }
+    if name == "list_peer_gifts" {
+        return Some(gifts::run(api, args).await);
     }
     if chats::NAMES.contains(&name) {
         return Some(chats::run(api, name, args).await);

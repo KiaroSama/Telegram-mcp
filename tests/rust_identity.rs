@@ -4,8 +4,10 @@ mod rust_identity {
     mod cancellation;
     mod chat_listing;
     mod common;
+    mod common_chats;
     mod community_profile;
     mod contacts_privacy;
+    mod gifts;
     mod invites_channels;
     mod lifecycle;
     mod semantics_admin;

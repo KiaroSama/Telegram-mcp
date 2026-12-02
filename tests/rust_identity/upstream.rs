@@ -2,6 +2,33 @@ use super::common::*;
 use serde_json::{Value, json};
 
 #[tokio::test]
+async fn bare_title_cannot_inherit_a_username_grant_for_an_unrelated_dialog() {
+    use telegram_mcp::server::access::AccessPolicy;
+    let api = Mock::new();
+    api.set_peer(
+        "optional",
+        json!({"_":"inputPeerChannel","channel_id":"7","access_hash":"70"}),
+    );
+    api.set_peer(
+        "@optional",
+        json!({"_":"inputPeerChannel","channel_id":"9","access_hash":"90"}),
+    );
+    let policy = AccessPolicy::parse(Some("@optional")).unwrap();
+    assert!(
+        policy
+            .check("get_history", &json!({"chat_id":"optional"}), &api)
+            .await
+            .is_err()
+    );
+    assert!(
+        policy
+            .check("get_history", &json!({"chat_id":"@optional"}), &api)
+            .await
+            .is_ok()
+    );
+}
+
+#[tokio::test]
 async fn resolve_phone_normalizes_international_format_without_adding_a_contact() {
     let m = Mock::new();
     m.reply(

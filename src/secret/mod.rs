@@ -10,8 +10,13 @@ pub use export::ExportFormat;
 pub use history::SecretHistory;
 #[cfg(test)]
 pub(crate) use migration::open_store;
-pub(crate) use migration::{custody_dir, has_legacy, legacy_owner, migrate_legacy_with_v1};
-pub use migration::{migrate_legacy, open_store_with_legacy};
+pub use migration::{
+    CustodyUpgrade, CustodyUpgradeRefusal, migrate_legacy, open_store_with_legacy,
+    restore_pre_upgrade_v2_snapshot,
+};
+pub(crate) use migration::{
+    custody_dir, custody_startup_error, has_legacy, legacy_owner, migrate_legacy_with_v1,
+};
 pub(crate) use runtime::{Prepared, legacy_session_binding, session_binding};
 pub use runtime::{SecretRuntime, auth_key_tag};
 
@@ -106,26 +111,15 @@ pub(super) fn read_independent_private(path: &Path, limit: usize) -> Result<Opti
     if !plain_file(path)? {
         return Ok(None);
     }
-    let mut options = fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
-        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
-    }
-    let file = options
+    let mut file = migration::locks::open_private_options(false)
         .open(path)
         .context("Cannot open secret-chat backup")?;
     crate::state::storage::ensure_independent_regular_file(&file)?;
     let mut bytes = Vec::new();
-    file.take(limit.saturating_add(1) as u64)
+    (&mut file)
+        .take(limit.saturating_add(1) as u64)
         .read_to_end(&mut bytes)?;
+    crate::state::storage::ensure_independent_regular_file(&file)?;
     ensure!(
         bytes.len() <= limit,
         "Secret-chat file exceeds its byte budget"
@@ -154,7 +148,7 @@ fn write_atomic(path: &Path, bytes: &[u8], replace: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kiaro_secret_chat::{
+    use grammers_secret_chat::{
         enums::DecryptedMessageAction,
         files::FileKey,
         manager::{Event, MessageReceived},
@@ -195,9 +189,9 @@ mod tests {
     }
     fn received_media(
         id: i64,
-        media: kiaro_secret_chat::enums::DecryptedMessageMedia,
+        media: grammers_secret_chat::enums::DecryptedMessageMedia,
     ) -> MessageReceived {
-        let key = kiaro_secret_chat::media::file_parts(&media).unwrap().key;
+        let key = grammers_secret_chat::media::file_parts(&media).unwrap().key;
         let file = grammers_tl_types::types::EncryptedFile {
             id: 501,
             access_hash: 999,
@@ -233,7 +227,7 @@ mod tests {
 
         for (id, body) in [(101, ""), (102, "separate message body")] {
             let key = FileKey::generate().unwrap();
-            let media = kiaro_secret_chat::types::DecryptedMessageMediaPhoto {
+            let media = grammers_secret_chat::types::DecryptedMessageMediaPhoto {
                 thumb: Vec::new(),
                 thumb_w: 0,
                 thumb_h: 0,

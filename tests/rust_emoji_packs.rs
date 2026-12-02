@@ -206,7 +206,9 @@ async fn cli_index_preserves_cached_fingerprints_after_a_pack_read_fails() {
     for invalid in [b"invalid JSON".as_slice(), b"{}".as_slice()] {
         std::fs::write(temp.path().join("p.json"), invalid).unwrap();
         for mode in ["index", "refresh"] {
-            let output = std::process::Command::new(env!("CARGO_BIN_EXE_emoji-studio"))
+            let output = std::process::Command::new(env!("CARGO_BIN_EXE_telegram-mcp"))
+                .arg("emoji-studio")
+                .env_remove("TELEGRAM_ENV_FILE")
                 .env("TELEGRAM_STATE_DIR", temp.path().join("private-state"))
                 .current_dir(temp.path())
                 .arg("--cache")

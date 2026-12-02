@@ -8,9 +8,68 @@ fn basic_schema() -> serde_json::Map<String, Value> {
 }
 
 #[test]
+fn common_chat_gift_and_message_parity_schemas_publish_dispatchable_defaults() {
+    let tools = catalogue().unwrap();
+    let tool = |name: &str| tools.iter().find(|tool| tool.name.as_ref() == name).unwrap();
+    let common = tool("get_common_chats");
+    let mut raw = json!({"user_id":8});
+    validate_arguments(&mut raw,&common.input_schema).unwrap();
+    assert_eq!(raw["format"],"raw");
+    assert_eq!(raw["max_id"],0);
+    let mut summary = json!({"user_id":8,"format":"summary","max_id":"9223372036854775807"});
+    validate_arguments(&mut summary,&common.input_schema).unwrap();
+    assert!(validate_arguments(&mut json!({"user_id":8,"max_id":-1}),&common.input_schema).is_err());
+    let gifts=tool("list_peer_gifts");
+    let hints=gifts.annotations.as_ref().unwrap();
+    assert_eq!(hints.read_only_hint,Some(true));
+    assert_eq!(hints.idempotent_hint,Some(true));
+    assert_eq!(hints.destructive_hint,Some(false));
+    assert_eq!(hints.open_world_hint,Some(true));
+    let mut args=json!({"peer_id":"me"});
+    validate_arguments(&mut args,&gifts.input_schema).unwrap();
+    assert_eq!(args["offset"],"");
+    assert_eq!(args["limit"],50);
+    for key in ["include_collections","sort_by_value","exclude_unsaved","exclude_saved","exclude_unlimited","exclude_unique","exclude_upgradable","exclude_unupgradable","exclude_hosted"] {
+        assert_eq!(args[key],false);
+    }
+    assert!(validate_arguments(&mut json!({"peer_id":"me","collection_id":0}),&gifts.input_schema).is_err());
+    for name in ["create_poll","send_contact","send_scheduled_message","forward_messages"] {
+        assert!(tool(name).input_schema["properties"].get("topic_id").is_some());
+    }
+    for name in ["create_poll","send_contact"] {
+        assert_eq!(tool(name).input_schema["properties"]["silent"]["default"],false);
+    }
+    assert!(tool("forward_messages").input_schema["properties"].get("send_as").is_some());
+    assert!(tool("send_file").input_schema["properties"].get("file_name").is_some());
+    let get = tool("get_messages");
+    let mut by_id=json!({"chat_id":8,"message_ids":[1,"2"]});
+    validate_arguments(&mut by_id,&get.input_schema).unwrap();
+    assert!(by_id.get("page").is_none());
+    assert!(by_id.get("page_size").is_none());
+    let mut history=json!({"chat_id":8});
+    validate_arguments(&mut history,&get.input_schema).unwrap();
+    assert_eq!(history["page"],1);
+    assert_eq!(history["page_size"],20);
+}
+
+#[test]
+fn gift_result_projection_preserves_opaque_offsets_and_sanitizes_titles() {
+    let temp = tempfile::tempdir().unwrap();
+    let state = Arc::new(State::at(temp.path().join("state"), vec![]).unwrap());
+    let guard = crate::safeguard::Safeguard::new(state);
+    let offset = "  Token\nAa==/Bb  ";
+    let page = json!({"next_offset":offset,"gifts":[{"title":"first\nsecond"}]});
+    let clean = crate::server::results::project_tool_result(&guard, "default", false, page);
+    assert_eq!(clean["next_offset"], offset);
+    assert!(!clean["gifts"][0]["title"].as_str().unwrap().contains('\n'));
+}
+
+#[test]
 fn all_catalogue_tools_have_native_implementations() {
     let tools = catalogue().unwrap();
     let actual: std::collections::BTreeSet<_> = tools.iter().map(|t| t.name.to_string()).collect();
+    assert_eq!(actual.len(), 392);
+    assert_eq!(actual.len() - crate::tools::secret::TOOL_NAMES.len(), 357);
     assert_eq!(actual.len(), tools.len());
     assert!(actual.contains("send_message"));
     assert!(actual.contains("get_history"));

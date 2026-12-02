@@ -15,8 +15,13 @@ fn worker_response(request: &Value) -> Value {
         .build()
         .unwrap()
         .block_on(async {
+            let root = tempfile::tempdir().unwrap();
+            std::fs::write(root.path().join(".env"), [0xff, 0xfe]).unwrap();
             let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
-            command.arg("__capture-worker").env_clear();
+            command
+                .arg("__capture-worker")
+                .current_dir(root.path())
+                .env_clear();
             for key in [
                 "PATH",
                 "SystemRoot",

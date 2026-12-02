@@ -1,6 +1,6 @@
 # Native tool catalogue
 
-The catalogue lists 391 native tools: 356 cloud tools and 35 [secret-chat tools](#secret-chat-tools).
+The catalogue lists 392 native tools: 357 cloud tools and 35 [secret-chat tools](#secret-chat-tools).
 MCP `tools/list` returns the schema for tools available to the client after exposure filters.
 Use that schema for optional fields and defaults. Account access, owner approvals,
 Telegram permissions and file-root restrictions apply regardless of tool annotations.
@@ -25,13 +25,13 @@ Telegram permissions and file-root restrictions apply regardless of tool annotat
 | `telegram-mcp state-path` | Actual private state directory |
 | `telegram-mcp bind-address` | Resolved shared-service address from the selected configuration |
 | `telegram-mcp approve FINGERPRINT` | Separate human-terminal approval |
-| `emoji-studio sheet`, `gif`, `index`, `refresh`, `nearest` | Actual emoji images, animation and visual search |
-| `emoji-studio lines`, `insert` | Inspect and compose messages through authenticated MCP |
-| `emoji-studio accuracy --catalog PATH` | Read-only local accuracy measurement |
-| `operator-plugin --source PATH install ...` | Explicit standalone skill copy |
-| `operator-plugin --source PATH package ...` | Allowlisted guidance-only ZIP |
+| `telegram-mcp emoji-studio sheet`, `gif`, `index`, `refresh`, `nearest` | Actual emoji images, animation and visual search |
+| `telegram-mcp emoji-studio lines`, `insert` | Inspect and compose messages through authenticated MCP |
+| `telegram-mcp emoji-studio accuracy --catalog PATH` | Read-only local accuracy measurement |
+| `telegram-mcp operator-plugin --source PATH install ...` | Explicit standalone skill copy |
+| `telegram-mcp operator-plugin --source PATH package ...` | Allowlisted guidance-only ZIP |
 
-Check the installed binary's `--help` for CLI arguments. The
+Check the installed binary's `--help` for CLI arguments. Both helpers bypass the server `.env` and do not acquire an account lease. The
 [`telegram-operator` plugin](../plugin.json) installs skills only. [Configure the MCP server separately](../README.md#connect-an-mcp-client).
 
 ## MCP tools
@@ -225,6 +225,7 @@ Check the installed binary's `--help` for CLI arguments. The
 | `list_join_requests` | `chat_id` | Yes |
 | `list_link_joins` | `chat_id`, `link` | Yes |
 | `list_my_communities` | None | Yes |
+| `list_peer_gifts` | `peer_id` | Yes |
 | `list_saved_sounds` | None | Yes |
 | `lookup_peer` | `query` | Yes |
 | `mark_chat_unread` | `chat` | No |
@@ -295,6 +296,10 @@ Check the installed binary's `--help` for CLI arguments. The
 | `unpin_chat` | `chat` | No |
 | `update_profile` | None | No |
 | `upgrade_group_to_supergroup` | `chat_id` | No |
+
+`get_common_chats` defaults to `format: raw`. Use `format: summary` for normalized chat rows and an opaque `next_cursor`; pass `max_id` as a decimal string to preserve 64-bit IDs. A summary cursor and explicit `max_id` cannot be combined. Common-chat and contact-chat results exclude chats without whole-chat access.
+
+`list_peer_gifts` reads the gifts visible for a user, channel or supergroup with whole-peer access. Pass the returned `next_offset` for the next page. Set `include_collections: true` to request collection details; a collection lookup error does not discard a successful gift page.
 
 ### Local
 

@@ -424,7 +424,7 @@ pub(super) async fn publish_recovered_cloud(
     state: &Arc<State>,
     session: &Arc<PersistentSession>,
     account: &str,
-    batches: &[kiaro_secret_chat::ingress::IngressBatch],
+    batches: &[grammers_secret_chat::ingress::IngressBatch],
 ) -> Result<()> {
     if batches.is_empty() {
         return Ok(());
@@ -501,7 +501,7 @@ pub(super) async fn run_with_secret(
             if let Some(secret) = &secret
                 && let Err(error) = secret.manager().drain_ingress().await
             {
-                use kiaro_secret_chat::error::Error;
+                use grammers_secret_chat::error::Error;
                 let cause = match &error {
                     Error::Context(context) => context.refusal(),
                     error => error,

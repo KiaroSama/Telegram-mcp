@@ -1,9 +1,10 @@
 # Operating the native shared service
 
-Run the compiled binary from the intended installation and private configuration:
+Use the signed installation's `bin/telegram-mcp` on Linux or
+`bin/telegram-mcp.exe` on Windows, with the intended private configuration:
 
 ```bash
-telegram-mcp serve --http 127.0.0.1:8765
+./bin/telegram-mcp serve --http 127.0.0.1:8765
 ```
 
 The `/mcp` endpoint uses bearer authentication. Configure an explicit private

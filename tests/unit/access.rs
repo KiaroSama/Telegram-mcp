@@ -4,6 +4,121 @@ use async_trait::async_trait;
 struct Peers(i64);
 
 #[tokio::test]
+async fn id_reads_filter_each_row_to_the_bound_peer_and_allowed_topics() {
+    let policy = AccessPolicy::parse(Some("@allowed:5,-1000000000009")).unwrap();
+    let args = json!({"chat_id":"@allowed","message_ids":[1,2,3,4]});
+    let scoped = policy
+        .scoped("get_messages", &args, &Peers(7))
+        .await
+        .unwrap();
+    let mut allowed = message(7);
+    allowed["reply_to"] = json!({"forum_topic":true,"reply_to_top_id":5});
+    let mut other_topic = allowed.clone();
+    other_topic["reply_to"]["reply_to_top_id"] = json!(6);
+    let mut result =
+        json!({"returned":4,"messages":[allowed.clone(),other_topic,message(7),message(9)]});
+    scoped.filter_for("get_messages", &mut result).unwrap();
+    assert_eq!(result["messages"], json!([allowed]));
+    assert_eq!(result["returned"], 1);
+}
+
+#[tokio::test]
+async fn new_topic_sends_require_an_explicit_allowed_destination_and_whole_forward_source() {
+    let policy = AccessPolicy::parse(Some("@allowed:5,-1000000000009")).unwrap();
+    for name in [
+        "create_poll",
+        "send_contact",
+        "send_scheduled_message",
+        "schedule_message",
+    ] {
+        assert!(
+            policy
+                .check(
+                    name,
+                    &json!({"chat_id":"@allowed","topic_id":"5"}),
+                    &Peers(7)
+                )
+                .await
+                .is_ok()
+        );
+        for args in [
+            json!({"chat_id":"@allowed"}),
+            json!({"chat_id":"@allowed","topic_id":6}),
+            json!({"chat_id":"@allowed","top_msg_id":5}),
+        ] {
+            assert!(policy.check(name, &args, &Peers(7)).await.is_err());
+        }
+    }
+    assert!(
+        policy
+            .check(
+                "forward_messages",
+                &json!({"from_chat_id":"@other","to_chat_id":"@allowed","topic_id":5}),
+                &Peers(7)
+            )
+            .await
+            .is_ok()
+    );
+    assert!(
+        policy
+            .check(
+                "forward_messages",
+                &json!({"from_chat_id":"@allowed","to_chat_id":"@other","topic_id":5}),
+                &Peers(7)
+            )
+            .await
+            .is_err()
+    );
+    assert!(
+        policy
+            .check(
+                "forward_messages",
+                &json!({"from_chat_id":"@other","to_chat_id":"@allowed"}),
+                &Peers(7)
+            )
+            .await
+            .is_err()
+    );
+    let mismatched = AccessPolicy::parse(Some("-1000000000009:5")).unwrap();
+    assert!(
+        mismatched
+            .check(
+                "send_contact",
+                &json!({"chat_id":"@other","topic_id":5}),
+                &Peers(7)
+            )
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn forward_approval_changes_with_resolved_sender_or_destination_topic() {
+    use crate::{safeguard::request_fingerprint, server::recipient::bind};
+    use std::sync::Arc;
+    let name = "forward_messages";
+    let args = json!({"from_chat_id":"@other","to_chat_id":-1000000000009i64,"send_as":"@allowed","message_ids":[9],"topic_id":"5"});
+    let (api, first) = bind(name, Arc::new(Peers(7)), &args).await.unwrap();
+    assert_eq!(first["send_as"], "-1000000000007");
+    assert_eq!(first["topic_id"], 5);
+    assert_eq!(
+        api.resolve_peer(&args["send_as"]).await.unwrap()["channel_id"],
+        "7"
+    );
+    let fingerprint = request_fingerprint(name, &first).unwrap();
+    let mut numeric = args.clone();
+    numeric["topic_id"] = json!(5);
+    let (_, numeric) = bind(name, Arc::new(Peers(7)), &numeric).await.unwrap();
+    assert_eq!(fingerprint, request_fingerprint(name, &numeric).unwrap());
+    let mut changed = args.clone();
+    changed["topic_id"] = json!(6);
+    let (_, changed) = bind(name, Arc::new(Peers(7)), &changed).await.unwrap();
+    assert_ne!(fingerprint, request_fingerprint(name, &changed).unwrap());
+    let (_, changed) = bind(name, Arc::new(Peers(8)), &args).await.unwrap();
+    assert_ne!(fingerprint, request_fingerprint(name, &changed).unwrap());
+}
+
+#[tokio::test]
 async fn account_wide_readers_and_linked_community_mutations_cannot_escape_chat_scope() {
     let policy = AccessPolicy::parse(Some("allowed")).unwrap();
     let tools = crate::server::catalogue().unwrap();
@@ -49,7 +164,12 @@ async fn account_wide_readers_and_linked_community_mutations_cannot_escape_chat_
 }
 #[async_trait]
 impl Telegram for Peers {
-    async fn invoke(&self, _: &str, _: Value) -> Result<Value> {
+    async fn invoke(&self, method: &str, args: Value) -> Result<Value> {
+        if method == "messages.getForumTopicsByID" {
+            return Ok(
+                json!({"topics":[{"_":"forumTopic","id":args["topics"][0],"peer":{"_":"peerChannel","channel_id":self.0.to_string()}}]}),
+            );
+        }
         bail!("Policy checks do not invoke arbitrary Telegram methods")
     }
     async fn resolve_peer(&self, value: &Value) -> Result<Value> {

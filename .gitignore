@@ -1,6 +1,30 @@
-# Build products and measured CI evidence. Cargo.lock is intentionally tracked.
+/.ai/
+/.specify/
+/specs/
+/secrets.md
+/explain-AI.md
+/reference.md
+/CLAUDE.md
+/AGENTS.md
+/.agents/
+/.claude/
+/.kiro/
+/.codex/
+/.cursor/
+/.cline/
+/graphify-out/
+/.codebase-memory/
+/plans/
+.ignoreme
+**/.ignoreme
+
+# Rust (Cargo.lock is intentionally tracked).
+/.cargo/
+**/.cargo/
 /target/
 /bin/
+
+# Build products and measured CI evidence.
 /dist/
 /reproduction/
 /cases/
@@ -34,27 +58,8 @@
 /files/
 /.personal/
 
-# Private assistant memory and work; never packaged or published.
-/.ai/
-/.specify/
-/specs/
-/plans/
-/secrets.md
-/explain-AI.md
-/reference.md
-/CLAUDE.md
-/AGENTS.md
-/.agents/
-/.claude/
-/.kiro/
-/.codex/
-/.cursor/
-/.cline/
-/graphify-out/
-/.codebase-memory/
+# Local skill metadata.
 /skills-lock.json
-.ignoreme
-**/.ignoreme
 
 # Local configuration, editors and migration-only interpreter environments.
 /.envrc

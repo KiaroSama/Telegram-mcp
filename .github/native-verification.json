@@ -30,7 +30,9 @@
     ],
     "identity_permissions": [
       "admin_permissions::admin_patch_preserves_unmentioned_rights_and_title",
-      "contacts_privacy::privacy_unknown_later_rule_prevents_all_mutations"
+      "contacts_privacy::privacy_unknown_later_rule_prevents_all_mutations",
+      "common_chats::common_chat_allowlist_uses_whole_canonical_id_in_both_formats",
+      "gifts::peer_gifts_refuses_basic_chats_and_topic_only_access_before_payment_rpc"
     ],
     "account_state": [
       "identical_authorization_cannot_be_active_under_two_labels_and_lease_releases_on_drop",
@@ -58,7 +60,10 @@
       "rust_secret_migration::interrupted_v1_receipt_resumes_to_v2_in_one_open",
       "secret::migration::receipts::tests::consumer_upgrade_reloads_native_history_after_preflight",
       "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
-      "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once"
+      "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
+      "rust_secret_migration::v080::snapshot_captures_original_v2_and_sidecars_then_restores_offline",
+      "rust_secret_migration::v080::two_key_buffered_gaps_require_authenticated_provenance_in_v1_and_v2",
+      "server::tests::account_health::custody_startup_refusal_returns_redacted_status_without_dispatch"
     ],
     "filesystem_boundaries": [
       "symlink_escape_for_existing_and_new_files_is_rejected",
@@ -67,7 +72,10 @@
       "rust_secret_migration::binding_upgrade::v1_binding_backup_recovery_reuses_exact_files_and_refuses_conflicting_entries",
       "rust_secret_migration::binding_upgrade::v1_binding_backup_refuses_hard_link_to_live_store",
       "rust_secret_migration::binding_upgrade::v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation",
-      "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once"
+      "rust_secret_migration::binding_upgrade::consumer_backup_recovery_preserves_native_state_and_resumes_once",
+      "rust_secret_migration::v080::snapshot_refuses_hard_link_conflict_and_tampered_receipt_without_rewriting_live",
+      "rust_secret_migration::v080::rejects_duplicate_sidecar_and_migration_receipt_before_snapshot",
+      "rust_secret_migration::v080::rejects_ambiguous_legacy_json_before_creating_store_key"
     ],
     "human_approval": [
       "caller_confirmation_bool_cannot_approve",
@@ -117,12 +125,15 @@
       "evidence::tests::release_package_refuses_an_image_with_another_native_architecture",
       "status::tests::concurrent_push_and_pull_request_statuses_cannot_overwrite_each_other",
       "coverage::tests::coverage_refuses_stale_object_lines_outside_current_source",
-      "server::http::shutdown_signal_tests::interrupt_is_retained_before_the_shutdown_waiter_is_polled"
+      "server::http::shutdown_signal_tests::interrupt_is_retained_before_the_shutdown_waiter_is_polled",
+      "evidence::tests::release_package_contains_one_native_executable_and_its_actual_hash"
     ],
     "advanced_api": [
       "polls::minimal_poll_results_are_refetched",
       "folders::folder_edit_preserves_unrelated_flags",
-      "topics::false_topic_field_is_sent_and_omitted_title_stays_omitted"
+      "topics::false_topic_field_is_sent_and_omitted_title_stays_omitted",
+      "common_chats::summary_keeps_order_and_advances_after_hidden_predecessors",
+      "gifts::peer_gifts_projects_visible_fields_and_reuses_peer_for_collections"
     ],
     "plugin_distribution": [
       "tests::installer_failure_rolls_back_only_new_owned_files",

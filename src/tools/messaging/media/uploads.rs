@@ -256,7 +256,20 @@ pub async fn uploaded(
     kind: &str,
     ttl: Option<i64>,
 ) -> Result<Value> {
-    let file = api.upload(path).await?;
+    uploaded_with_name(api, path, kind, ttl, None).await
+}
+
+async fn uploaded_with_name(
+    api: &dyn Telegram,
+    path: &Path,
+    kind: &str,
+    ttl: Option<i64>,
+    display_name: Option<&str>,
+) -> Result<Value> {
+    let mut file = api.upload(path).await?;
+    if let Some(name) = display_name {
+        file["name"] = json!(name);
+    }
     if kind == "photo" {
         let mut media = json!({"_":"inputMediaUploadedPhoto","file":file});
         if let Some(ttl) = ttl {
@@ -265,7 +278,9 @@ pub async fn uploaded(
         return Ok(media);
     }
     let filename = path.file_name().unwrap_or_default().to_string_lossy();
-    let mut attributes = vec![json!({"_":"documentAttributeFilename","file_name":filename})];
+    let mut attributes = vec![
+        json!({"_":"documentAttributeFilename","file_name":display_name.unwrap_or(&filename)}),
+    ];
     if matches!(
         kind,
         "video" | "video_note" | "animation" | "audio" | "voice_note"
@@ -476,11 +491,33 @@ pub async fn run_with_state(
             "Disappearing media must be a photo, video, voice note or video note"
         );
     }
+    let display_name = a
+        .get("file_name")
+        .filter(|v| !v.is_null())
+        .map(|v| -> Result<&str> {
+            ensure!(
+                name == "send_file" && paths.len() == 1,
+                "file_name requires one file in send_file"
+            );
+            let name = v.as_str().context("file_name must be a string")?;
+            ensure!(
+                !name.trim().is_empty()
+                    && name.len() <= 255
+                    && name != "."
+                    && !name.contains("..")
+                    && !name.contains(['/', '\\', ':', '<', '>', '"', '|', '?', '*'])
+                    && !name.ends_with(['.', ' '])
+                    && !name.chars().any(char::is_control),
+                "file_name must be a safe basename"
+            );
+            Ok(name)
+        })
+        .transpose()?;
     let p = args::peer(api, a, "chat_id").await?;
     let kinds: Vec<_> = paths.iter().map(|(_, kind)| kind.clone()).collect();
     let mut media = vec![];
     for (path, kind) in paths {
-        media.push(uploaded(api, &path, &kind, ttl).await?);
+        media.push(uploaded_with_name(api, &path, &kind, ttl, display_name).await?);
     }
     if name == "edit_message_media" {
         let mid = id(a, "message_id")?;
@@ -549,8 +586,10 @@ pub async fn run_with_state(
                 request["media"] = media[start].clone();
                 request["message"] = json!(if start == 0 { caption.as_str() } else { "" });
                 request["entities"] = json!(if start == 0 { formatting.clone() } else { vec![] });
-                request["random_id"] = args::random_id();
-                api.invoke("messages.sendMedia", request).await
+                let random_id = args::random_id();
+                request["random_id"] = random_id.clone();
+                let response = api.invoke("messages.sendMedia", request).await?;
+                Ok(if name == "send_voice" { with_sent_message_id(response, &random_id) } else { response })
             }
         }.await;
         match outcome {

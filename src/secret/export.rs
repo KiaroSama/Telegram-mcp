@@ -133,7 +133,7 @@ pub(super) fn output(state: &State, requested: Option<&Path>, filename: &str) ->
 }
 
 pub(super) fn key_picture(state: &State, name: &str, hash: &[u8]) -> Result<PathBuf> {
-    let visualization = kiaro_secret_chat::visualization::key_visualization(hash)?;
+    let visualization = grammers_secret_chat::visualization::key_visualization(hash)?;
     use sha2::{Digest, Sha256};
     let fingerprint = crate::lowercase_hex(&Sha256::digest(hash)[..12]);
     let path = output(state, None, &format!("{name}-{fingerprint}.png"))?;

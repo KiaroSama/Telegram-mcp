@@ -15,6 +15,7 @@ mod tests;
 use crate::{
     backend::{Native, Telegram},
     safeguard::{Decision, Safeguard, channels},
+    secret::{CustodyUpgrade, CustodyUpgradeRefusal},
     state::State,
 };
 use anyhow::{Context, Result, bail};
@@ -246,14 +247,38 @@ impl Mcp {
         let slot = if local_only {
             None
         } else {
-            Some(
-                with_optional_deadline(
-                    deadline,
-                    self.account(&account),
-                    "Account preflight exceeded its time budget; no mutation was dispatched",
-                )
-                .await??,
+            match with_optional_deadline(
+                deadline,
+                self.account(&account),
+                "Account preflight exceeded its time budget; no mutation was dispatched",
             )
+            .await?
+            {
+                Ok(slot) => Some(slot),
+                Err(err) => {
+                    if matches!(name, "get_secret_backend_status" | "check_secret_custody")
+                        && let Some(refusal) = err
+                            .chain()
+                            .find_map(|cause| cause.downcast_ref::<CustodyUpgradeRefusal>())
+                            // Anyhow keeps typed context out of the standard error chain.
+                            .or_else(|| err.downcast_ref::<CustodyUpgradeRefusal>())
+                    {
+                        self.runtime.guard.check_approval_channel(&args)?;
+                        self.runtime
+                            .policy
+                            .check(name, &args, &LocalApi(self.clone()))
+                            .await?;
+                        // Custody never opened, so report only the typed reason and do not dispatch.
+                        let upgrade = CustodyUpgrade::Blocked(*refusal).json();
+                        return Ok(if name == "get_secret_backend_status" {
+                            json!({"account":account,"mode":"ingress","ready":false,"durable_ingress":false,"auto_save_folder":null,"custody_upgrade":upgrade})
+                        } else {
+                            json!({"paused_chats":[],"mode":"ingress","custody_upgrade":upgrade})
+                        });
+                    }
+                    return Err(err);
+                }
+            }
         };
         let api = event_api.unwrap_or_else(|| {
             slot.as_ref()

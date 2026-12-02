@@ -109,7 +109,7 @@ async fn pooled_session_health_routes_the_public_tool_to_its_existing_default_ow
 struct ClosingOwner {
     closed: std::sync::atomic::AtomicBool,
     closes: std::sync::atomic::AtomicUsize,
-    refuse_close: bool,
+    close_error: Option<fn() -> anyhow::Error>,
 }
 
 #[async_trait]
@@ -126,10 +126,7 @@ impl Telegram for ClosingOwner {
     async fn close_connection(&self) -> Result<()> {
         self.closes
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        if self.refuse_close {
-            bail!("synthetic worker refused to stop");
-        }
-        Ok(())
+        self.close_error.map_or(Ok(()), |error| Err(error()))
     }
 }
 
@@ -137,7 +134,11 @@ fn closing_owner(closed: bool, refuse_close: bool) -> Arc<ClosingOwner> {
     Arc::new(ClosingOwner {
         closed: closed.into(),
         closes: 0.into(),
-        refuse_close,
+        close_error: if refuse_close {
+            Some(|| anyhow::anyhow!("synthetic worker refused to stop"))
+        } else {
+            None
+        },
     })
 }
 
@@ -188,6 +189,58 @@ async fn failed_shutdown_refuses_reopening_and_keeps_the_entry() {
     assert!(error.contains("was not reopened"), "{error}");
     assert_eq!(owner.closes.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert!(mcp.runtime.accounts.lock().await.contains_key("zombie"));
+}
+
+#[tokio::test]
+async fn custody_startup_refusal_returns_redacted_status_without_dispatch() {
+    let (mcp, _, _temp) = service(json!({}), access::AccessPolicy::default());
+    let mut owner = closing_owner(true, false);
+    Arc::get_mut(&mut owner).unwrap().close_error = Some(|| {
+        anyhow::anyhow!("private/state.key sha256=deadbeef")
+            .context(CustodyUpgradeRefusal::SnapshotUnverified)
+    });
+    insert_owner(&mcp, "zombie", owner.clone()).await;
+    let args = json!({"account":"zombie"});
+    let upgrade = json!({"backend_crate":"grammers-secret-chat","backend_version":"0.8.0","state":"blocked","snapshot":"none","reason":"snapshot_unverified"});
+    assert_eq!(
+        mcp.execute("get_secret_backend_status", args.clone())
+            .await
+            .unwrap(),
+        json!({"account":"zombie","mode":"ingress","ready":false,"durable_ingress":false,"auto_save_folder":null,"custody_upgrade":upgrade})
+    );
+    assert_eq!(
+        mcp.execute("check_secret_custody", args.clone())
+            .await
+            .unwrap(),
+        json!({"paused_chats":[],"mode":"ingress","custody_upgrade":upgrade})
+    );
+    assert!(mcp.execute("get_me", args.clone()).await.is_err());
+
+    let (restricted, _, _temp) = service(
+        json!({}),
+        access::AccessPolicy::parse(Some("secret/7")).unwrap(),
+    );
+    insert_owner(&restricted, "zombie", owner).await;
+    assert!(
+        restricted
+            .execute("get_secret_backend_status", args.clone())
+            .await
+            .is_err()
+    );
+    assert!(
+        restricted
+            .execute("check_secret_custody", args.clone())
+            .await
+            .is_err()
+    );
+
+    let ordinary = closing_owner(true, true);
+    insert_owner(&mcp, "zombie", ordinary).await;
+    assert!(
+        mcp.execute("get_secret_backend_status", args)
+            .await
+            .is_err()
+    );
 }
 
 #[derive(Default)]

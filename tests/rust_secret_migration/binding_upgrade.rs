@@ -6,7 +6,7 @@ use aes_gcm::{
     Aes256Gcm, KeyInit, Nonce,
     aead::{Aead, Payload},
 };
-use kiaro_secret_chat::{
+use grammers_secret_chat::{
     binding_migration::{LegacyAuthorizationBinding, migrate_v1_enc_store_to_v2},
     custody::IngressLimits,
     ingress::DurableIngress,
@@ -46,7 +46,7 @@ fn lowercase_hex(bytes: &[u8]) -> String {
 impl HistoricalFixture {
     fn new() -> Self {
         let secret_key = [0x5a; 256];
-        let fingerprint = kiaro_secret_chat::crypto::SharedKey::from_slice(&secret_key)
+        let fingerprint = grammers_secret_chat::crypto::SharedKey::from_slice(&secret_key)
             .unwrap()
             .fingerprint();
         let (directory, _) = fixture(&json!({
@@ -496,8 +496,8 @@ fn v1_binding_upgrade_refuses_wrong_proof_key_active_owner_and_corruption() {
         if invalid == "new_metadata" {
             let error = result.err().unwrap();
             assert!(matches!(
-                error.downcast_ref::<kiaro_secret_chat::errors::SecretChatError>(),
-                Some(kiaro_secret_chat::errors::SecretChatError::StoreCorrupt { reason, .. })
+                error.downcast_ref::<grammers_secret_chat::errors::SecretChatError>(),
+                Some(grammers_secret_chat::errors::SecretChatError::StoreCorrupt { reason, .. })
                     if reason == "historical and current authorization metadata do not match"
             ));
         }

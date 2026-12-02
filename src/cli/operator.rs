@@ -1,24 +1,17 @@
 //! Guidance-only plugin distribution. No client registration or Telegram login occurs.
-#[path = "operator/install.rs"]
 mod install;
-#[path = "operator/package.rs"]
 mod package;
-#[path = "operator/payload.rs"]
 mod payload;
 #[cfg(test)]
 #[path = "../../tests/unit/operator_plugin.rs"]
 mod tests;
 
-use anyhow::{Result, ensure};
-use clap::{Parser, Subcommand};
+use anyhow::{Context, Result, ensure};
+use clap::{Args, Subcommand};
 use std::path::PathBuf;
 
-#[derive(Parser)]
-#[command(
-    version,
-    about = "Install or package the canonical Telegram operator skills"
-)]
-struct Cli {
+#[derive(Args)]
+pub(crate) struct Cli {
     /// Repository containing the canonical skill payload, not private client configuration.
     #[arg(long, default_value = ".", global = true)]
     source: PathBuf,
@@ -46,8 +39,7 @@ enum Action {
     },
 }
 
-fn main() {
-    let cli = Cli::parse();
+pub(crate) fn run(cli: Cli) {
     if telegram_mcp::logging::initialize().is_err() {
         eprintln!("Private operator-helper logging could not be initialized.");
         std::process::exit(1);
@@ -82,7 +74,9 @@ fn execute(cli: Cli) -> Result<()> {
                 directory
             } else {
                 let route = payload::client_directory(client.as_deref().unwrap_or_default())?;
-                project.expect("Project validated").join(route)
+                project
+                    .context("Choose --project with --client")?
+                    .join(route)
             };
             install::install(&cli.source, &destination)?;
             println!(

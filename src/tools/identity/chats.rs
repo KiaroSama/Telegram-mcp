@@ -321,10 +321,7 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
             }
             search::public(api, p).await
         }
-        "get_common_chats" => {
-            let p = peer(api, a, "user_id").await?;
-            api.invoke("messages.getCommonChats",json!({"user_id":user(&p)?,"limit":limit(a,"limit",100,100)?,"max_id":int(a,"max_id",0)?})).await
-        }
+        "get_common_chats" => super::common_chats::run(api, a).await,
         "get_message_link" => {
             let message = int(a, "message_id", 0)?;
             ensure!(message > 0, "message_id must be positive");

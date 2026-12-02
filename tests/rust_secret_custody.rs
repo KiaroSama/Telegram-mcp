@@ -10,6 +10,43 @@ use telegram_mcp::{
 
 #[path = "rust_secret_custody/authorization.rs"]
 mod authorization;
+
+#[test]
+fn custody_upgrade_status_contains_only_redacted_contract_fields() {
+    use telegram_mcp::secret::{CustodyUpgrade, CustodyUpgradeRefusal};
+
+    let error = anyhow::anyhow!("private/state.key sha256=deadbeef fingerprint=12345")
+        .context(CustodyUpgradeRefusal::SnapshotUnverified);
+    for (upgrade, state, snapshot, reason) in [
+        (
+            CustodyUpgrade::NotApplicable,
+            "not_applicable",
+            "none",
+            Value::Null,
+        ),
+        (
+            CustodyUpgrade::Ready { snapshot: true },
+            "ready",
+            "verified",
+            Value::Null,
+        ),
+        (CustodyUpgrade::Fresh, "fresh", "none", Value::Null),
+        (
+            CustodyUpgrade::blocked(&error),
+            "blocked",
+            "none",
+            json!("snapshot_unverified"),
+        ),
+    ] {
+        assert_eq!(
+            upgrade.json(),
+            json!({
+                "backend_crate":"grammers-secret-chat", "backend_version":"0.8.0",
+                "state":state, "snapshot":snapshot, "reason":reason,
+            })
+        );
+    }
+}
 #[cfg(windows)]
 #[path = "common/windows_acl.rs"]
 mod windows_acl;
@@ -151,10 +188,10 @@ fn configured_custody_migrates_only_for_the_bound_account() {
 
     use grammers_client::Client;
     use grammers_mtsender::SenderPool;
-    use grammers_session::storages::MemorySession;
-    use kiaro_secret_chat::{
+    use grammers_secret_chat::{
         manager::SecretChatManager, storage::MemoryStorage, transport::GrammersTransport,
     };
+    use grammers_session::storages::MemorySession;
     use telegram_mcp::secret::HISTORY_HANDLER_LABEL;
 
     let pool = SenderPool::new(Arc::new(MemorySession::from(session)), 1);

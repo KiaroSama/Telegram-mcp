@@ -73,7 +73,7 @@ fn process_state_override_wins_and_both_logging_opt_outs_write_nothing() {
 }
 
 #[test]
-fn both_launchers_resolve_release_and_bin_and_refuse_invalid_override() {
+fn both_launchers_use_only_bin_or_a_validated_override() {
     let checkout = Checkout::new();
     fs::write(checkout.env_file(), "TELEGRAM_STATE_DIR='local state'\n").unwrap();
     let filename = "telegram-mcp.exe";
@@ -82,6 +82,21 @@ fn both_launchers_resolve_release_and_bin_and_refuse_invalid_override() {
     fs::hard_link(NATIVE, release.join(filename))
         .or_else(|_| fs::copy(NATIVE, release.join(filename)).map(|_| ()))
         .unwrap();
+    for (script, flags) in [
+        ("Manage-Accounts.ps1", &[][..]),
+        ("start-mcp.ps1", &["-NoLogToFile"][..]),
+    ] {
+        let output = run(
+            checkout.launcher_command(script).args(flags).arg("--help"),
+            "",
+        );
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("bin/telegram-mcp.exe"));
+    }
+    let bin = checkout.root().join("bin");
+    fs::create_dir(&bin).unwrap();
+    fs::rename(release.join(filename), bin.join(filename)).unwrap();
+    fs::write(release.join(filename), b"must not launch").unwrap();
     for (script, usage, flags) in [
         (
             "Manage-Accounts.ps1",
@@ -99,26 +114,17 @@ fn both_launchers_resolve_release_and_bin_and_refuse_invalid_override() {
             "",
         ));
         assert!(stdout.contains(usage));
-        let output = run(
-            checkout
-                .launcher_command(script)
-                .args(flags)
-                .env("TELEGRAM_MCP_BINARY", checkout.root().join("missing.exe")),
-            "",
-        );
-        assert!(!output.status.success());
-        assert!(
-            String::from_utf8(output.stderr)
-                .unwrap()
-                .contains("TELEGRAM_MCP_BINARY")
-        );
-    }
-    let bin = checkout.root().join("bin");
-    fs::create_dir(&bin).unwrap();
-    fs::rename(release.join(filename), bin.join(filename)).unwrap();
-    fs::write(release.join(filename), b"must not launch").unwrap();
-    for script in ["Manage-Accounts.ps1", "start-mcp.ps1"] {
-        success(run(checkout.launcher_command(script).arg("--help"), ""));
+        for invalid in [checkout.root().join("missing.exe"), bin.clone()] {
+            let output = run(
+                checkout
+                    .launcher_command(script)
+                    .args(flags)
+                    .env("TELEGRAM_MCP_BINARY", invalid),
+                "",
+            );
+            assert!(!output.status.success());
+            assert!(String::from_utf8_lossy(&output.stderr).contains("TELEGRAM_MCP_BINARY"));
+        }
     }
 }
 

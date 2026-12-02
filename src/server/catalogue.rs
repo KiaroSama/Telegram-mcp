@@ -28,6 +28,19 @@ pub fn catalogue_for_mode(mode: &str) -> Result<Vec<Tool>> {
         if !seen.insert(tool.name.to_string()) {
             bail!("Duplicate tool in catalogue");
         }
+        if tool.name.as_ref() == "list_peer_gifts" {
+            let hints = tool
+                .annotations
+                .as_ref()
+                .context("Missing peer gift tool annotations")?;
+            anyhow::ensure!(
+                hints.read_only_hint == Some(true)
+                    && hints.idempotent_hint == Some(true)
+                    && hints.destructive_hint == Some(false)
+                    && hints.open_world_hint == Some(true),
+                "Peer gift catalogue annotations must describe a read-only Telegram lookup"
+            );
+        }
         tools.push(tool);
     }
     let mode = mode.trim().to_ascii_lowercase();
@@ -102,7 +115,12 @@ pub fn validate_arguments(args: &mut Value, schema: &serde_json::Map<String, Val
             }
         }
     }
+    let by_message_id = properties.contains_key("page_size") && object.contains_key("message_ids");
     for (key, spec) in properties {
+        if by_message_id && matches!(key.as_str(), "page" | "page_size") {
+            // ID lookup rejects explicit paging, so do not manufacture paging inputs.
+            continue;
+        }
         if !object.contains_key(key)
             && let Some(default) = spec.get("default")
         {

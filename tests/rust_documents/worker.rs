@@ -47,7 +47,7 @@ fn request(bytes: &[u8]) -> Vec<u8> {
 async fn run(input: Vec<u8>) -> Value {
     let temporary = tempfile::tempdir().unwrap();
     // A hidden worker must bypass configuration and never create local state.
-    std::fs::write(temporary.path().join(".env"), "BROKEN='unclosed\n").unwrap();
+    std::fs::write(temporary.path().join(".env"), [0xff, 0xfe]).unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
     command
         .arg("__document-worker")

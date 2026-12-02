@@ -24,6 +24,37 @@ pub fn validate_typing(a: &Value) -> Result<(f64, Option<i64>)> {
     Ok((seconds, topic))
 }
 
+fn wire_integer(value: &Value) -> Option<i64> {
+    value.as_i64().or_else(|| value.as_str()?.parse().ok())
+}
+
+pub(crate) fn sent_message_id(response: &Value, random_id: &Value) -> Option<i32> {
+    let nonce = wire_integer(random_id)?;
+    let message_id = match response["_"].as_str()? {
+        // Telegram binds a short acknowledgement directly to the single-send RPC.
+        "updateShortSentMessage" => wire_integer(&response["id"]),
+        "updates" | "updatesCombined" => {
+            let mut matched = response["updates"].as_array()?.iter().filter(|item| {
+                item["_"] == "updateMessageID" && wire_integer(&item["random_id"]) == Some(nonce)
+            });
+            let item = matched.next()?;
+            if matched.next().is_some() {
+                return None;
+            }
+            wire_integer(&item["id"])
+        }
+        _ => None,
+    }?;
+    i32::try_from(message_id).ok().filter(|id| *id > 0)
+}
+
+pub(crate) fn with_sent_message_id(mut response: Value, random_id: &Value) -> Value {
+    if let Some(id) = sent_message_id(&response, random_id) {
+        response["message_id"] = json!(id);
+    }
+    response
+}
+
 pub fn id(a: &Value, key: &str) -> Result<i64> {
     let value = args::integer(a, key, 0)?;
     ensure!(
