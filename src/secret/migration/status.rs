@@ -1,19 +1,32 @@
 use grammers_secret_chat::error::Error as SecretError;
 use serde_json::{Value, json};
 
-#[derive(Clone, Copy, Debug, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CustodyUpgradeRefusal {
-    #[error("The pre-upgrade secret-chat snapshot could not be verified")]
     SnapshotUnverified,
-    #[error("Two-key buffered gaps lack authenticated key provenance")]
     GapProvenanceMissing,
-    #[error("Secret-chat legacy metadata is invalid")]
     InvalidLegacyMetadata,
-    #[error("Secret-chat migration lock must be empty, regular and inactive")]
     InvalidMigrationLock,
-    #[error("Secret-chat custody is unavailable")]
     CustodyUnavailable,
 }
+
+impl std::fmt::Display for CustodyUpgradeRefusal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::SnapshotUnverified => {
+                "The pre-upgrade secret-chat snapshot could not be verified"
+            }
+            Self::GapProvenanceMissing => "Two-key buffered gaps lack authenticated key provenance",
+            Self::InvalidLegacyMetadata => "Secret-chat legacy metadata is invalid",
+            Self::InvalidMigrationLock => {
+                "Secret-chat migration lock must be empty, regular and inactive"
+            }
+            Self::CustodyUnavailable => "Secret-chat custody is unavailable",
+        })
+    }
+}
+
+impl std::error::Error for CustodyUpgradeRefusal {}
 
 impl CustodyUpgradeRefusal {
     fn code(self) -> &'static str {
