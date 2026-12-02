@@ -269,8 +269,15 @@ jobs:
           & (Join-Path $env:WINDIR 'System32/whoami.exe') /priv *> (Join-Path $work 'privilege-context.log')
           if ($LASTEXITCODE -ne 0) { throw 'Cannot record the native directory probe privilege context.' }
           Write-Output 'Directory proof uses the existing hosted-runner token; it makes no unprivileged-token claim.'
-          & $executable --barrier (Join-Path $work 'directory-barrier') *> (Join-Path $work 'directory-barrier.log')
-          $barrierExit = $LASTEXITCODE
+          # RUNNER_TEMP can be on ReFS. Keep the NTFS fixture in TEMP and its log with the artifacts.
+          $barrierRoot = Join-Path $env:TEMP ('ntfs-directory-barrier-' + [guid]::NewGuid().ToString('N'))
+          [void] [IO.Directory]::CreateDirectory($barrierRoot)
+          try {
+            & $executable --barrier (Join-Path $barrierRoot 'directory-barrier') *> (Join-Path $work 'directory-barrier.log')
+            $barrierExit = $LASTEXITCODE
+          } finally {
+            Remove-Item -LiteralPath $barrierRoot -Recurse -Force -ErrorAction SilentlyContinue
+          }
           Get-Content -LiteralPath (Join-Path $work 'directory-barrier.log')
           if ($barrierExit -ne 0) { throw 'The native NTFS directory durability barrier failed.' }
       - name: Retain the native worker environment diagnostic
