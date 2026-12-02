@@ -16,6 +16,7 @@ pub mod server;
 pub mod session;
 pub mod state;
 pub mod text_fidelity;
+pub mod time;
 pub mod tl;
 pub mod tools;
 pub mod transfer;

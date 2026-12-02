@@ -305,7 +305,7 @@ impl RunLog {
 
     fn create(directory: &Path) -> Result<File> {
         private_directory(directory)?;
-        let stamp = chrono::Utc::now().format("%Y-%m-%d_%H-%M-%S_UTC");
+        let stamp = jiff::Timestamp::now().strftime("%Y-%m-%d_%H-%M-%S_UTC");
         for suffix in 0..100 {
             let path = if suffix == 0 {
                 directory.join(format!("Manage-Accounts_{stamp}.log"))
@@ -341,7 +341,7 @@ impl RunLog {
             .metadata()
             .is_ok_and(|metadata| metadata.len() < 1024 * 1024)
         {
-            let stamp = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC");
+            let stamp = jiff::Timestamp::now().strftime("%Y-%m-%d %H:%M:%S UTC");
             if writeln!(file, "[{stamp}] [{level}] [accounts] {message}").is_err() {
                 eprintln!("Account manager file logging stopped after a write error.");
                 *slot = None;

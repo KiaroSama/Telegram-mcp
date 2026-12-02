@@ -52,7 +52,10 @@ async fn poll_refuses_both_deadline_modes() {
     let m = Mock::new();
     let mut a = quiz_args();
     a["duration_seconds"] = json!(60);
-    a["close_date"] = json!((chrono::Utc::now() + chrono::Duration::hours(1)).to_rfc3339());
+    a["close_date"] = json!(
+        telegram_mcp::time::format_utc_z_secs(telegram_mcp::time::now_unix_seconds() + 3600)
+            .unwrap()
+    );
     assert!(run(&m, "create_poll", a).await.is_err());
     assert!(m.all().is_empty());
 }
@@ -61,7 +64,12 @@ async fn poll_refuses_both_deadline_modes() {
 async fn poll_refuses_hundred_day_deadline() {
     let m = Mock::new();
     let mut a = quiz_args();
-    a["close_date"] = json!((chrono::Utc::now() + chrono::Duration::days(100)).to_rfc3339());
+    a["close_date"] = json!(
+        telegram_mcp::time::format_utc_z_secs(
+            telegram_mcp::time::now_unix_seconds() + 100 * 86_400
+        )
+        .unwrap()
+    );
     assert!(run(&m, "create_poll", a).await.is_err());
     assert!(m.all().is_empty());
 }

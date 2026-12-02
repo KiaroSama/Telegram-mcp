@@ -276,9 +276,7 @@ pub fn person_name(user: &Value) -> String {
 
 pub fn json_message(message: &Value, peers: &BTreeMap<String, Value>) -> Result<Value> {
     let date = message.get("date").and_then(Value::as_i64).unwrap_or(0);
-    let date_text = chrono::DateTime::from_timestamp(date, 0)
-        .map(|d| d.format("%Y-%m-%dT%H:%M:%S").to_string())
-        .unwrap_or_default();
+    let date_text = crate::time::format_utc_naive_secs(date).unwrap_or_default();
     let from_id = message["from_id"]
         .get("user_id")
         .or_else(|| message["from_id"].get("channel_id"))

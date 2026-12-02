@@ -1,5 +1,4 @@
 use anyhow::{Result, ensure};
-use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -52,7 +51,7 @@ impl ChannelCapabilities {
 
 pub fn dialog_available(trusted_human: bool, form_elicitation: bool, protocol: &str) -> bool {
     let valid_version = protocol.len() == 10
-        && NaiveDate::parse_from_str(protocol, "%Y-%m-%d").is_ok_and(|d| d.to_string() == protocol);
+        && crate::time::parse_civil_date(protocol).is_ok_and(|d| d.to_string() == protocol);
     trusted_human && form_elicitation && valid_version && protocol < "2026-07-28"
 }
 

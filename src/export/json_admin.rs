@@ -11,9 +11,7 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
 fn format_iso_utc(timestamp: i64) -> String {
-    chrono::DateTime::from_timestamp(timestamp, 0)
-        .map(|d| d.format("%Y-%m-%dT%H:%M:%S").to_string())
-        .unwrap_or_default()
+    crate::time::format_utc_naive_secs(timestamp).unwrap_or_default()
 }
 
 fn tl_kind_from_admin_entity(kind: &str) -> &'static str {

@@ -387,16 +387,10 @@ pub(super) fn capture(
             .get(".migration.json")
             .map(|raw| strict_json::from_slice::<super::Receipt>(raw))
             .transpose()?;
-        if let Some(saved) = &saved {
-            let original = super::receipts::backup_label(saved)?;
-            if !saved.sha256.contains_key(&format!("{original}{CONSUMER}"))
-                && let Some(bytes) = read_independent_private(
-                    &directory.join(format!("{label}{CONSUMER}")),
-                    MAX_BYTES,
-                )?
-            {
-                files.insert(CONSUMER.to_owned(), Zeroizing::new(bytes));
-            }
+        if let Some(saved) = &saved
+            && let Some(bytes) = super::receipts::capture_pending_consumer(directory, label, saved)?
+        {
+            files.insert(CONSUMER.to_owned(), bytes);
         }
         if let Some(prepared) = read_artifact(&path.join(PREPARED), PREPARED)? {
             let prepared = authenticate(&prepared, binding, key)?;

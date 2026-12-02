@@ -55,7 +55,7 @@ impl Telegram for AckApi {
 async fn poll_contact_and_gif_return_only_request_bound_message_ids() {
     let handle = format!(
         "gif:default:{}:123:fixture",
-        chrono::Utc::now().timestamp() + 3600
+        telegram_mcp::time::now_unix_seconds() + 3600
     );
     for (mode, expected) in [
         ("exact", json!(17)),
@@ -140,7 +140,7 @@ async fn schedule_and_forward_wire_requests_use_the_published_topic_and_sender()
         json!("sender"),
         json!({"_":"inputPeerChannel","channel_id":"9","access_hash":"90"}),
     );
-    let when = chrono::Utc::now().timestamp() + 3600;
+    let when = telegram_mcp::time::now_unix_seconds() + 3600;
     run(
         &api,
         "send_scheduled_message",

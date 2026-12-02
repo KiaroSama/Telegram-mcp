@@ -545,11 +545,10 @@ pub fn map_event_parts(event: &Value, chat: &LogChat) -> (AdminLogEntry, Vec<Adm
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
 
     fn chat() -> LogChat {
         let mut c = LogChat::new(777, true, false);
-        c.reference_date = NaiveDate::from_ymd_opt(2026, 10, 1);
+        c.reference_date = jiff::civil::Date::new(2026, 10, 1).ok();
         c.users.insert(42, json!({"id": 42, "first_name": "Sara", "last_name": "Karimi", "username": "sara_admin"}));
         c.users.insert(7, json!({"id": 7, "first_name": "Bob"}));
         c.chats

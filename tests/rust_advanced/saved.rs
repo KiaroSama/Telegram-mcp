@@ -265,7 +265,7 @@ async fn gif_handle_from_other_account_is_refused() {
     let m = Mock::new();
     let handle = format!(
         "gif:other:{}:123:result",
-        chrono::Utc::now().timestamp() + 3600
+        telegram_mcp::time::now_unix_seconds() + 3600
     );
     assert!(
         run(
@@ -297,7 +297,7 @@ async fn gif_handle_preserves_colons_inside_result_id() {
     let m = Mock::new();
     let handle = format!(
         "gif:default:{}:123:a:b:c",
-        chrono::Utc::now().timestamp() + 3600
+        telegram_mcp::time::now_unix_seconds() + 3600
     );
     run(
         &m,
@@ -317,7 +317,7 @@ async fn sending_a_gif_to_general_does_not_create_a_thread_reply() {
     let m = Mock::new();
     let handle = format!(
         "gif:default:{}:123:result",
-        chrono::Utc::now().timestamp() + 3600
+        telegram_mcp::time::now_unix_seconds() + 3600
     );
     run(
         &m,

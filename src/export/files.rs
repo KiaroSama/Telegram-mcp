@@ -125,7 +125,7 @@ pub(crate) fn directory_is_nonempty(path: &Path) -> Result<bool> {
 }
 
 pub(crate) fn chat_export_stamp() -> String {
-    format!("ChatExport_{}", chrono::Local::now().format("%Y-%m-%d"))
+    format!("ChatExport_{}", crate::time::format_local_date_today())
 }
 
 pub(crate) fn next_unused_child(state: &State, parent: &Path) -> Result<PathBuf> {

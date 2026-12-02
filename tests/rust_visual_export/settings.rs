@@ -1,5 +1,5 @@
 use super::*;
-use chrono::TimeZone;
+use jiff::{civil::date, tz::TimeZone};
 
 fn arguments(destination: &std::path::Path) -> Value {
     json!({"format":"html_and_json","photos":true,"videos":false,"voice_messages":true,"video_messages":false,"stickers":true,"gifs":false,"files":true,"size_limit_mb":1.25,"date_from":"2023-01-02 03:04","date_to":"2023-01-03 03:04","destination":destination})
@@ -31,11 +31,11 @@ fn valid_export_settings_keep_media_choices_local_dates_fractional_budget_and_un
     assert_eq!(parsed.max_bytes, 1310720);
     assert_eq!(
         parsed.from,
-        chrono::Local
-            .with_ymd_and_hms(2023, 1, 2, 3, 4, 0)
-            .single()
+        TimeZone::system()
+            .to_ambiguous_timestamp(date(2023, 1, 2).at(3, 4, 0, 0))
+            .unambiguous()
             .unwrap()
-            .timestamp()
+            .as_second()
     );
     assert!(!parsed.includes_date(parsed.from - 1));
     assert!(parsed.includes_date(parsed.from));
@@ -261,11 +261,11 @@ fn export_dates_use_local_midnight_and_refuse_impossible_calendar_values() {
     assert_eq!(telegram_mcp::export::settings::parse_date("").unwrap(), 0);
     assert_eq!(
         telegram_mcp::export::settings::parse_date("2024-02-29").unwrap(),
-        chrono::Local
-            .with_ymd_and_hms(2024, 2, 29, 0, 0, 0)
-            .single()
+        TimeZone::system()
+            .to_ambiguous_timestamp(date(2024, 2, 29).at(0, 0, 0, 0))
+            .unambiguous()
             .unwrap()
-            .timestamp()
+            .as_second()
     );
     for date in ["2023-02-29", "2024-13-01", "2024-01-01 25:00", "01/01/2024"] {
         assert!(

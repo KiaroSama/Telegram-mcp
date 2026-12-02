@@ -4,7 +4,10 @@ use grammers_session::{Session, SessionData, types::UpdateState};
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc};
 use telegram_mcp::{
-    session::{PersistentSession, check_deferred_custody, check_deferred_custody_with_config},
+    session::{
+        PersistentSession, check_deferred_custody, check_deferred_custody_with_config,
+        wire::{serialize_dc_options, serialize_peer_infos, serialize_updates_state},
+    },
     state::State,
 };
 
@@ -41,7 +44,7 @@ fn custody_upgrade_status_contains_only_redacted_contract_fields() {
         assert_eq!(
             upgrade.json(),
             json!({
-                "backend_crate":"grammers-secret-chat", "backend_version":"0.8.0",
+                "backend_crate":"grammers-secret-chat", "backend_version":"0.8.1",
                 "state":state, "snapshot":snapshot, "reason":reason,
             })
         );
@@ -98,6 +101,16 @@ fn history_keeps_the_newest_500_distinct_eligible_rows_per_chat() {
     );
 }
 
+fn native_snapshot(data: &SessionData) -> Value {
+    let options = data.dc_options.values().cloned().collect::<Vec<_>>();
+    json!({
+        "home_dc": data.home_dc,
+        "dc_options": serialize_dc_options(&options).unwrap(),
+        "peer_infos": [],
+        "updates_state": serialize_updates_state(&data.updates_state).unwrap(),
+    })
+}
+
 impl Fixture {
     fn new() -> Self {
         let temporary = tempfile::tempdir().unwrap();
@@ -110,7 +123,7 @@ impl Fixture {
     fn snapshot(&self, origin: Option<&str>, qts: i32) {
         let mut data = SessionData::default();
         data.updates_state.qts = qts;
-        let mut value = json!({"home_dc":data.home_dc,"dc_options":data.dc_options.values().collect::<Vec<_>>(),"peer_infos":[],"updates_state":data.updates_state});
+        let mut value = native_snapshot(&data);
         if let Some(origin) = origin {
             value["authorization_origin"] = json!(origin);
         }
@@ -137,7 +150,8 @@ fn configured_custody_migrates_only_for_the_bound_account() {
         .get_mut(&session.home_dc)
         .unwrap()
         .auth_key = Some([73; 256]);
-    let native = json!({"home_dc":session.home_dc,"dc_options":session.dc_options.values().collect::<Vec<_>>(),"peer_infos":[],"updates_state":session.updates_state,"authorization_origin":"legacy"});
+    let mut native = native_snapshot(&session);
+    native["authorization_origin"] = json!("legacy");
     f.state.write_json("work.session.json", &native).unwrap();
     let directory = f.directory();
     let legacy = br#"{"chats":{},"in":{},"out":{},"settings":{}}"#;
@@ -161,10 +175,8 @@ fn configured_custody_migrates_only_for_the_bound_account() {
         bot: Some(false),
         is_self: Some(true),
     };
-    let wrong_native = json!({"home_dc":session.home_dc,"dc_options":session.dc_options.values().collect::<Vec<_>>(),"peer_infos":[wrong_self],"updates_state":session.updates_state,"authorization_origin":"legacy"});
-    f.state
-        .write_json("work.session.json", &wrong_native)
-        .unwrap();
+    native["peer_infos"] = serialize_peer_infos(&[wrong_self]).unwrap();
+    f.state.write_json("work.session.json", &native).unwrap();
     assert!(check_deferred_custody_with_config(&f.state, "work", &config).is_err());
     assert!(!directory.join("work.v1.enc").exists());
     assert!(!directory.join("work.migration.json").exists());
@@ -174,10 +186,8 @@ fn configured_custody_migrates_only_for_the_bound_account() {
         bot: Some(false),
         is_self: Some(true),
     };
-    let verified_native = json!({"home_dc":session.home_dc,"dc_options":session.dc_options.values().collect::<Vec<_>>(),"peer_infos":[verified_self],"updates_state":session.updates_state,"authorization_origin":"legacy"});
-    f.state
-        .write_json("work.session.json", &verified_native)
-        .unwrap();
+    native["peer_infos"] = serialize_peer_infos(&[verified_self]).unwrap();
+    f.state.write_json("work.session.json", &native).unwrap();
     std::fs::write(&source, b"broken-json").unwrap();
     assert!(check_deferred_custody_with_config(&f.state, "work", &config).is_err());
     assert_eq!(std::fs::read(&source).unwrap(), b"broken-json");

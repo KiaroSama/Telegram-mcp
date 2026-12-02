@@ -114,7 +114,20 @@ fn authorized_account_snapshot() -> Value {
 fn account_snapshot(user: i64, key: u8) -> Value {
     let mut data = grammers_session::SessionData::default();
     data.dc_options.get_mut(&data.home_dc).unwrap().auth_key = Some([key; 256]);
-    json!({"home_dc":data.home_dc,"dc_options":data.dc_options.values().collect::<Vec<_>>(),"peer_infos":[grammers_session::types::PeerInfo::User{id:user,auth:None,bot:Some(false),is_self:Some(true)}],"updates_state":data.updates_state})
+    use crate::session::wire;
+    let options: Vec<_> = data.dc_options.into_values().collect();
+    let peers = [grammers_session::types::PeerInfo::User {
+        id: user,
+        auth: None,
+        bot: Some(false),
+        is_self: Some(true),
+    }];
+    json!({
+        "home_dc": data.home_dc,
+        "dc_options": wire::serialize_dc_options(&options).unwrap(),
+        "peer_infos": wire::serialize_peer_infos(&peers).unwrap(),
+        "updates_state": wire::serialize_updates_state(&data.updates_state).unwrap(),
+    })
 }
 
 #[test]

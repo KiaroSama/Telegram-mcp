@@ -13,10 +13,10 @@ pub(super) fn backup_label(receipt: &Receipt) -> Result<&str> {
         .context("Invalid migration backup name")?;
     crate::session::validate_label(label).context("Invalid migration backup label")?;
     let format = "%Y%m%dT%H%M%SZ";
-    let time = chrono::NaiveDateTime::parse_from_str(timestamp, format)
+    let time = jiff::civil::DateTime::strptime(format, timestamp)
         .context("Invalid migration backup timestamp")?;
     ensure!(
-        time.format(format).to_string() == timestamp,
+        time.strftime(format).to_string() == timestamp,
         "Invalid migration backup timestamp"
     );
     ensure!(
@@ -34,8 +34,7 @@ pub(super) fn backup_label(receipt: &Receipt) -> Result<&str> {
     Ok(label)
 }
 
-pub(super) fn validate_backup<'a>(base: &Path, receipt: &'a Receipt) -> Result<&'a str> {
-    let label = backup_label(receipt)?;
+fn backup_directory(base: &Path, receipt: &Receipt) -> Result<PathBuf> {
     ensure!(
         metadata(base)?.is_some_and(|m| m.is_dir()),
         "Secret-chat backup directory is unavailable"
@@ -45,6 +44,12 @@ pub(super) fn validate_backup<'a>(base: &Path, receipt: &'a Receipt) -> Result<&
         metadata(&directory)?.is_some_and(|m| m.is_dir()),
         "Secret-chat backup is not a regular directory"
     );
+    Ok(directory)
+}
+
+pub(super) fn validate_backup<'a>(base: &Path, receipt: &'a Receipt) -> Result<&'a str> {
+    let label = backup_label(receipt)?;
+    let directory = backup_directory(base, receipt)?;
     for (name, expected) in &receipt.sha256 {
         let path = directory.join(name);
         let bytes = Zeroizing::new(
@@ -229,13 +234,12 @@ fn import_consumer(
                     }
                 }
             }
-            let date = chrono::DateTime::from_timestamp(
+            let date = jiff::Timestamp::new(
                 delivery.committed_at as i64,
-                (delivery.committed_at.fract() * 1e9) as u32,
+                (delivery.committed_at.fract() * 1e9) as i32,
             )
-            .context("Invalid legacy consumer timestamp")?
-            .to_rfc3339();
-            row["date"] = json!(date);
+            .context("Invalid legacy consumer timestamp")?;
+            row["date"] = json!(crate::time::format_utc_rfc3339(date));
             row["consumer_committed_at"] = json!(delivery.committed_at);
             row["date_basis"] = json!("consumer_commit");
             if !delivery.media_reference.is_null() {
@@ -344,6 +348,29 @@ struct PreparedUpgrade {
 
 // Discard the preflight snapshot: a current owner can still update native sidecars
 // before we acquire custody, including the release/reopen gap during rebinding.
+pub(super) fn capture_pending_consumer(
+    directory: &Path,
+    label: &str,
+    saved: &Receipt,
+) -> Result<Option<Zeroizing<Vec<u8>>>> {
+    let original = backup_label(saved)?;
+    let name = format!("{original}-consumer.json");
+    if saved.sha256.contains_key(&name) {
+        return Ok(None);
+    }
+    if let Some(bytes) =
+        read_independent_private(&directory.join(format!("{label}-consumer.json")), MAX_BYTES)?
+    {
+        return Ok(Some(Zeroizing::new(bytes)));
+    }
+    let backup = backup_directory(&directory.join("legacy-backups"), saved)?.join(name);
+    ensure!(
+        metadata(&backup)?.is_none(),
+        "Unbound retained secret-chat consumer exists without its live input"
+    );
+    Ok(None)
+}
+
 pub(super) fn preflight_upgrade(directory: &Path, label: &str, saved: &Receipt) -> Result<()> {
     prepare_upgrade(directory, label, saved).map(|_| ())
 }

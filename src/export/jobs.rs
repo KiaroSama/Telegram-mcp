@@ -72,7 +72,7 @@ pub fn start(
         "messages_so_far": 0,
         "files_so_far": 0,
         "elapsed_seconds": 0.0,
-        "started_at": chrono::Utc::now().to_rfc3339(),
+        "started_at": crate::time::now_utc_rfc3339(),
     });
     {
         let mut all = jobs()
@@ -107,7 +107,7 @@ pub fn start(
             job.last_elapsed_ms = job.last_elapsed_ms.max(now_ms);
             job.finished = true;
             job.record["elapsed_seconds"] = json!((job.last_elapsed_ms as f64) / 1000.0);
-            job.record["finished_at"] = chrono::Utc::now().to_rfc3339().into();
+            job.record["finished_at"] = crate::time::now_utc_rfc3339().into();
             match result {
                 Ok(value) => {
                     if value["partial"] == true {
@@ -190,7 +190,7 @@ where
         "messages_so_far": 0,
         "files_so_far": 0,
         "elapsed_seconds": 0.0,
-        "started_at": chrono::Utc::now().to_rfc3339(),
+        "started_at": crate::time::now_utc_rfc3339(),
     });
     {
         let mut all = jobs()
@@ -228,7 +228,7 @@ where
             job.last_elapsed_ms = job.last_elapsed_ms.max(now_ms);
             job.finished = true;
             job.record["elapsed_seconds"] = json!((job.last_elapsed_ms as f64) / 1000.0);
-            job.record["finished_at"] = json!(chrono::Utc::now().to_rfc3339());
+            job.record["finished_at"] = json!(crate::time::now_utc_rfc3339());
             match result {
                 Ok((paths, messages)) => {
                     job.record["status"] = json!("done");

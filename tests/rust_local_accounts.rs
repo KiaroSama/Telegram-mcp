@@ -7,6 +7,9 @@ use telegram_mcp::account_manager::{
     begin_login, config_digest, label_for, parse_config, read_config, recover_rename,
     rename_account, session_validate, write_env_value,
 };
+use telegram_mcp::session::wire::{
+    serialize_dc_options, serialize_peer_infos, serialize_updates_state,
+};
 
 #[test]
 fn process_values_win_over_conflicting_file_and_interpolation() {
@@ -486,7 +489,13 @@ fn verified_snapshot(user_id: i64) -> Value {
         bot: Some(false),
         is_self: Some(true),
     };
-    json!({"home_dc":data.home_dc,"dc_options":data.dc_options.values().collect::<Vec<_>>(),"peer_infos":[peer],"updates_state":data.updates_state})
+    let options: Vec<_> = data.dc_options.into_values().collect();
+    json!({
+        "home_dc": data.home_dc,
+        "dc_options": serialize_dc_options(&options).unwrap(),
+        "peer_infos": serialize_peer_infos(&[peer]).unwrap(),
+        "updates_state": serialize_updates_state(&data.updates_state).unwrap(),
+    })
 }
 
 #[test]

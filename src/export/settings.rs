@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, bail};
-use chrono::TimeZone;
+use jiff::tz::TimeZone;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -269,11 +269,11 @@ pub fn parse_date(value: &str) -> Result<i64> {
     } else {
         value.to_owned()
     };
-    let date = chrono::NaiveDateTime::parse_from_str(&value, "%Y-%m-%d %H:%M")
+    let date = crate::time::parse_civil_datetime(&value, "%Y-%m-%d %H:%M")
         .context("Export dates must use YYYY-MM-DD or YYYY-MM-DD HH:MM")?;
-    chrono::Local
-        .from_local_datetime(&date)
-        .single()
-        .map(|date| date.timestamp())
+    TimeZone::system()
+        .to_ambiguous_timestamp(date)
+        .unambiguous()
+        .map(crate::time::timestamp_floor_seconds)
         .context("Export date is ambiguous or nonexistent in the current local timezone")
 }

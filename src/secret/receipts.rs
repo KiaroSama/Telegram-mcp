@@ -19,7 +19,7 @@ pub(super) fn retain_history(rows: &mut Vec<Value>) {
     rows.sort_by_cached_key(|row| {
         row["date"]
             .as_str()
-            .and_then(|date| chrono::DateTime::parse_from_rfc3339(date).ok())
+            .and_then(|date| crate::time::parse_rfc3339_strict(date).ok())
     });
     rows.drain(..rows.len().saturating_sub(500));
 }

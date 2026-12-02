@@ -327,20 +327,18 @@ pub fn entities(text: &str, raw: &Value) -> Result<Vec<Value>> {
                         s.parse::<i64>()
                             .ok()
                             .or_else(|| {
-                                chrono::DateTime::parse_from_rfc3339(s)
+                                crate::time::parse_rfc3339_strict(s)
                                     .ok()
-                                    .map(|d| d.timestamp())
+                                    .map(crate::time::timestamp_floor_seconds)
                             })
                             .or_else(|| {
-                                chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S")
-                                    .ok()
-                                    .map(|d| d.and_utc().timestamp())
+                                crate::time::parse_civil_utc_seconds(s, "%Y-%m-%dT%H:%M:%S").ok()
                             })
                             .or_else(|| {
-                                chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                                    .ok()?
-                                    .and_hms_opt(0, 0, 0)
-                                    .map(|d| d.and_utc().timestamp())
+                                crate::time::utc_midnight_secs(
+                                    crate::time::parse_civil_date(s).ok()?,
+                                )
+                                .ok()
                             })
                     })
                     .and_then(|v| i32::try_from(v).ok())
@@ -373,11 +371,11 @@ pub fn schedule(a: &Value, key: &str) -> Result<Option<i64>> {
         if let Ok(n) = s.parse::<i64>() {
             n
         } else {
-            chrono::DateTime::parse_from_rfc3339(s)
-                .map(|d| d.timestamp())
+            crate::time::parse_rfc3339_strict(s)
+                .map(crate::time::timestamp_floor_seconds)
                 .or_else(|_| {
-                    chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S")
-                        .map(|d| d.and_utc().timestamp())
+                    crate::time::parse_civil_utc_seconds(s, "%Y-%m-%dT%H:%M:%S")
+                        .map_err(|err| err.to_string())
                 })
                 .map_err(|_| anyhow!("{key} must be a Unix timestamp or ISO-8601 date"))?
         }
@@ -435,13 +433,11 @@ pub fn date(a: &Value, key: &str, end_of_day: bool) -> Result<i64> {
     if s.is_empty() {
         return Ok(0);
     }
-    let d = chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d")
-        .map_err(|_| anyhow!("{key} must use YYYY-MM-DD"))?;
-    Ok(d.and_hms_opt(0, 0, 0)
-        .ok_or_else(|| anyhow!("Invalid calendar date"))?
-        .and_utc()
-        .timestamp()
-        + if end_of_day { 86400 } else { 0 })
+    let d = crate::time::parse_civil_date(s).map_err(|_| anyhow!("{key} must use YYYY-MM-DD"))?;
+    Ok(
+        crate::time::utc_midnight_secs(d).context("Invalid calendar date")?
+            + if end_of_day { 86400 } else { 0 },
+    )
 }
 
 pub async fn build_entities(api: &dyn Telegram, text: &str, raw: &Value) -> Result<Vec<Value>> {

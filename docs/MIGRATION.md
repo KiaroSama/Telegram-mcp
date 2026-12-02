@@ -236,10 +236,11 @@ files, so interruption recovery does not imply a cross-file atomic transaction.
 
 ### Upgrading an existing v2 store to Grammers Secret Chat v0.8.0
 
-Before v0.8.0 writes to a compatible v2 store, startup verifies an independent,
-read-only snapshot of the ciphertext and its matching sidecars. A fresh store has
-no pre-upgrade snapshot. A failed snapshot check or buffered gap without verifiable
-key provenance stops startup. Use `check_secret_custody` for the refusal status.
+Grammers Secret Chat v0.8.0 introduced the pre-upgrade snapshot. The current backend
+still verifies an independent, read-only snapshot of the ciphertext and its matching
+sidecars before writing to a compatible v2 store. A newly created store has no
+pre-upgrade snapshot. A failed snapshot check or buffered gap without verifiable key
+provenance stops startup. Use `check_secret_custody` for the refusal status.
 
 Recovery is offline and writes to a separate, empty state directory. It never
 rewinds live custody or copies the store key. Before attempting a downgrade, stop
@@ -257,6 +258,9 @@ the native history, so the normal migration path imports it once. Later edits to
 the live consumer file cannot replace the snapshot's input. A version 2 inventory
 without that artifact authenticates that no consumer input was pending at capture;
 an already-imported, receipt-recorded source may still exist in the live directory.
+When creating a new version 2 snapshot, startup refuses a consumer file found only
+in the retained backup if the migration receipt does not bind it and no live
+consumer input exists. It leaves the existing files in place and writes no snapshot.
 
 Completed version 1 inventories remain unchanged and can still recover when their
 retained inputs are complete. An unchanged interrupted version 1 preparation can

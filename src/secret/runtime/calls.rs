@@ -372,10 +372,7 @@ impl SecretRuntime {
                         .filter_map(|row| {
                             Some((
                                 message_id(row)?,
-                                row["date"]
-                                    .as_str()?
-                                    .parse::<chrono::DateTime<chrono::Utc>>()
-                                    .ok()?,
+                                crate::time::parse_persisted_utc(row["date"].as_str()?).ok()?,
                             ))
                         });
                     let cutoff = if !args["message_id"].is_null() {
@@ -389,7 +386,7 @@ impl SecretRuntime {
                         )
                     } else if let Some(time) = input.as_i64() {
                         Some(
-                            chrono::DateTime::from_timestamp(time, 0)
+                            jiff::Timestamp::from_second(time)
                                 .context("Invalid secret-chat read cutoff")?,
                         )
                     } else {
@@ -408,7 +405,7 @@ impl SecretRuntime {
                     self.manager.mark_read(id, ids).await?;
                 }
                 Ok(
-                    json!({"chat_id":id,"marked":marked,"read_up_to_date":cutoff.map(|date| date.to_rfc3339())}),
+                    json!({"chat_id":id,"marked":marked,"read_up_to_date":cutoff.map(crate::time::format_utc_rfc3339)}),
                 )
             }
             "send_secret_typing" => {

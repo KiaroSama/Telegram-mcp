@@ -34,14 +34,19 @@ fn acknowledged_state_only_receipt_resurrection_preserves_new_accounts_and_cache
     let journal = state.root().join("account-rename-transaction.json");
     fs::remove_file(&journal).unwrap();
     let mut newer = authorized_account_snapshot();
-    newer["peer_infos"].as_array_mut().unwrap().push(json!(
-        grammers_session::types::PeerInfo::User {
+    newer["peer_infos"].as_array_mut().unwrap().push(
+        crate::session::wire::serialize_peer_infos(&[grammers_session::types::PeerInfo::User {
             id: 99,
             auth: None,
             bot: Some(false),
-            is_self: Some(false)
-        }
-    ));
+            is_self: Some(false),
+        }])
+        .unwrap()
+        .as_array_mut()
+        .unwrap()
+        .pop()
+        .unwrap(),
+    );
     state.write_json("office.session.json", &newer).unwrap();
     state
         .write_json("work.session.json", &account_snapshot(88, 9))
@@ -133,14 +138,21 @@ fn ordinary_cache_writes_retire_confirmed_receipts_without_configuration_or_acco
         });
         state
             .update_json("office.session.json", Value::Null, |snapshot| {
-                snapshot["peer_infos"].as_array_mut().unwrap().push(json!(
-                    grammers_session::types::PeerInfo::User {
-                        id: 99,
-                        auth: None,
-                        bot: Some(false),
-                        is_self: Some(false)
-                    }
-                ));
+                snapshot["peer_infos"].as_array_mut().unwrap().push(
+                    crate::session::wire::serialize_peer_infos(&[
+                        grammers_session::types::PeerInfo::User {
+                            id: 99,
+                            auth: None,
+                            bot: Some(false),
+                            is_self: Some(false),
+                        },
+                    ])
+                    .unwrap()
+                    .as_array_mut()
+                    .unwrap()
+                    .pop()
+                    .unwrap(),
+                );
                 Ok(())
             })
             .unwrap();
@@ -156,8 +168,8 @@ fn ordinary_cache_writes_retire_confirmed_receipts_without_configuration_or_acco
         assert!(!env.exists());
         assert!(!state.root().join("work.session.json").exists());
         let cached = state.read_json("office.session.json", Value::Null).unwrap();
-        let peers: Vec<grammers_session::types::PeerInfo> =
-            serde_json::from_value(cached["peer_infos"].clone()).unwrap();
+        let peers =
+            crate::session::wire::deserialize_peer_infos(cached["peer_infos"].clone()).unwrap();
         assert_eq!(peers.len(), 2);
         assert!(matches!(
             &peers[1],

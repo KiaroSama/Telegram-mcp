@@ -26,8 +26,8 @@ fn percent(current: f64, previous: f64) -> Value {
 fn moment(v: &Value) -> Value {
     let millis = v.as_i64().or_else(|| v.as_f64().map(|n| n as i64));
     millis
-        .and_then(chrono::DateTime::from_timestamp_millis)
-        .map(|d| json!(d.to_rfc3339()))
+        .and_then(|millis| jiff::Timestamp::from_millisecond(millis).ok())
+        .map(|d| json!(crate::time::format_utc_rfc3339(d)))
         .unwrap_or_else(|| v.clone())
 }
 async fn graph(api: &dyn Telegram, value: &Value, resolve: bool, include: bool) -> Result<Value> {

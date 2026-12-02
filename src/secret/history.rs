@@ -508,7 +508,7 @@ impl SecretHistory {
                 _ => {}
             }
         }
-        self.append(chat_id, json!({"type":"service", "action":action_name, "applied":applied, "date":chrono::Utc::now().to_rfc3339()}), None)
+        self.append(chat_id, json!({"type":"service", "action":action_name, "applied":applied, "date":crate::time::now_utc_rfc3339()}), None)
     }
 }
 
@@ -595,7 +595,7 @@ fn document_kind(attributes: &[DocumentAttribute]) -> &'static str {
 }
 
 pub(super) fn row(id: i64, outgoing: bool, text: &str, ttl: i32, media: bool) -> Value {
-    let mut row = json!({"message_id": id, "is_outgoing": outgoing, "can_be_saved": ttl == 0, "date":chrono::Utc::now().to_rfc3339(), "type": if media {"document"} else {"text"}});
+    let mut row = json!({"message_id": id, "is_outgoing": outgoing, "can_be_saved": ttl == 0, "date":crate::time::now_utc_rfc3339(), "type": if media {"document"} else {"text"}});
     row[if media { "caption" } else { "text" }] = json!(text);
     if ttl > 0 {
         row["self_destructs_after_seconds"] = json!(ttl);

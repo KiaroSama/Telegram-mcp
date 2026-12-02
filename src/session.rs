@@ -4,6 +4,7 @@
 mod custody;
 mod import;
 mod transaction;
+pub mod wire;
 use crate::state::State;
 use anyhow::{Context, Result, bail, ensure};
 pub use custody::{check_deferred_custody, check_deferred_custody_with_config};
@@ -21,8 +22,11 @@ use std::{
 #[derive(Serialize, Deserialize)]
 struct Snapshot {
     home_dc: i32,
+    #[serde(with = "wire::dc_options")]
     dc_options: Vec<DcOption>,
+    #[serde(with = "wire::peer_infos")]
     peer_infos: Vec<PeerInfo>,
+    #[serde(with = "wire::updates_state")]
     updates_state: UpdatesState,
     #[serde(default)]
     authorization_source: Option<String>,

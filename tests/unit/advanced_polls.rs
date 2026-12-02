@@ -74,5 +74,5 @@ fn extreme_and_expired_poll_deadlines_return_errors_without_overflow() {
     assert!(deadline(i64::MIN).is_err());
     assert!(deadline(i64::MAX).is_err());
     assert!(deadline(0).is_err());
-    assert!(deadline(chrono::Utc::now().timestamp() + 60).is_ok());
+    assert!(deadline(crate::time::now_unix_seconds() + 60).is_ok());
 }

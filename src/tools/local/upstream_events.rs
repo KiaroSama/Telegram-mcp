@@ -296,9 +296,9 @@ pub(crate) fn message_record(message: &Value, result: &Value, peer: &Value, medi
     if let Some(timestamp) = message["date"]
         .as_i64()
         .or_else(|| message["date"].as_str().and_then(|date| date.parse().ok()))
-        && let Some(date) = chrono::DateTime::from_timestamp(timestamp, 0)
+        && let Some(date) = crate::time::format_utc_z_secs(timestamp)
     {
-        record["date"] = json!(date.to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+        record["date"] = json!(date);
     }
     if let Some(header) = message.get("reply_to").filter(|header| !header.is_null()) {
         record["reply_to_header"] = header.clone();

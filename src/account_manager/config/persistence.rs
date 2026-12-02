@@ -274,7 +274,7 @@ fn persist_configuration(path: &Path, bytes: &[u8], result: &str) -> Result<Publ
     if path.exists() {
         let backup = path.with_file_name(format!(
             "{backup_prefix}{}",
-            chrono::Utc::now().format("%Y-%m-%d_%H-%M-%S_%f_UTC")
+            crate::time::format_utc_filename_nanos(jiff::Timestamp::now())
         ));
         let _ = private_replace(&backup, bytes, false)?;
     }

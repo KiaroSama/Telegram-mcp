@@ -188,7 +188,7 @@ async fn gif(api: &dyn Telegram, name: &str, args: &Value) -> Result<Value> {
         let bot = user(&api.resolve_peer(&json!("gif")).await?)?;
         let result=api.invoke("messages.getInlineBotResults",json!({"bot":bot,"peer":{"_":"inputPeerSelf"},"query":a::text(args,"query")?,"offset":string(args,"offset","")?})).await?;
         let query = id(&result["query_id"])?;
-        let expires = chrono::Utc::now().timestamp() + result["cache_time"].as_i64().unwrap_or(0);
+        let expires = crate::time::now_unix_seconds() + result["cache_time"].as_i64().unwrap_or(0);
         let rows:Vec<_>=result["results"].as_array().into_iter().flatten().take(n as usize).enumerate().map(|(i,r)|json!({"index":i,"gif_id":format!("gif:{account}:{expires}:{query}:{}",r["id"].as_str().unwrap_or("")),"title":r["title"],"type":r["type"]})).collect();
         return Ok(
             json!({"records":rows,"next_offset":result["next_offset"],"expires_at":expires}),
@@ -208,7 +208,7 @@ async fn gif(api: &dyn Telegram, name: &str, args: &Value) -> Result<Value> {
         .parse::<i64>()
         .map_err(|_| anyhow::anyhow!("Malformed GIF handle"))?;
     ensure!(
-        chrono::Utc::now().timestamp() < expiry,
+        crate::time::now_unix_seconds() < expiry,
         "GIF handle expired; search again"
     );
     let query = parts[3]

@@ -201,7 +201,7 @@ async fn custody_startup_refusal_returns_redacted_status_without_dispatch() {
     });
     insert_owner(&mcp, "zombie", owner.clone()).await;
     let args = json!({"account":"zombie"});
-    let upgrade = json!({"backend_crate":"grammers-secret-chat","backend_version":"0.8.0","state":"blocked","snapshot":"none","reason":"snapshot_unverified"});
+    let upgrade = json!({"backend_crate":"grammers-secret-chat","backend_version":"0.8.1","state":"blocked","snapshot":"none","reason":"snapshot_unverified"});
     assert_eq!(
         mcp.execute("get_secret_backend_status", args.clone())
             .await

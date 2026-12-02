@@ -66,7 +66,7 @@ impl CustodyUpgrade {
             Self::Fresh => ("fresh", "none", None),
             Self::Blocked(reason) => ("blocked", "none", Some(reason.code())),
         };
-        json!({"backend_crate":"grammers-secret-chat","backend_version":"0.8.0","state":state,"snapshot":snapshot,"reason":reason})
+        json!({"backend_crate":"grammers-secret-chat","backend_version":"0.8.1","state":state,"snapshot":snapshot,"reason":reason})
     }
 }
 

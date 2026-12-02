@@ -1,6 +1,6 @@
 [package]
 name = "telegram-mcp"
-version = "3.6.0"
+version = "3.6.1"
 edition = "2024"
 rust-version = "1.100.1"
 description = "Native Rust Telegram MCP server powered by grammers"
@@ -24,22 +24,22 @@ anyhow = "1"
 async-trait = "0.1"
 axum = "0.8"
 base64 = "0.23"
-chrono = { version = "0.4", features = ["serde"] }
 crc32fast = "1"
 ctr = "0.10"
 clap = { version = "4", features = ["derive", "env"] }
 fs2 = "0.4"
 flate2 = "1"
 futures-util = "0.3"
-grammers-client = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "710c7d776ff927652b3bcf0171a87fce2a7dd541", features = ["markdown", "html", "proxy"] }
-grammers-mtsender = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "710c7d776ff927652b3bcf0171a87fce2a7dd541", features = ["proxy"] }
+grammers-client = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "c799051bbd40ab1e34c660cc580de5ad9733ca61", features = ["markdown", "html", "proxy"] }
+grammers-mtsender = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "c799051bbd40ab1e34c660cc580de5ad9733ca61", features = ["proxy"] }
 grammers-mtproto = { git = "https://codeberg.org/Lonami/grammers.git", rev = "11e13a989a754f9cf01a798480a2e20ce9e5b1fd" }
-grammers-session = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "710c7d776ff927652b3bcf0171a87fce2a7dd541", default-features = false, features = ["serde"] }
+grammers-session = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "c799051bbd40ab1e34c660cc580de5ad9733ca61", default-features = false }
 grammers-tl-types = { git = "https://codeberg.org/Lonami/grammers.git", rev = "11e13a989a754f9cf01a798480a2e20ce9e5b1fd" }
-grammers-secret-chat = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "710c7d776ff927652b3bcf0171a87fce2a7dd541", default-features = false }
+grammers-secret-chat = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "c799051bbd40ab1e34c660cc580de5ad9733ca61", default-features = false }
 sha1 = "0.11"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 hmac = "0.13"
+jiff = { version = "=1.0.3", default-features = false, features = ["std", "tz-system"] }
 libc = "0.2"
 libloading = "0.9"
 md5 = "0.8"
@@ -51,7 +51,7 @@ regex = "1"
 reqwest = { version = "0.13", features = ["json", "query", "multipart"] }
 rustls = { version = "=0.23.46", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
 rustls-platform-verifier = "=0.7.1"
-rmcp = { version = "3.12.0", features = ["server", "client", "transport-io", "transport-streamable-http-server", "transport-streamable-http-client-reqwest", "elicitation"] }
+rmcp = { version = "3.12.0", default-features = false, features = ["base64", "client", "elicitation", "macros", "server", "transport-io", "transport-streamable-http-client-reqwest", "transport-streamable-http-server"] }
 roxmltree = "0.21"
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "limits", "hooks"] }
 rpassword = "7"

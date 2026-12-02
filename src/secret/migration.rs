@@ -295,7 +295,10 @@ pub(super) fn open_store_with_status(
             saved
         }
         None => {
-            let backup = format!("{label}-{}", chrono::Utc::now().format("%Y%m%dT%H%M%SZ"));
+            let backup = format!(
+                "{label}-{}",
+                crate::time::format_utc_compact(jiff::Timestamp::now())
+            );
             let destination = base.join(&backup);
             fs::create_dir(&destination)
                 .context("Cannot create a new secret-chat migration backup")?;

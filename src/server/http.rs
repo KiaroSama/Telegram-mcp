@@ -289,7 +289,7 @@ pub(super) async fn serve(server: Mcp, address: std::net::SocketAddr) -> Result<
         "approval_seconds": crate::safeguard::bot::effective_timeout(bot.as_ref().map(|bot| bot.timeout())).as_secs_f64(),
     });
     let interrupt = shutdown_signal().context("Cannot register the HTTP shutdown signal")?;
-    state.write_json("http-service.json",&json!({"url":endpoint,"token":token,"certificate_pem":certificate_pem,"health_protocol":2,"request_timeouts":request_timeouts,"pid":std::process::id(),"started":chrono::Utc::now().to_rfc3339()}))?;
+    state.write_json("http-service.json",&json!({"url":endpoint,"token":token,"certificate_pem":certificate_pem,"health_protocol":2,"request_timeouts":request_timeouts,"pid":std::process::id(),"started":crate::time::now_utc_rfc3339()}))?;
     let _approval_worker = bot.as_ref().map(crate::safeguard::bot::ApprovalBot::start);
     let outcome = if let Some(tls) = tls {
         async {

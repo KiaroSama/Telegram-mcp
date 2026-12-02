@@ -155,8 +155,7 @@ fn project(account: &str, fields: &Value, peer: &MessageContext) -> Value {
     };
     let date = fields["date"]
         .as_i64()
-        .and_then(|stamp| chrono::DateTime::from_timestamp(stamp, 0))
-        .map(|date| date.to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+        .and_then(crate::time::format_utc_z_secs);
     let mut record = json!({
         "account":account,"chat_id":peer.chat_id,"chat_type":peer.chat_type,
         "message_id":fields["id"],"sender_id":peer.sender_id,

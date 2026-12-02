@@ -108,12 +108,8 @@ After changing `Cargo.toml`, resolve and review `Cargo.lock`; do not use an unlo
 build to hide drift. grammers' Codeberg source revision is explicit. Read current
 release notes and source before updating it or its Telegram layer; protocol-codec and
 adapter tests must follow schema changes together. Dependabot watches Cargo, Actions
-and Docker. The advisory job applies `cargo audit --deny warnings` with one explicit
-exception: [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html),
-the informational notice that `chrono` is unmaintained, with no patched version.
-`chrono` is a direct dependency and is also required by locked transitive dependencies.
-A passing advisory job therefore means the checked policy passed, not that the lockfile
-has no known advisory. Review the exception when updating those dependencies.
+and Docker. The advisory job runs `cargo audit --deny warnings` against `Cargo.lock`
+without exceptions.
 
 The always-run Gitleaks gate scans every regular tracked source file and the exact
 PR/push introduction range, including merge diffs. A separate manual historical audit

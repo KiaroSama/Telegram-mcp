@@ -103,7 +103,7 @@ fn describe(poll: &Value, result: &Value) -> Value {
 }
 fn deadline(when: i64) -> Result<()> {
     let seconds = when
-        .checked_sub(chrono::Utc::now().timestamp())
+        .checked_sub(crate::time::now_unix_seconds())
         .ok_or_else(|| anyhow::anyhow!("close_date is outside the supported timestamp range"))?;
     ensure!(
         (7..=2_628_000).contains(&seconds),

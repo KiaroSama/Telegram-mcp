@@ -1,6 +1,6 @@
 //! Telegram Desktop 7.2.10 English Recent Actions phrase catalog, TTL, and timestamp formatting.
 
-use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
+use jiff::civil::{Date, DateTime};
 
 #[rustfmt::skip]
 const MONTHS: [&str; 12] = [
@@ -258,25 +258,21 @@ pub fn format_history_ttl(seconds: i64) -> String {
 }
 
 pub fn format_date_time(when: i64, full: bool) -> String {
-    format_date_time_at(when, full, Utc::now().date_naive(), 0)
+    format_date_time_at(when, full, crate::time::utc_today(), 0)
 }
 
-pub fn format_date_time_at(
-    when: i64,
-    full: bool,
-    today: NaiveDate,
-    utc_offset_seconds: i32,
-) -> String {
+pub fn format_date_time_at(when: i64, full: bool, today: Date, utc_offset_seconds: i32) -> String {
     let shifted = when.saturating_add(i64::from(utc_offset_seconds));
-    let dt = DateTime::from_timestamp(shifted, 0).unwrap_or(DateTime::UNIX_EPOCH);
-    let day = dt.date_naive();
+    let dt =
+        crate::time::utc_datetime(shifted).unwrap_or(DateTime::constant(1970, 1, 1, 0, 0, 0, 0));
+    let day = dt.date();
     let mname = MONTHS[(day.month() - 1) as usize];
     let month = if full { mname } else { &mname[..3] };
     let (dy, ty, dm, tm) = (
         day.year(),
         today.year(),
-        day.month() as i32,
-        today.month() as i32,
+        i32::from(day.month()),
+        i32::from(today.month()),
     );
     let far = (dy - ty).abs() > 1
         || (dy == ty + 1 && dm + 12 > tm + 3)

@@ -1,6 +1,6 @@
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
-use telegram_mcp::{account_manager::ConfigSnapshot, session::check_deferred_custody_with_config};
+use telegram_mcp::{account_manager::ConfigSnapshot, session::wire::deserialize_dc_options};
 
 fn config(f: &Fixture, values: &[(&str, String)]) -> ConfigSnapshot {
     ConfigSnapshot {
@@ -29,7 +29,8 @@ fn string(key: u8) -> String {
 fn snapshot(f: &Fixture, label: &str, key: Option<u8>, origin: &str) {
     let mut data = SessionData::default();
     data.dc_options.get_mut(&2).unwrap().auth_key = key.map(|key| [key; 256]);
-    let value = json!({"home_dc":data.home_dc,"dc_options":data.dc_options.values().collect::<Vec<_>>(),"peer_infos":[],"updates_state":data.updates_state,"authorization_origin":origin});
+    let mut value = native_snapshot(&data);
+    value["authorization_origin"] = json!(origin);
     f.state
         .write_json(&format!("{label}.session.json"), &value)
         .unwrap();
@@ -333,19 +334,23 @@ fn an_oversized_native_authorization_set_is_refused_before_comparing_custody() {
         .state
         .read_json("alias.session.json", Value::Null)
         .unwrap();
-    let options: Vec<grammers_session::types::DcOption> =
-        serde_json::from_value(alias["dc_options"].clone()).unwrap();
-    let prototype = options[0].clone();
-    alias["dc_options"] = (1..=33)
+    let options = deserialize_dc_options(alias["dc_options"].clone()).unwrap();
+    let prototype = &options[0];
+    let oversized = (1..=33)
         .map(|id| {
             let mut option = prototype.clone();
             option.id = id;
             option.auth_key = Some([0x73u8; 256]);
-            json!(option)
+            option
         })
-        .collect();
-    let _: Vec<grammers_session::types::DcOption> =
-        serde_json::from_value(alias["dc_options"].clone()).unwrap();
+        .collect::<Vec<_>>();
+    alias["dc_options"] = serialize_dc_options(&oversized).unwrap();
+    assert_eq!(
+        deserialize_dc_options(alias["dc_options"].clone())
+            .unwrap()
+            .len(),
+        33
+    );
     f.state.write_json("alias.session.json", &alias).unwrap();
     assert!(check_deferred_custody_with_config(&f.state, "alias", &config(&f, &[])).is_err());
     assert_eq!(
@@ -401,11 +406,10 @@ fn an_authorization_shared_only_by_a_non_home_datacenter_still_blocks_custody() 
         .read_json("alias.session.json", Value::Null)
         .unwrap();
     let home = alias["home_dc"].as_i64().unwrap() as i32;
-    let mut options: Vec<grammers_session::types::DcOption> =
-        serde_json::from_value(alias["dc_options"].clone()).unwrap();
+    let mut options = deserialize_dc_options(alias["dc_options"].clone()).unwrap();
     let secondary = options.iter_mut().find(|option| option.id != home).unwrap();
     secondary.auth_key = Some([0x72; 256]);
-    alias["dc_options"] = json!(options);
+    alias["dc_options"] = serialize_dc_options(&options).unwrap();
     f.state.write_json("alias.session.json", &alias).unwrap();
     let error =
         check_deferred_custody_with_config(&f.state, "alias", &config(&f, &[])).unwrap_err();

@@ -414,11 +414,9 @@ fn delivery_snapshot(
         _ => None,
     };
     let mut row = super::history::received_row(id, &text, ttl, media.as_ref(), reference.is_some());
-    row["date"] = serde_json::json!(
-        chrono::DateTime::from_timestamp(delivery.message.date.into(), 0)
-            .context("Invalid secret-chat delivery date")?
-            .to_rfc3339()
-    );
+    let date = jiff::Timestamp::from_second(i64::from(delivery.message.date))
+        .context("Invalid secret-chat delivery date")?;
+    row["date"] = serde_json::json!(crate::time::format_utc_rfc3339(date));
     Ok(Some((row, reference)))
 }
 

@@ -10,7 +10,7 @@ pub use lang::{
 pub use rights::{admin_rights_diff, default_rights_change, participant_change};
 
 use super::admin_log::{FieldChange, MessageSnapshot};
-use chrono::{NaiveDate, Utc};
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -123,7 +123,7 @@ pub struct LogChat {
     pub anyone_can_add: bool,
     pub self_id: i64,
     pub link_prefix: String,
-    pub reference_date: Option<NaiveDate>,
+    pub reference_date: Option<Date>,
     pub utc_offset_seconds: i32,
     pub users: BTreeMap<i64, Value>,
     pub chats: BTreeMap<i64, Value>,
@@ -233,9 +233,7 @@ impl LogChat {
     }
 
     pub fn date_time(&self, when: i64, full: bool) -> String {
-        let today = self
-            .reference_date
-            .unwrap_or_else(|| Utc::now().date_naive());
+        let today = self.reference_date.unwrap_or_else(crate::time::utc_today);
         format_date_time_at(when, full, today, self.utc_offset_seconds)
     }
 }
@@ -504,7 +502,7 @@ mod tests {
         );
 
         let mut chat = LogChat::new(777, true, false);
-        chat.reference_date = NaiveDate::from_ymd_opt(2026, 10, 1);
+        chat.reference_date = Date::new(2026, 10, 1).ok();
         chat.users.insert(7, json!({"id": 7, "first_name": "Bob"}));
         let new_adm = json!({"_": "channelParticipantAdmin", "user_id": 7, "admin_rights": {"change_info": true, "invite_users": true}});
         let (adm, diffs) = participant_change(

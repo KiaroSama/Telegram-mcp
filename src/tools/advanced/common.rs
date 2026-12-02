@@ -165,13 +165,12 @@ pub fn timestamp(v: &Value, key: &str) -> Result<i64> {
     if let Ok(n) = s.parse::<i64>() {
         return Ok(n);
     }
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s) {
-        return Ok(dt.timestamp());
+    if let Ok(dt) = crate::time::parse_rfc3339_strict(s) {
+        return Ok(crate::time::timestamp_floor_seconds(dt));
     }
-    let dt = chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S")
-        .or_else(|_| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S"))
-        .map_err(|_| anyhow::anyhow!("{key} must be an ISO 8601 date-time"))?;
-    Ok(dt.and_utc().timestamp())
+    crate::time::parse_civil_utc_seconds(s, "%Y-%m-%dT%H:%M:%S")
+        .or_else(|_| crate::time::parse_civil_utc_seconds(s, "%Y-%m-%d %H:%M:%S"))
+        .map_err(|_| anyhow::anyhow!("{key} must be an ISO 8601 date-time"))
 }
 pub fn slug(raw: &str, kind: &str) -> Result<String> {
     fn valid(s: &str) -> bool {

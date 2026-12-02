@@ -50,7 +50,7 @@ reviewing the assertions or for authorized live Telegram checks.
 
 ## Secret chats
 
-[Grammers Secret Chat](https://github.com/KiaroSama/Grammers-Secret-Chat) (`grammers-secret-chat` v0.8.0) handles
+[Grammers Secret Chat](https://github.com/KiaroSama/Grammers-Secret-Chat) (`grammers-secret-chat` v0.8.1) handles
 native MTProto 2.0 secret chats over the existing account connection. The server
 commits incoming encrypted updates to durable storage before acknowledging them.
 On first open, it creates a read-only backup of a supported legacy secret-chat store
@@ -79,7 +79,15 @@ Live Telegram sign-in, Premium-only features, administrator permissions, proxy r
 and server-side acceptance need real authorized credentials/inputs. Offline CI does not
 claim those checks ran.
 
-## Upstream sync (2026-12-02, v3.6.0)
+## Upstream sync
+
+### Upstream sync (2026-12-02, v3.6.1)
+
+- Kept [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) for `grammers-mtproto` and `grammers-tl-types`. Telegram Layer 234 is unchanged.
+- Upgraded to [Grammers Secret Chat v0.8.1](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.1) at [`c799051bbd40`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/c799051bbd40ab1e34c660cc580de5ad9733ca61). The backend, client, sender and session crates use the same revision.
+- Reviewed [`chigwell/telegram-mcp` v3.3.52](https://github.com/chigwell/telegram-mcp/releases/tag/v3.3.52) at [`81b5d534ee65`](https://github.com/chigwell/telegram-mcp/commit/81b5d534ee65c82578c5223f9738fecb2a320002). We did not port [#442](https://github.com/chigwell/telegram-mcp/pull/442), which changes only CI, release tooling and docs. The [v3.3.53 follow-up](https://github.com/chigwell/telegram-mcp/releases/tag/v3.3.53), [#443](https://github.com/chigwell/telegram-mcp/pull/443), also changes only release tooling and docs.
+
+### Upstream sync (2026-12-02, v3.6.0)
 
 - Keep [Lonami/grammers `11e13a98`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) for `grammers-mtproto` and `grammers-tl-types` (Layer 234).
 - Adopt [Grammers Secret Chat v0.8.0](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.0) at [`710c7d776ff9`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/710c7d776ff927652b3bcf0171a87fce2a7dd541). The renamed `grammers-secret-chat` runs without default features; `grammers-client`, `grammers-mtsender` and `grammers-session` use the same revision.

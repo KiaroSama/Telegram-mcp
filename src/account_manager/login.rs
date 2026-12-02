@@ -193,15 +193,12 @@ impl LoginTransaction {
         let home = staged["home_dc"]
             .as_i64()
             .context("Staged native login has no home datacenter")?;
-        let options: Vec<grammers_session::types::DcOption> =
-            serde_json::from_value(staged["dc_options"].clone())
-                .context("Staged native login datacenters are invalid")?;
-        let peers: Vec<grammers_session::types::PeerInfo> =
-            serde_json::from_value(staged["peer_infos"].clone())
-                .context("Staged native login peer information is invalid")?;
-        let _: grammers_session::types::UpdatesState =
-            serde_json::from_value(staged["updates_state"].clone())
-                .context("Staged native login update state is invalid")?;
+        let options = crate::session::wire::deserialize_dc_options(staged["dc_options"].clone())
+            .context("Staged native login datacenters are invalid")?;
+        let peers = crate::session::wire::deserialize_peer_infos(staged["peer_infos"].clone())
+            .context("Staged native login peer information is invalid")?;
+        crate::session::wire::deserialize_updates_state(staged["updates_state"].clone())
+            .context("Staged native login update state is invalid")?;
         if !options
             .iter()
             .any(|option| i64::from(option.id) == home && option.auth_key.is_some())

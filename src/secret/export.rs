@@ -34,8 +34,8 @@ impl ExportFormat {
 
 #[derive(Clone, Debug, Default)]
 pub struct ExportFilter {
-    pub date_from: Option<chrono::DateTime<chrono::Utc>>,
-    pub date_to: Option<chrono::DateTime<chrono::Utc>>,
+    pub date_from: Option<jiff::Timestamp>,
+    pub date_to: Option<jiff::Timestamp>,
     pub photos: bool,
     pub videos: bool,
     pub voice_messages: bool,
@@ -48,13 +48,13 @@ pub struct ExportFilter {
 
 impl ExportFilter {
     pub(super) fn from_args(args: &Value) -> Result<Self> {
-        let parse_opt = |field: &str| -> Result<Option<chrono::DateTime<chrono::Utc>>> {
+        let parse_opt = |field: &str| -> Result<Option<jiff::Timestamp>> {
             let Some(raw) = args[field].as_str().filter(|s| !s.is_empty()) else {
                 return Ok(None);
             };
             let ts = crate::export::settings::parse_date(raw)?;
             Ok(Some(
-                chrono::DateTime::from_timestamp(ts, 0)
+                jiff::Timestamp::from_second(ts)
                     .context("Secret-chat export date is out of range")?,
             ))
         };
@@ -84,7 +84,7 @@ impl ExportFilter {
         }
         let Some(date) = row["date"]
             .as_str()
-            .and_then(|s| s.parse::<chrono::DateTime<chrono::Utc>>().ok())
+            .and_then(|s| crate::time::parse_persisted_utc(s).ok())
         else {
             return false;
         };

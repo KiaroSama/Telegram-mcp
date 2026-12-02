@@ -513,7 +513,7 @@ async fn incoming_feed_rotates_private_metadata_and_retains_pending_bursts_on_co
         &path,
         format!(
             "{}\n",
-            json!({"ts":chrono::Utc::now().timestamp(),"padding":"x".repeat(600)})
+            json!({"ts":telegram_mcp::time::now_unix_seconds(),"padding":"x".repeat(600)})
         ),
     )
     .unwrap();
