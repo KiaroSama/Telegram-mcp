@@ -693,6 +693,7 @@ async fn stdio_bridge_preserves_owner_instructions_in_initialize_and_discovery()
         .instructions
         .clone()
         .expect("The owner must publish its account and approval guidance");
+    let owner_identity = serde_json::to_value(&owner.peer_info().unwrap().server_info).unwrap();
     assert!(!instructions.is_empty());
     let mut bridge = McpProcess::start(fixture.command(&["bridge"]));
     let initialized = bridge.initialize("2024-11-05").await;
@@ -704,6 +705,14 @@ async fn stdio_bridge_preserves_owner_instructions_in_initialize_and_discovery()
     server.stop(&fixture).await;
     assert_eq!(initialized["result"]["instructions"], instructions);
     assert_eq!(discovered["result"]["instructions"], instructions);
+    for identity in [
+        &owner_identity,
+        &initialized["result"]["serverInfo"],
+        &discovered["result"]["serverInfo"],
+    ] {
+        assert_eq!(identity["name"], env!("CARGO_PKG_NAME"));
+        assert_eq!(identity["version"], env!("CARGO_PKG_VERSION"));
+    }
 }
 
 #[tokio::test]

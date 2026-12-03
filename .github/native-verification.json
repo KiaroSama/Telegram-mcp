@@ -8,7 +8,9 @@
       "server::bridge::recovery_tests::tool_listing_refreshes_replaced_owner_before_any_tool_call",
       "server::tests::ghost_scope::global_ghost_controls_keep_omitted_account_global",
       "server::tests::ghost_scope::chat_ghost_controls_bind_the_selected_account_and_refuse_unknown_names",
-      "server::tests::ghost_scope::chat_ghost_controls_require_an_explicit_account"
+      "server::tests::ghost_scope::chat_ghost_controls_require_an_explicit_account",
+      "rust_mcp_transport::rust_mcp_transport::stdio::stdio_reports_application_identity_in_initialize_and_discovery",
+      "rust_mcp_transport::rust_mcp_transport::http::stdio_bridge_preserves_owner_instructions_in_initialize_and_discovery"
     ],
     "protocol_codec": [
       "history_request_bytes_match_grammers",
@@ -74,7 +76,9 @@
       "rust_secret_migration::v080::compatibility::version_one_snapshots_and_unchanged_preparations_remain_recoverable",
       "rust_secret_migration::v080::compatibility::version_one_snapshots_refuse_uncaptured_consumer_recovery",
       "rust_secret_migration::v080::restore::snapshot_restore_uses_captured_pending_consumer_after_source_changes",
-      "secret::migration::snapshot::recovery::tests::cleanup_removes_only_unpublished_readonly_recovery_files"
+      "secret::migration::snapshot::recovery::tests::cleanup_removes_only_unpublished_readonly_recovery_files",
+      "rust_secret_custody::history_retention_preserves_leap_second_order_across_reopen",
+      "secret::runtime::calls::upgrade_tests::read_cutoffs_keep_legacy_leap_seconds_after_the_previous_second"
     ],
     "filesystem_boundaries": [
       "symlink_escape_for_existing_and_new_files_is_rejected",
