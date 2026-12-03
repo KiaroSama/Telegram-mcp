@@ -60,6 +60,7 @@
     "src/safeguard.rs": "Native application core corresponding to the legacy explicit measured modules, including new deterministic supplement contracts; full file retained, including live-edge branches.",
     "src/safeguard/approval_details.rs": "Native owner safeguard, bypass, sealing, folder-grant, and approval channel module; full file retained.",
     "src/safeguard/bot.rs": "Native owner approval transport and request lifecycle; measured with the loopback Bot API fixture.",
+    "src/safeguard/bot/language.rs": "Owner-scoped approval bot language persistence, registration, menu refresh and prompt synchronization. Measured through the loopback Bot API fixture.",
     "src/safeguard/bot/request.rs": "Native owner safeguard, bypass, sealing, folder-grant, and approval channel module; full file retained.",
     "src/safeguard/bot_bypass.rs": "Native owner safeguard, bypass, sealing, folder-grant, and approval channel module; full file retained.",
     "src/safeguard/bot_menu.rs": "Native owner grant menu; measured with the loopback Bot API fixture.",
