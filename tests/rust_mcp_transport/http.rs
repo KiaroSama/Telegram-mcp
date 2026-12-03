@@ -704,25 +704,37 @@ async fn stdio_bridge_preserves_owner_instructions_in_initialize_and_discovery()
         .clone()
         .expect("The owner must publish its account and approval guidance");
     let owner_identity = serde_json::to_value(&owner.peer_info().unwrap().server_info).unwrap();
+    let metadata = rmcp::model::RequestMetaObject::with_client_context(
+        rmcp::model::ProtocolVersion::LATEST,
+        rmcp::model::Implementation::new("identity-test", "1"),
+        rmcp::model::ClientCapabilities::default(),
+    );
+    let http_discovery = owner.discover(metadata).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(
+            http_discovery
+                .server_info()
+                .expect("HTTP discovery must identify the owner")
+        )
+        .unwrap(),
+        owner_identity
+    );
     assert!(!instructions.is_empty());
     let mut bridge = McpProcess::start(fixture.command(&["bridge"]));
     let initialized = bridge.initialize("2024-11-05").await;
     let discovered = bridge
         .request(2, "server/discover", latest_meta(json!({})))
         .await;
+    #[cfg(unix)]
+    assert!(bridge.terminate().await.is_empty());
+    #[cfg(not(unix))]
     assert!(bridge.finish().await.is_empty());
     owner.cancel().await.unwrap();
     server.stop(&fixture).await;
     assert_eq!(initialized["result"]["instructions"], instructions);
     assert_eq!(discovered["result"]["instructions"], instructions);
-    for identity in [
-        &owner_identity,
-        &initialized["result"]["serverInfo"],
-        &discovered["result"]["serverInfo"],
-    ] {
-        assert_eq!(identity["name"], env!("CARGO_PKG_NAME"));
-        assert_eq!(identity["version"], env!("CARGO_PKG_VERSION"));
-    }
+    assert_eq!(initialized["result"]["serverInfo"], owner_identity);
+    assert_wire_identity(&initialized, &discovered);
 }
 
 #[cfg(unix)]

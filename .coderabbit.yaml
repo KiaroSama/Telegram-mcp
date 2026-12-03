@@ -2,6 +2,9 @@
 language: en-US
 reviews:
   profile: assertive
+  auto_review:
+    base_branches:
+      - ".*"
   # The single migration PR removes hundreds of legacy Python files. Review
   # current executable code and regression tests within CodeRabbit's 300-file
   # service limit. Generated catalogues, historical documents and controlled
