@@ -37,7 +37,7 @@ impl ExportFormat {
 }
 
 #[derive(Clone, Debug, Default)]
-pub(super) struct ExportFilter {
+pub struct ExportFilter {
     pub(super) date_from: Option<PersistedDate>,
     pub(super) date_to: Option<PersistedDate>,
     pub photos: bool,
