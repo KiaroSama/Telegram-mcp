@@ -137,6 +137,70 @@ fn history_retention_preserves_leap_second_order_across_reopen() {
     assert_eq!(std::fs::read(&path).unwrap(), saved);
 }
 
+#[test]
+fn history_search_orders_normalized_dates_before_applying_the_limit() {
+    use telegram_mcp::secret::SecretHistory;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("work.history.v1.json");
+    std::fs::write(
+        &path,
+        json!({
+            "10": [
+                {"message_id":1,"date":"2017-01-01T03:29:59.900+03:30","text":"Needle"},
+                {"message_id":2,"date":"2016-12-31T23:59:60.100+00:00","text":"needle"},
+                {"message_id":3,"date":"2016-12-31T18:59:60.800-05:00","caption":"NEEDLE"},
+                {"message_id":4,"date":"2017-01-01T00:00:00+00:00","text":"needle"},
+                {"message_id":5,"date":"2017-01-01T00:00:00Z","text":"needle"}
+            ],
+            "11": [
+                {"message_id":6,"date":"2016-12-31T19:00:00.010-05:00","text":"needle"},
+                {"message_id":7,"date":"2017-01-02T00:00:00Z","text":"unrelated"},
+                {"message_id":8,"date":"unparseable","text":"undated"}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    for _ in 0..2 {
+        let history = SecretHistory::open(dir.path(), "work", &Default::default()).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        for (chat, limit, expected) in [
+            (Some(10), 1, vec![(10, 5)]),
+            (None, 1, vec![(11, 6)]),
+            (
+                Some(10),
+                100,
+                vec![(10, 5), (10, 4), (10, 3), (10, 2), (10, 1)],
+            ),
+            (
+                None,
+                100,
+                vec![(11, 6), (10, 5), (10, 4), (10, 3), (10, 2), (10, 1)],
+            ),
+        ] {
+            let actual: Vec<_> = history
+                .search(chat, "nEeDlE", limit)
+                .unwrap()
+                .iter()
+                .map(|row| {
+                    (
+                        row["chat_id"].as_i64().unwrap(),
+                        row["message_id"].as_i64().unwrap(),
+                    )
+                })
+                .collect();
+            assert_eq!(actual, expected, "Search scope {chat:?}, limit {limit}");
+        }
+        assert!(history.search(Some(99), "needle", 1).unwrap().is_empty());
+        assert_eq!(
+            history.search(None, "undated", 1).unwrap()[0]["message_id"],
+            8
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+}
+
 fn native_snapshot(data: &SessionData) -> Value {
     let options = data.dc_options.values().cloned().collect::<Vec<_>>();
     json!({
