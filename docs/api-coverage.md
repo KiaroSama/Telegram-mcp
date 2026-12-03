@@ -87,6 +87,8 @@ claim those checks ran.
 - Upgraded to [Grammers Secret Chat v0.8.1](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.1) at [`c799051bbd40`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/c799051bbd40ab1e34c660cc580de5ad9733ca61). The backend, client, sender and session crates use the same revision.
 - Reviewed [`chigwell/telegram-mcp` v3.3.52](https://github.com/chigwell/telegram-mcp/releases/tag/v3.3.52) at [`81b5d534ee65`](https://github.com/chigwell/telegram-mcp/commit/81b5d534ee65c82578c5223f9738fecb2a320002). We did not port [#442](https://github.com/chigwell/telegram-mcp/pull/442), which changes only CI, release tooling and docs. The [v3.3.53 follow-up](https://github.com/chigwell/telegram-mcp/releases/tag/v3.3.53), [#443](https://github.com/chigwell/telegram-mcp/pull/443), also changes only release tooling and docs.
 
+- The CI repair recheck kept both Grammers revisions. [`chigwell/telegram-mcp` v3.3.56](https://github.com/chigwell/telegram-mcp/compare/v3.3.53...v3.3.56) at `8b1e4cdcd8db` required no port: #444 through #447 change documentation, CI, release tooling, or packaging.
+
 ### Upstream sync (2026-12-02, v3.6.0)
 
 - Keep [Lonami/grammers `11e13a98`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) for `grammers-mtproto` and `grammers-tl-types` (Layer 234).

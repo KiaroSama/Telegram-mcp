@@ -49,9 +49,11 @@ mod auth_key {
                 byte.to_ascii_lowercase() - b'a' + 10
             }
         };
+        let (pairs, remainder) = value.as_bytes().as_chunks::<2>();
+        debug_assert!(remainder.is_empty());
         let mut key = [0; 256];
-        for (byte, pair) in key.iter_mut().zip(value.as_bytes().chunks_exact(2)) {
-            *byte = digit(pair[0]) * 16 + digit(pair[1]);
+        for (byte, &[hi, lo]) in key.iter_mut().zip(pairs) {
+            *byte = digit(hi) * 16 + digit(lo);
         }
         Ok(Some(key))
     }

@@ -234,7 +234,7 @@ using that attempt and reopen from disk; do not retry a poisoned handle or roll
 custody back automatically. The ciphertext, sidecars and receipt are separate
 files, so interruption recovery does not imply a cross-file atomic transaction.
 
-### Upgrading an existing v2 store to Grammers Secret Chat v0.8.0
+### Upgrading an existing v2 store
 
 Grammers Secret Chat v0.8.0 introduced the pre-upgrade snapshot. The current backend
 still verifies an independent, read-only snapshot of the ciphertext and its matching
