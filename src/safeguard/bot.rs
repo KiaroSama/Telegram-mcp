@@ -1,10 +1,15 @@
 //! Telegram Bot API transport and owner approval requests.
+pub(super) mod language;
 mod request;
 
-use super::{bot_menu::prompt_text, chat_target, request_fingerprint};
+use super::{
+    bot_menu::{self, View, prompt_text},
+    chat_target, request_fingerprint,
+};
 use crate::state::State;
 use anyhow::{Context, Result, ensure};
 use futures_util::future::join_all;
+use language::{Language, Languages, bidi};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -151,14 +156,15 @@ struct Pending {
     always: bool,
     reply: Option<oneshot::Sender<Outcome>>,
     messages: HashMap<i64, i64>,
+    view: Option<Arc<request::PromptView>>,
     #[cfg(test)]
     acknowledged_messages: HashMap<i64, i64>,
 }
 
 enum CallbackMenu {
-    Edit(Value),
-    EditOrSend(Value),
-    Send(Value),
+    Edit(View),
+    EditOrSend(View),
+    Send(View),
 }
 
 pub(crate) struct ApprovalBot {
@@ -169,6 +175,7 @@ pub(crate) struct ApprovalBot {
     identity: OnceCell<(i64, String)>,
     pending: Mutex<HashMap<String, Pending>>,
     menus: Mutex<super::bot_bypass::OwnerMenus>,
+    languages: Languages,
     accounts: Mutex<BTreeMap<String, super::channels::ChannelAvailability>>,
 }
 
@@ -191,7 +198,10 @@ impl ApprovalBot {
             .timeout(Duration::from_secs(POLL_SECONDS + 5))
             .build()
             .map_err(|_| anyhow::anyhow!("Could not initialize the approval bot transport"))?;
+        let bot_id = token_id(&config.token).context("Invalid approval bot identity")?;
+        let languages = Languages::load(&state, &config.owners, bot_id);
         Ok(Arc::new(Self {
+            languages,
             config,
             state,
             api,
@@ -276,7 +286,7 @@ impl ApprovalBot {
         let shutdown = tokio_util::sync::CancellationToken::new();
         let worker = shutdown.clone();
         tokio::spawn(async move {
-            tokio::select! { () = worker.cancelled() => {}, () = bot.poll() => {} }
+            tokio::select! { () = worker.cancelled() => {}, () = bot.poll() => {}, () = bot.sync_languages() => {} }
         });
         shutdown.drop_guard()
     }
@@ -304,6 +314,14 @@ impl ApprovalBot {
                 .is_some_and(|text| text.contains("message is not modified"))
         {
             return Ok(Value::Bool(true));
+        }
+        if method == "editMessageText"
+            && value["error_code"] == 400
+            && value["description"]
+                .as_str()
+                .is_some_and(|text| text.ends_with("message to edit not found"))
+        {
+            return Err(language::MissingMenu.into());
         }
         ensure!(success, failure());
         if value["ok"] == false {
@@ -346,7 +364,7 @@ impl ApprovalBot {
             }
             if !commands_registered {
                 commands_registered = self
-                    .api("setMyCommands", super::bot_menu::commands())
+                    .api("setMyCommands", bot_menu::commands(Language::English, None))
                     .await
                     .is_ok();
             }
@@ -400,25 +418,58 @@ impl ApprovalBot {
             if !super::bot_bypass::valid_callback(data) {
                 return;
             }
+            let lang = self.languages.get(owner);
             let mut menu = None;
             let notice = if let Some((code, action)) = data
                 .strip_prefix("ap:")
                 .and_then(|body| body.split_once(':'))
             {
                 match self.decide(code, action, owner, message_id) {
-                    Ok(true) => "✅ Decision recorded".to_owned(),
-                    Ok(false) => "This request is no longer pending".to_owned(),
-                    Err(_) => "⚠️ Could not save decision; no approval was issued".to_owned(),
+                    Ok(true) => lang
+                        .pick("✅ Decision recorded", "✅ تصمیم ثبت شد")
+                        .to_owned(),
+                    Ok(false) => lang
+                        .pick(
+                            "This request is no longer pending",
+                            "این درخواست دیگر در انتظار تأیید نیست",
+                        )
+                        .to_owned(),
+                    Err(_) => lang
+                        .pick(
+                            "⚠️ Could not save decision; no approval was issued",
+                            "⚠️ تصمیم ذخیره نشد و مجوزی صادر نشد",
+                        )
+                        .to_owned(),
+                }
+            } else if let Some(selected) = data.strip_prefix("mn:lang:").and_then(Language::parse) {
+                if !self.languages.is_picker(owner, message_id) {
+                    lang.pick(
+                        "This menu is outdated. Send /language again.",
+                        "این منو قدیمی است. دوباره /language را بفرستید.",
+                    )
+                    .to_owned()
+                } else if self.languages.save(&self.state, owner, selected).is_ok() {
+                    selected.pick("Language saved", "زبان ذخیره شد").to_owned()
+                } else {
+                    lang.pick(
+                        "Could not save the language. Try /language again.",
+                        "زبان ذخیره نشد. دوباره /language را بفرستید.",
+                    )
+                    .to_owned()
                 }
             } else if let Some(key) = data.strip_prefix("mn:bp:") {
                 // Bypass buttons are idempotent owner settings: they stay usable on
                 // every click and across restarts, so they skip the single-use menu.
-                let (notice, next) = self.bypass_callback(key, owner);
+                let (notice, next) = self.bypass_callback(key, owner, lang);
                 menu = next;
                 notice
             } else if data == "mn:ac" {
-                menu = Some(CallbackMenu::EditOrSend(self.account_menu()));
-                "🔄 Refreshing account list".to_owned()
+                menu = Some(CallbackMenu::EditOrSend(View::Accounts));
+                lang.pick(
+                    "🔄 Refreshing account list",
+                    "🔄 فهرست حساب‌ها در حال به‌روزرسانی است",
+                )
+                .to_owned()
             } else if data.starts_with("mn:") {
                 // Revocations stay single-use so a stale button cannot remove a newer grant.
                 let current = self
@@ -426,11 +477,19 @@ impl ApprovalBot {
                     .lock()
                     .is_ok_and(|mut menus| menus.consume(owner, message_id, data));
                 if current {
-                    super::bot_menu::callback(&self.state, data)
-                        .unwrap_or("⚠️ Could not update approvals")
+                    self.languages.dismiss(owner, message_id);
+                    bot_menu::callback(&self.state, data, lang)
+                        .unwrap_or(lang.pick(
+                            "⚠️ Could not update approvals",
+                            "⚠️ مجوزها به‌روزرسانی نشدند",
+                        ))
                         .to_owned()
                 } else {
-                    "This menu is outdated. Send the command again.".to_owned()
+                    lang.pick(
+                        "This menu is outdated. Send the command again.",
+                        "این منو قدیمی است. دوباره دستور را بفرستید.",
+                    )
+                    .to_owned()
                 }
             } else {
                 return;
@@ -438,25 +497,25 @@ impl ApprovalBot {
             let _ = self
                 .api(
                     "answerCallbackQuery",
-                    json!({"callback_query_id":id,"text":notice}),
+                    json!({"callback_query_id":id,"text":bidi(&notice)}),
                 )
                 .await;
             // Acknowledge the recorded action before awaiting optional menu delivery.
             if let Some(menu) = menu {
                 match menu {
-                    CallbackMenu::Edit(body) => {
-                        if !self.edit_menu(owner, message_id, body).await {
+                    CallbackMenu::Edit(view) => {
+                        if !self.edit_view(owner, message_id, view).await {
                             tracing::warn!(
                                 "Approval bot menu refresh failed after persisting state"
                             );
                         }
                     }
-                    CallbackMenu::EditOrSend(body) => {
-                        if !self.edit_menu(owner, message_id, body.clone()).await {
-                            self.send_menu(owner, body).await;
+                    CallbackMenu::EditOrSend(view) => {
+                        if !self.edit_view(owner, message_id, view).await {
+                            self.send_menu(owner, view).await;
                         }
                     }
-                    CallbackMenu::Send(body) => self.send_menu(owner, body).await,
+                    CallbackMenu::Send(view) => self.send_menu(owner, view).await,
                 }
             }
         } else if let Some(message) = update.get("message") {
@@ -476,17 +535,27 @@ impl ApprovalBot {
                 .get()
                 .map(|(_, name)| name.as_str())
                 .unwrap_or("");
-            let observed = self.observed_accounts();
-            if let Some(body) = super::bot_menu::message(
-                &self.state,
-                command,
-                username,
-                &self.config.token,
-                owner,
-                &observed,
-            ) {
-                self.send_menu(owner, body).await;
-            }
+            let Some((name, mut args)) = bot_menu::parse_command(command, username) else {
+                return;
+            };
+            let view = if name == "language" {
+                let selected = args
+                    .next()
+                    .and_then(Language::parse)
+                    .filter(|_| args.next().is_none());
+                if selected
+                    .is_some_and(|lang| self.languages.save(&self.state, owner, lang).is_err())
+                {
+                    View::LanguageSaveFailed
+                } else {
+                    View::Language
+                }
+            } else if let Some(view) = bot_menu::command(&self.state, name, args, owner) {
+                view
+            } else {
+                return;
+            };
+            self.send_menu(owner, view).await;
         }
     }
 
@@ -509,18 +578,32 @@ impl ApprovalBot {
         }
     }
 
-    fn account_menu(&self) -> Value {
-        super::bot_bypass::accounts(&self.observed_accounts())
+    fn render_view(&self, view: View, lang: Language) -> Value {
+        language::format_menu(view.render(
+            &self.state,
+            &self.config.token,
+            &self.observed_accounts(),
+            lang,
+        ))
     }
 
-    fn bypass_callback(&self, key: &str, owner: i64) -> (String, Option<CallbackMenu>) {
+    fn bypass_callback(
+        &self,
+        key: &str,
+        owner: i64,
+        lang: Language,
+    ) -> (String, Option<CallbackMenu>) {
         use super::bypass::BypassPreset;
         let Some((_, preset)) = BypassPreset::MENU
             .iter()
             .find(|(selector, _)| *selector == key)
         else {
             return (
-                "This menu is outdated. Send /bypass again.".to_owned(),
+                lang.pick(
+                    "This menu is outdated. Send /bypass again.",
+                    "این منو قدیمی است. دوباره /bypass را بفرستید.",
+                )
+                .to_owned(),
                 None,
             );
         };
@@ -528,37 +611,57 @@ impl ApprovalBot {
             Ok(true) => {
                 // The state is saved either way; a failed edit only leaves an older view.
                 let notice = if *preset == BypassPreset::Off {
-                    "🔒 Bypass is off".to_owned()
+                    lang.pick("🔒 Bypass is off", "🔒 تأیید خودکار خاموش است")
+                        .to_owned()
                 } else {
-                    "🔓 Bypass is on".to_owned()
+                    lang.pick("🔓 Bypass is on", "🔓 تأیید خودکار روشن است")
+                        .to_owned()
                 };
-                (
-                    notice,
-                    Some(CallbackMenu::Edit(super::bot_bypass::menu(&self.state))),
-                )
+                (notice, Some(CallbackMenu::Edit(View::Bypass)))
             }
             Ok(false) => (
-                "✏️ Send a custom duration".to_owned(),
-                Some(CallbackMenu::Send(super::bot_bypass::instructions())),
+                lang.pick("✏️ Send a custom duration", "✏️ مدت دلخواهتان را بفرستید")
+                    .to_owned(),
+                Some(CallbackMenu::Send(View::Instructions)),
             ),
-            Err(notice) => (notice.to_owned(), None),
+            Err(error) => (error.bypass_error(lang).to_owned(), None),
         }
     }
 
-    /// Replace a menu in place; returns false when Telegram refused the edit.
-    async fn edit_menu(&self, owner: i64, message_id: i64, mut body: Value) -> bool {
+    /// Replace a menu in place with the same chat and message identity.
+    async fn edit_menu(&self, owner: i64, message_id: i64, mut body: Value) -> Result<()> {
         body["chat_id"] = json!(owner);
         body["message_id"] = json!(message_id);
-        self.api("editMessageText", body).await.is_ok()
+        self.api("editMessageText", body).await.map(|_| ())
     }
 
-    async fn send_menu(&self, owner: i64, mut body: Value) {
+    async fn edit_view(&self, owner: i64, message: i64, view: View) -> bool {
+        let lang = self.languages.get(owner);
+        if self
+            .edit_menu(owner, message, self.render_view(view, lang))
+            .await
+            .is_ok()
+        {
+            self.languages.record(owner, message, view, lang);
+            true
+        } else {
+            false
+        }
+    }
+
+    async fn send_menu(&self, owner: i64, view: View) {
+        let lang = self.languages.get(owner);
+        let mut body = self.render_view(view, lang);
         body["chat_id"] = json!(owner);
         if let Ok(result) = self.api("sendMessage", body.clone()).await
             && let Some(id) = result["message_id"].as_i64().filter(|id| *id > 0)
-            && let Ok(mut menus) = self.menus.lock()
         {
-            menus.record(owner, id, &body);
+            self.languages.record(owner, id, view, lang);
+            if !matches!(view, View::Language)
+                && let Ok(mut menus) = self.menus.lock()
+            {
+                menus.record(owner, id, &body);
+            }
         }
     }
 
@@ -641,6 +744,7 @@ impl ApprovalBot {
                 always: chat_target(args).is_some(),
                 reply: Some(reply),
                 messages: HashMap::new(),
+                view: None,
                 #[cfg(test)]
                 acknowledged_messages: HashMap::new(),
             },
@@ -661,13 +765,14 @@ pub(crate) struct Request {
     outcome: oneshot::Receiver<Outcome>,
 }
 
-fn prompt_buttons(code: &str, always: bool) -> Vec<Value> {
-    let mut buttons =
-        vec![json!({"text":"✅ Approve once","callback_data":format!("ap:{code}:once")})];
+fn prompt_buttons(code: &str, always: bool, lang: Language) -> Vec<Value> {
+    let mut buttons = vec![
+        json!({"text":bidi(lang.pick("✅ Approve once", "✅ تأیید برای یک بار")),"callback_data":format!("ap:{code}:once")}),
+    ];
     if always {
         buttons
-            .push(json!({"text":"♾️ Always approve","callback_data":format!("ap:{code}:always")}));
+            .push(json!({"text":bidi(lang.pick("♾️ Always approve", "♾️ تأیید همیشگی")),"callback_data":format!("ap:{code}:always")}));
     }
-    buttons.push(json!({"text":"❌ Deny","callback_data":format!("ap:{code}:deny")}));
+    buttons.push(json!({"text":bidi(lang.pick("❌ Deny", "❌ رد درخواست")),"callback_data":format!("ap:{code}:deny")}));
     buttons
 }

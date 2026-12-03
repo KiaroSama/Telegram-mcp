@@ -294,14 +294,14 @@ impl SealedStore {
         })
     }
 
-    pub(super) fn seal_prompt(&self, code: &str, text: &str) -> Result<()> {
+    pub(super) fn seal_prompt(&self, code: &str, texts: [&str; 2]) -> Result<()> {
         ensure!(valid_code(code), "Invalid sealed approval code");
         self.modify(|seals, _| {
             ensure!(
                 seals.codes.insert(code.to_ascii_uppercase()),
                 "Approval code has already been issued"
             );
-            seals.redaction_material.insert(text.to_owned());
+            seals.redaction_material.extend(texts.map(str::to_owned));
             Ok(())
         })
     }
