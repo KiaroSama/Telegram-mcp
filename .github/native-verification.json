@@ -117,12 +117,15 @@
     ],
     "event_lifecycle": [
       "settled_wait_consumes_exact_burst",
-      "incoming_wait_preserves_other_account_events"
+      "incoming_wait_preserves_other_account_events",
+      "rust_mcp_transport::rust_mcp_transport::http::sigterm_clears_http_and_tls_discovery_and_allows_restart",
+      "rust_mcp_transport::rust_mcp_transport::stdio::sigterm_exits_cleanly_with_an_open_stdio_connection"
     ],
     "visual_rendering": [
       "png_round_trip_preserves_pixels",
       "contact_sheet_preserves_failed_tiles_and_unicode_labels",
-      "tgs_renderer_renders_distinct_frames_when_required"
+      "tgs_renderer_renders_distinct_frames_when_required",
+      "rust_emoji_packs::incomplete_index_rows_preserve_cached_fingerprints_until_a_complete_retry"
     ],
     "chat_export": [
       "export_existing_destination_is_never_overwritten",

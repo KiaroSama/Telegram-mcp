@@ -68,6 +68,7 @@ fn read_cutoffs_keep_legacy_leap_seconds_after_the_previous_second() {
         (21, "2017-01-01T03:29:60.800+03:30", false),
         (30, "2017-01-01T00:00:00+00:00", false),
         (90, "2016-12-31T23:59:59.500+00:00", true),
+        (91, "unknown date", false),
     ] {
         history
             .append(
@@ -77,6 +78,9 @@ fn read_cutoffs_keep_legacy_leap_seconds_after_the_previous_second() {
             )
             .unwrap();
     }
+    history
+        .append(10, json!({"message_id":92,"is_outgoing":false}), None)
+        .unwrap();
     drop(history);
     let history = SecretHistory::open(&directory, "test", &Default::default()).unwrap();
     let before = std::fs::read(directory.join("test.history.v1.json")).unwrap();
@@ -111,6 +115,9 @@ fn read_cutoffs_keep_legacy_leap_seconds_after_the_previous_second() {
         let selected = select_read_messages(&history, 10, &args).unwrap();
         assert_eq!(selected.0, expected, "Read selection for {args}");
         assert_eq!(selected.1.as_deref(), cutoff, "Read cutoff for {args}");
+    }
+    for id in [90, 91, 92] {
+        assert!(select_read_messages(&history, 10, &json!({"message_id":id})).is_err());
     }
     assert_eq!(
         std::fs::read(directory.join("test.history.v1.json")).unwrap(),

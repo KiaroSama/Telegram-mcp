@@ -1,4 +1,5 @@
 use super::{accept::snapshot, arguments::*, *};
+use crate::{secret::history::message_date, time::PersistedDate};
 use base64::{Engine, engine::general_purpose::STANDARD};
 
 use grammers_secret_chat::{
@@ -69,12 +70,7 @@ fn select_read_messages(
         let received = rows
             .iter()
             .filter(|row| row["is_outgoing"] == false)
-            .filter_map(|row| {
-                Some((
-                    message_id(row)?,
-                    crate::time::parse_persisted_utc(row["date"].as_str()?).ok()?,
-                ))
-            });
+            .filter_map(|row| Some((message_id(row)?, message_date(row)?)));
         let cutoff = if !args["message_id"].is_null() {
             let wanted = required_int(args, "message_id")?;
             Some(
@@ -85,7 +81,7 @@ fn select_read_messages(
                     .1,
             )
         } else if let Some(time) = input.as_i64() {
-            Some(jiff::Timestamp::from_second(time).context("Invalid secret-chat read cutoff")?)
+            Some(PersistedDate::from_second(time).context("Invalid secret-chat read cutoff")?)
         } else {
             received.clone().map(|(_, date)| date).max()
         };
@@ -97,7 +93,7 @@ fn select_read_messages(
             cutoff,
         )
     };
-    Ok((selected, cutoff.map(crate::time::format_utc_rfc3339)))
+    Ok((selected, cutoff.map(PersistedDate::format_utc)))
 }
 
 impl SecretRuntime {

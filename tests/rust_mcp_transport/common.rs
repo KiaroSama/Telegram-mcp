@@ -207,9 +207,22 @@ impl McpProcess {
     }
     pub async fn finish(mut self) -> String {
         drop(self.input.take());
+        self.wait_for_exit().await
+    }
+
+    #[cfg(unix)]
+    pub async fn terminate(self) -> String {
+        let pid = self.child.id().expect("MCP child must still be running");
+        // SAFETY: this test signals only its own unreaped child.
+        assert_eq!(unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) }, 0);
+        // Keep stdin open until exit so EOF cannot mask missing signal handling.
+        self.wait_for_exit().await
+    }
+
+    async fn wait_for_exit(mut self) -> String {
         let status = tokio::time::timeout(DEADLINE, self.child.wait())
             .await
-            .expect("MCP child did not exit after stdin EOF")
+            .expect("MCP child did not exit within its shutdown budget")
             .unwrap();
         assert!(
             status.success(),

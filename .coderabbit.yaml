@@ -45,5 +45,6 @@ reviews:
         attention to authorization ownership, crash-safe session persistence,
         scheduled versus sent message namespaces, chat and topic restrictions,
         bounded native workers, unknown mutation outcomes and Windows/macOS
-        behavior. Secret-chat integration is explicitly deferred. The retained
+        behavior. Review secret-chat ordering, account isolation, and the durable
+        state changes acknowledged by the shipped integration. The retained
         PowerShell launchers must invoke the native binaries.

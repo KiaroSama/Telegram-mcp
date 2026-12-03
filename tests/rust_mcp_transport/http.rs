@@ -105,16 +105,26 @@ impl HttpServer {
     fn health_url(&self) -> String {
         format!("{}/health", self.url.strip_suffix("/mcp").unwrap())
     }
-    async fn stop(mut self, fixture: &Fixture) {
+    async fn stop(self, fixture: &Fixture) {
+        self.stop_with(fixture, false).await;
+    }
+
+    async fn stop_with(mut self, fixture: &Fixture, terminate: bool) {
         #[cfg(unix)]
         {
             let pid = self.child.id().unwrap();
             // SAFETY: this PID belongs to the child created and still owned by
             // this test; no process-name matching or global signal is used.
-            assert_eq!(unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) }, 0);
+            let signal = if terminate {
+                libc::SIGTERM
+            } else {
+                libc::SIGINT
+            };
+            assert_eq!(unsafe { libc::kill(pid as libc::pid_t, signal) }, 0);
         }
         #[cfg(not(unix))]
         {
+            assert!(!terminate);
             self.child.start_kill().unwrap();
         }
         let status = tokio::time::timeout(DEADLINE, self.child.wait())
@@ -124,7 +134,7 @@ impl HttpServer {
         #[cfg(unix)]
         assert!(
             status.success(),
-            "HTTP service must shut down cleanly after SIGINT"
+            "HTTP service must shut down cleanly after its shutdown signal"
         );
         #[cfg(not(unix))]
         assert!(
@@ -713,6 +723,24 @@ async fn stdio_bridge_preserves_owner_instructions_in_initialize_and_discovery()
         assert_eq!(identity["name"], env!("CARGO_PKG_NAME"));
         assert_eq!(identity["version"], env!("CARGO_PKG_VERSION"));
     }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sigterm_clears_http_and_tls_discovery_and_allows_restart() {
+    let fixture = Fixture::new();
+    for tls in [false, true] {
+        let mut command = fixture.command(&["serve", "--http", "127.0.0.1:0"]);
+        if tls {
+            let (cert, key, _) = tls_files(&fixture);
+            command
+                .env("TELEGRAM_HTTP_TLS_CERT", cert)
+                .env("TELEGRAM_HTTP_TLS_KEY", key);
+        }
+        let server = HttpServer::start_with(&fixture, command, tls).await;
+        server.stop_with(&fixture, true).await;
+    }
+    HttpServer::start(&fixture).await.stop(&fixture).await;
 }
 
 #[tokio::test]

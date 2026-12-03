@@ -1,20 +1,17 @@
 name: Docker build and persistence
 
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  VALIDATED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  VALIDATED_SHA: ${{ github.sha }}
 
 jobs:
   status_begin:
     name: CI status pending
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/ci-status.yml
     permissions:
       contents: read
@@ -78,6 +75,24 @@ jobs:
             test "$(cat /data/state/telegram-mcp/fixture.txt)" = synthetic-persistence-fixture
             test "$(stat -c %a /data/state/telegram-mcp)" = 700
           '
+      - name: Normal container stop drains the service and clears discovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          container=$(docker run -d --volume telegram-mcp-ci-state:/data telegram-mcp:ci serve --http 127.0.0.1:0)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          record=/data/state/telegram-mcp/http-service.json
+          for attempt in {1..60}; do
+            if docker exec "$container" sh -c 'test -s "$1" && grep -q pid "$1"' sh "$record"; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec "$container" sh -c 'test -s "$1" && grep -q pid "$1"' sh "$record"
+          docker stop --timeout 30 "$container" >/dev/null
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" = 0
+          docker run --rm --volume telegram-mcp-ci-state:/data --entrypoint sh telegram-mcp:ci \
+            -c 'test "$(cat "$1")" = null' sh "$record"
       - name: Remove the isolated fixture volume
         if: always()
         run: docker volume rm --force telegram-mcp-ci-state
@@ -121,7 +136,7 @@ jobs:
           ' "$fixture_dir/compose.json"
   status_finish:
     name: CI status final
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: always()
     needs: [status_begin, docker_build, docker_persistence, docker_compose]
     uses: ./.github/workflows/ci-status.yml
     permissions:

@@ -2,6 +2,7 @@ mod receipts;
 
 use super::{MAX_BYTES, metadata, read_private, write_atomic};
 use crate::state::{FileAccess, State};
+use crate::time::PersistedDate;
 use anyhow::{Context, Result, ensure};
 use grammers_secret_chat::{
     enums::{DecryptedMessageAction, DecryptedMessageMedia, DocumentAttribute},
@@ -175,7 +176,7 @@ impl SecretHistory {
                 }
             }
         }
-        hits.sort_by(|a, b| b["date"].as_str().cmp(&a["date"].as_str()));
+        hits.sort_by_cached_key(|row| std::cmp::Reverse(message_date(row)));
         hits.truncate(limit);
         Ok(hits)
     }
@@ -376,7 +377,7 @@ impl SecretHistory {
             }
         }
         let mut rows: Vec<_> = rows.into_values().collect();
-        rows.sort_by(|(a, _), (b, _)| a["date"].as_str().cmp(&b["date"].as_str()));
+        rows.sort_by_cached_key(|(row, _)| message_date(row));
         Ok(rows)
     }
 
@@ -601,6 +602,10 @@ pub(super) fn row(id: i64, outgoing: bool, text: &str, ttl: i32, media: bool) ->
         row["self_destructs_after_seconds"] = json!(ttl);
     }
     row
+}
+
+pub(super) fn message_date(row: &Value) -> Option<PersistedDate> {
+    PersistedDate::parse(row["date"].as_str()?).ok()
 }
 
 pub(super) fn message_id(row: &Value) -> Option<i64> {

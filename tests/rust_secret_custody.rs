@@ -132,9 +132,11 @@ fn history_retention_preserves_leap_second_order_across_reopen() {
     assert_eq!(persisted["10"], json!(retained));
     drop(history);
 
-    let reopened = SecretHistory::open(dir.path(), "work", &Default::default()).unwrap();
-    assert_eq!(reopened.read(10, usize::MAX).unwrap(), retained);
-    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    for _ in 0..2 {
+        let reopened = SecretHistory::open(dir.path(), "work", &Default::default()).unwrap();
+        assert_eq!(reopened.read(10, usize::MAX).unwrap(), retained);
+        assert_eq!(std::fs::read(&path).unwrap(), saved);
+    }
 }
 
 #[test]
@@ -156,6 +158,11 @@ fn history_search_orders_normalized_dates_before_applying_the_limit() {
                 {"message_id":6,"date":"2016-12-31T19:00:00.010-05:00","text":"needle"},
                 {"message_id":7,"date":"2017-01-02T00:00:00Z","text":"unrelated"},
                 {"message_id":8,"date":"unparseable","text":"undated"}
+            ],
+            "12": [
+                {"message_id":9,"date":"2017-1-1 3:29:60.1 +0330","text":"legacy receipt"},
+                {"message_id":10,"date":"2016-12-31 23:59:59.999 UTC","text":"legacy receipt"},
+                {"message_id":11,"text":"legacy receipt"}
             ]
         })
         .to_string(),
@@ -197,6 +204,12 @@ fn history_search_orders_normalized_dates_before_applying_the_limit() {
             history.search(None, "undated", 1).unwrap()[0]["message_id"],
             8
         );
+        let legacy = history.search(Some(12), "legacy receipt", 3).unwrap();
+        let legacy_ids: Vec<_> = legacy
+            .iter()
+            .map(|row| row["message_id"].as_i64().unwrap())
+            .collect();
+        assert_eq!(legacy_ids, [9, 10, 11]);
         assert_eq!(std::fs::read(&path).unwrap(), before);
     }
 }

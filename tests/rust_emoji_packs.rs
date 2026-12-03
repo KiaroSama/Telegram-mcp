@@ -194,6 +194,29 @@ async fn unchanged_thumb_refresh_updates_metadata_without_changing_fingerprint()
     assert_eq!(stored["1"]["colour"], before);
 }
 
+fn run_pack_command(root: &Path, cache: &Path, mode: &str, rebuild: bool) -> std::process::Output {
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
+    command
+        .arg("emoji-studio")
+        .env_remove("TELEGRAM_ENV_FILE")
+        .env("TELEGRAM_STATE_DIR", root.join("private-state"))
+        .current_dir(root)
+        .arg("--cache")
+        .arg(cache)
+        .args([mode, "--packs-dir"])
+        .arg(root);
+    if rebuild {
+        command.arg("--rebuild");
+    }
+    let output = command.output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output
+}
+
 #[tokio::test]
 async fn cli_index_preserves_cached_fingerprints_after_a_pack_read_fails() {
     let temp = tempfile::tempdir().unwrap();
@@ -206,25 +229,71 @@ async fn cli_index_preserves_cached_fingerprints_after_a_pack_read_fails() {
     for invalid in [b"invalid JSON".as_slice(), b"{}".as_slice()] {
         std::fs::write(temp.path().join("p.json"), invalid).unwrap();
         for mode in ["index", "refresh"] {
-            let output = std::process::Command::new(env!("CARGO_BIN_EXE_telegram-mcp"))
-                .arg("emoji-studio")
-                .env_remove("TELEGRAM_ENV_FILE")
-                .env("TELEGRAM_STATE_DIR", temp.path().join("private-state"))
-                .current_dir(temp.path())
-                .arg("--cache")
-                .arg(&cache)
-                .args([mode, "--packs-dir"])
-                .arg(temp.path())
-                .output()
-                .unwrap();
-            assert!(
-                output.status.success(),
-                "{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
+            let output = run_pack_command(temp.path(), &cache, mode, false);
             assert!(String::from_utf8_lossy(&output.stderr).contains("packs:"));
             assert_eq!(packs::load_cache(&cache).unwrap(), stored);
         }
+    }
+}
+
+#[tokio::test]
+async fn incomplete_index_rows_preserve_cached_fingerprints_until_a_complete_retry() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    export(root, &[("1", "a"), ("2", "b")]);
+    let cache = root.join("cache.json");
+    let index = root.join("index.json");
+    let (entries, _) = packs::read_catalogue(root).unwrap();
+    let mut original = BTreeMap::new();
+    packs::refresh(&mut original, &entries, false).await;
+    original.remove("2");
+    original.insert("909".into(), json!({"pack":"remote"}));
+    std::fs::write(
+        root.join("p.json"),
+        br#"{"emoji":[{"custom_emoji_id":"2","glyph":"b"}]}"#,
+    )
+    .unwrap();
+    let malformed = [
+        json!({}),
+        json!({"set_name":null}),
+        json!({"set_name":""}),
+        json!({"set_name":12}),
+        json!(false),
+    ];
+
+    for mode in ["index", "refresh"] {
+        for (row, invalid) in malformed.iter().enumerate() {
+            packs::save_cache(&cache, &original).unwrap();
+            let mixed = json!({"packs":[{"set_name":"p"},invalid]});
+            std::fs::write(&index, serde_json::to_vec(&mixed).unwrap()).unwrap();
+            let output = run_pack_command(root, &cache, mode, row % 2 == 0);
+            assert!(String::from_utf8_lossy(&output.stderr).contains("packs[1]"));
+            let counts = serde_json::Deserializer::from_slice(&output.stdout)
+                .into_iter::<Value>()
+                .next()
+                .unwrap()
+                .unwrap();
+            assert_eq!(counts["removed"], 0);
+            let partial = packs::load_cache(&cache).unwrap();
+            assert_eq!(partial["1"], original["1"]);
+            assert_eq!(partial["2"]["src"], "packs");
+            assert_eq!(partial["909"], original["909"]);
+        }
+        std::fs::write(&index, br#"{"packs":[{"set_name":"p"}]}"#).unwrap();
+        assert!(
+            run_pack_command(root, &cache, mode, false)
+                .stderr
+                .is_empty()
+        );
+        let complete = packs::load_cache(&cache).unwrap();
+        assert!(!complete.contains_key("1"));
+        assert!(complete.contains_key("2"));
+        std::fs::write(&index, br#"{"packs":[]}"#).unwrap();
+        run_pack_command(root, &cache, mode, false);
+        assert_eq!(
+            packs::load_cache(&cache).unwrap(),
+            BTreeMap::from([("909".into(), original["909"].clone())])
+        );
     }
 }
 

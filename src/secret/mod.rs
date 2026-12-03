@@ -663,6 +663,28 @@ mod tests {
                 vec![90, 20, 30, 40, 50, 60],
                 "Archive export order must follow UTC chronology, including leap seconds"
             );
+            let bound = |date| Some(crate::time::PersistedDate::parse(date).unwrap());
+            for (date_from, date_to, expected) in [
+                (None, bound("2016-12-31T23:59:59.999999999Z"), vec![90]),
+                (
+                    bound("2017-01-01T03:29:60.100+03:30"),
+                    bound("2016-12-31T23:59:60.800Z"),
+                    vec![20, 30],
+                ),
+                (bound("2017-01-01T00:00:00Z"), None, vec![40, 50, 60]),
+            ] {
+                let filter = export::ExportFilter {
+                    date_from,
+                    date_to,
+                    ..Default::default()
+                };
+                let matches: Vec<_> = rows
+                    .iter()
+                    .filter(|(row, _)| filter.matches_row(row))
+                    .map(|(row, _)| row["message_id"].as_i64().unwrap())
+                    .collect();
+                assert_eq!(matches, expected);
+            }
             for (row, folder, bytes, path) in &originals {
                 assert!(
                     rows.iter()

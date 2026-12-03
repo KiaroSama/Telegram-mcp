@@ -172,3 +172,13 @@ async fn all_selector_can_exclude_a_named_tool() {
     assert_eq!(rows.len(), catalogue_names().len() - 1);
     assert!(!rows.iter().any(|tool| tool["name"] == "send_message"));
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sigterm_exits_cleanly_with_an_open_stdio_connection() {
+    let fixture = Fixture::new();
+    let mut child = McpProcess::start(fixture.command(&["serve"]));
+    child.initialize("2024-11-05").await;
+    assert!(child.terminate().await.is_empty());
+    fixture.assert_no_telegram_sessions();
+}
