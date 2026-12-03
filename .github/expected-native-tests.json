@@ -1136,6 +1136,7 @@
     "telegram-mcp::rust_mcp_transport::rust_mcp_transport::stdio::combined_read_only_allow_and_exclude_lists_are_applied",
     "telegram-mcp::rust_mcp_transport::rust_mcp_transport::stdio::latest_inline_protocol_works_without_initialize_and_requires_request_metadata",
     "telegram-mcp::rust_mcp_transport::rust_mcp_transport::stdio::read_only_selector_reaches_the_actual_server_process",
+    "telegram-mcp::rust_mcp_transport::rust_mcp_transport::stdio::sigint_exits_with_open_stdin_and_redirected_stdout",
     "telegram-mcp::rust_mcp_transport::rust_mcp_transport::stdio::sigterm_exits_cleanly_with_an_open_stdio_connection",
     "telegram-mcp::rust_mcp_transport::rust_mcp_transport::stdio::stdio_instructions_describe_the_exposed_native_secret_chat_tools",
     "telegram-mcp::rust_mcp_transport::rust_mcp_transport::stdio::stdio_reports_application_identity_in_initialize_and_discovery",

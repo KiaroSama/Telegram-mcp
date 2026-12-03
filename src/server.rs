@@ -680,7 +680,7 @@ async fn serve_stdio(handler: impl ServerHandler) -> Result<()> {
     let shutdown = http::shutdown_signal().context("Cannot register the stdio shutdown signal")?;
     tokio::pin!(shutdown);
     let service = tokio::select! {
-        service = handler.serve(rmcp::transport::stdio()) => service?,
+        service = handler.serve(rmcp::transport::stdio_pipes()) => service?,
         () = &mut shutdown => return Ok(()),
     };
     let cancellation = service.cancellation_token();
