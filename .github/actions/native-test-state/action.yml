@@ -1,0 +1,36 @@
+name: Create disposable private state and file roots for tests
+description: Create isolated state and file roots for this native test leg.
+runs:
+  using: composite
+  steps:
+    - name: Create disposable private state and file roots for tests
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $scratch = Join-Path $env:RUNNER_TEMP ('telegram-native-tests-' + [guid]::NewGuid().ToString('N'))
+        [void] [IO.Directory]::CreateDirectory($scratch)
+        if ($IsWindows) {
+          $owner = [Security.Principal.WindowsIdentity]::GetCurrent().User
+          $acl = [Security.AccessControl.DirectorySecurity]::new()
+          $acl.SetOwner($owner)
+          $acl.SetAccessRuleProtection($true, $false)
+          $inherit = [Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [Security.AccessControl.InheritanceFlags]::ObjectInherit
+          $rule = [Security.AccessControl.FileSystemAccessRule]::new($owner, [Security.AccessControl.FileSystemRights]::FullControl, $inherit, [Security.AccessControl.PropagationFlags]::None, [Security.AccessControl.AccessControlType]::Allow)
+          [void] $acl.AddAccessRule($rule)
+          Set-Acl -LiteralPath $scratch -AclObject $acl
+        } else {
+          & chmod 700 $scratch
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot protect the disposable test root.' }
+        }
+        $state = Join-Path $scratch 'state'
+        $files = Join-Path $scratch 'files'
+        foreach ($directory in @($state, $files)) {
+          [void] [IO.Directory]::CreateDirectory($directory)
+          if (-not $IsWindows) {
+            & chmod 700 $directory
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot protect a disposable test directory.' }
+          }
+        }
+        "TELEGRAM_STATE_DIR=$state" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+        "TELEGRAM_FILE_ROOTS=$files" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+        Write-Host 'Native tests use fresh private state and an existing disposable file root.'
