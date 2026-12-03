@@ -1,0 +1,64 @@
+name: Select a canonical coverage directory and per-process profiles
+description: Configure the verified linker, canonical coverage root and per-process profiles.
+runs:
+  using: composite
+  steps:
+    - name: Select a canonical coverage directory and per-process profiles
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        if ($IsWindows -and $env:RUNNER_ARCH -eq 'ARM64') {
+          function Set-VerifiedCoverageEnvironment {
+            param([string] $Name, [string] $Value)
+            [Environment]::SetEnvironmentVariable($Name, $Value, 'Process')
+            $delimiter = 'TELEGRAM_CI_' + [guid]::NewGuid().ToString('N')
+            while ($Value.Contains($delimiter)) { $delimiter = 'TELEGRAM_CI_' + [guid]::NewGuid().ToString('N') }
+            "$Name<<$delimiter`n$Value`n$delimiter" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          }
+          function Assert-UnambiguousCoverageFlags {
+            param([string] $EncodedName, [string] $RawName)
+            $encoded = [Environment]::GetEnvironmentVariable($EncodedName, 'Process')
+            $raw = [Environment]::GetEnvironmentVariable($RawName, 'Process')
+            $active = if ($null -ne $encoded) { $encoded.Replace([char] 31, ' ') } else { "$raw" }
+            if ($active -match '(?:^|\s)@') { throw 'Opaque caller response-file flags prevent verification of the selected linker.' }
+            if ($active -match '(?i)(?:^|\s)(?:-C\s*|--codegen(?:=|\s+))linker(?:-flavor)?=') {
+              throw 'Caller flags override the linker; no unverified coverage-linker identity will be claimed.'
+            }
+          }
+          function Add-VerifiedLinkerFlavor {
+            param([string] $EncodedName, [string] $RawName)
+            Assert-UnambiguousCoverageFlags $EncodedName $RawName
+            $encoded = [Environment]::GetEnvironmentVariable($EncodedName, 'Process')
+            $raw = [Environment]::GetEnvironmentVariable($RawName, 'Process')
+            $flavor = '-Clinker-flavor=lld-link'
+            if ($null -ne $encoded) {
+              $value = if ($encoded.Length) { $encoded + [char] 31 + $flavor } else { $flavor }
+              Set-VerifiedCoverageEnvironment $EncodedName $value
+            } else {
+              $value = if ($raw) { "$raw $flavor" } else { $flavor }
+              Set-VerifiedCoverageEnvironment $RawName $value
+            }
+          }
+          if ($env:VERIFIED_COVERAGE_KIND -notin @('default-msvc', 'bundled-rust-lld') -or
+              -not (Test-Path -LiteralPath $env:VERIFIED_COVERAGE_LINKER -PathType Leaf) -or
+              (Get-FileHash -LiteralPath $env:VERIFIED_COVERAGE_LINKER -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:VERIFIED_COVERAGE_SHA256) {
+            throw 'The accepted native coverage linker or its exact hash is missing.'
+          }
+          Assert-UnambiguousCoverageFlags 'CARGO_ENCODED_RUSTFLAGS' 'RUSTFLAGS'
+          Assert-UnambiguousCoverageFlags 'CARGO_ENCODED_RUSTDOCFLAGS' 'RUSTDOCFLAGS'
+          if ($env:VERIFIED_COVERAGE_KIND -eq 'bundled-rust-lld') {
+            Add-VerifiedLinkerFlavor 'CARGO_ENCODED_RUSTFLAGS' 'RUSTFLAGS'
+            Add-VerifiedLinkerFlavor 'CARGO_ENCODED_RUSTDOCFLAGS' 'RUSTDOCFLAGS'
+          }
+          Set-VerifiedCoverageEnvironment 'CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER' $env:VERIFIED_COVERAGE_LINKER
+          Write-Host "Coverage, recorder and documentation builds use verified $env:VERIFIED_COVERAGE_KIND (SHA256 $env:VERIFIED_COVERAGE_SHA256)."
+        }
+        Write-Host "Logical processors: $([Environment]::ProcessorCount)"
+        $coverageEnvironmentArguments = @('llvm-cov', 'show-env', '--export-prefix')
+        if ($IsWindows) { $coverageEnvironmentArguments += '--no-rustc-wrapper' }
+        $defaultProfileEnvironment = & cargo @coverageEnvironmentArguments
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect the default profiler environment.' }
+        $defaultProfileEnvironment | Where-Object { $_ -match '^(export )?LLVM_PROFILE_FILE=' } | ForEach-Object { Write-Host "Default profiler: $_" }
+        $coverage = (Join-Path $env:GITHUB_WORKSPACE 'target/coverage').Replace('\', '/')
+        "CARGO_LLVM_COV_TARGET_DIR=$coverage" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+        'LLVM_PROFILE_FILE_NAME=telegram-mcp-%p.profraw' | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
