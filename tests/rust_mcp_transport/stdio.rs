@@ -35,6 +35,24 @@ async fn stdio_supports_latest_protocol_with_initialize() {
 }
 
 #[tokio::test]
+async fn stdio_reports_application_identity_in_initialize_and_discovery() {
+    for version in [
+        "2024-11-05",
+        rmcp::model::ProtocolVersion::LATEST_WITH_INITIALIZE.as_str(),
+    ] {
+        let fixture = Fixture::new();
+        let mut child = McpProcess::start(fixture.command(&[]));
+        let initialized = child.initialize(version).await;
+        let discovered = child
+            .request(2, "server/discover", latest_meta(json!({})))
+            .await;
+        assert!(child.finish().await.is_empty());
+        fixture.assert_no_telegram_sessions();
+        assert_wire_identity(&initialized, &discovered);
+    }
+}
+
+#[tokio::test]
 async fn stdio_instructions_describe_the_exposed_native_secret_chat_tools() {
     let fixture = Fixture::new();
     let mut child = McpProcess::start(fixture.command(&[]));
@@ -149,4 +167,67 @@ async fn all_selector_can_exclude_a_named_tool() {
     let rows = selector("all-send_message").await;
     assert_eq!(rows.len(), catalogue_names().len() - 1);
     assert!(!rows.iter().any(|tool| tool["name"] == "send_message"));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sigterm_exits_cleanly_with_an_open_stdio_connection() {
+    let fixture = Fixture::new();
+    let mut child = McpProcess::start(fixture.command(&["serve"]));
+    child.initialize("2024-11-05").await;
+    assert_catalogue(tools(&child.request(2, "tools/list", json!({})).await));
+    assert!(child.terminate().await.is_empty());
+    fixture.assert_no_telegram_sessions();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sigint_exits_with_open_stdin_and_redirected_stdout() {
+    use std::{fs, process::Stdio, time::Duration};
+    use tokio::io::AsyncWriteExt;
+
+    let fixture = Fixture::new();
+    let path = fixture.cwd.join("discovery.jsonl");
+    let mut child = fixture
+        .command(&["serve"])
+        .stdin(Stdio::piped())
+        .stdout(fs::File::create(&path).unwrap())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let frame =
+        json!({"jsonrpc":"2.0","id":9,"method":"server/discover","params":latest_meta(json!({}))});
+    let mut request = serde_json::to_vec(&frame).unwrap();
+    request.push(b'\n');
+    input.write_all(&request).await.unwrap();
+    input.flush().await.unwrap();
+    tokio::time::timeout(DEADLINE, async {
+        loop {
+            let written = fs::read(&path).unwrap();
+            if let Ok(response) = serde_json::from_slice::<Value>(&written) {
+                assert_eq!(response["id"], 9);
+                assert!(response["result"]["supportedVersions"].is_array());
+                break;
+            }
+            assert!(
+                child.try_wait().unwrap().is_none(),
+                "MCP exited before discovery"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("MCP must answer on redirected stdout");
+    let pid = child.id().unwrap();
+    // SAFETY: this fixture signals only the child it spawned and still owns.
+    assert_eq!(unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) }, 0);
+    let exit = tokio::time::timeout(DEADLINE, child.wait_with_output())
+        .await
+        .expect("MCP must exit while the fallback stdin reader remains open")
+        .unwrap();
+    drop(input);
+    assert!(exit.status.success());
+    assert!(exit.stderr.is_empty());
+    fixture.assert_no_telegram_sessions();
 }

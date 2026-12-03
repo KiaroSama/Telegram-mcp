@@ -79,8 +79,28 @@ they are not files executed by the current workflow. Release jobs use the same `
 
 ## CI and coverage
 
-Pushes and PRs build release binaries for ARM64 and x86_64 on Linux and Windows before
-behavioral parity is evaluated. Tests, formatting, Clippy, advisory audit, CodeQL,
+After every push, dispatch the native tests, Rust lint and Docker workflows for the
+pushed branch before advancing it again. This includes a PR head and the eventual
+merge commit on `main`. Each dispatch checks out the commit GitHub resolved for that
+run. Confirm that its `headSha` matches your pushed commit and wait for every job.
+For a branch you have just pushed, run these commands at its checked-out head.
+
+```bash
+set -euo pipefail
+branch=$(git branch --show-current)
+sha=$(git rev-parse HEAD)
+for workflow in tests.yml rust-lint-format.yml docker-build.yml; do
+  remote=$(git ls-remote --exit-code origin "refs/heads/$branch" | cut -f1)
+  test "$remote" = "$sha"
+  gh workflow run "$workflow" --ref "$branch"
+done
+gh run list --commit "$sha" --json name,headSha,status,conclusion,url
+```
+
+The native workflow builds release binaries for ARM64 and x86_64 on Linux and Windows
+before evaluating behavioral parity. Gitleaks still runs on every push. To publish
+a signed release, dispatch `release.yml` from the verified release tag after CI passes.
+ Tests, formatting, Clippy, advisory audit, CodeQL,
 privacy, Gitleaks current-tree/introduction scans, container replacement and Compose checks remain separate evidence.
 The gated native coverage metric is executable application-core source lines: the
 union of base and real-renderer reports from all four OS/architecture combinations must reach

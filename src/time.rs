@@ -13,6 +13,10 @@ pub fn now_utc_rfc3339() -> String {
 }
 
 pub fn format_utc_rfc3339(ts: Timestamp) -> String {
+    format_rfc3339(ts, false)
+}
+
+fn format_rfc3339(ts: Timestamp, leap_second: bool) -> String {
     let date = ts.to_zoned_datetime(TimeZone::UTC);
     let nanos = date.subsec_nanosecond();
     let format = if nanos == 0 {
@@ -24,7 +28,11 @@ pub fn format_utc_rfc3339(ts: Timestamp) -> String {
     } else {
         "-%m-%dT%H:%M:%S.%9f+00:00"
     };
-    format_with_year(date.datetime(), format)
+    if leap_second {
+        format_with_year(date.datetime(), &format.replace("%S", "60"))
+    } else {
+        format_with_year(date.datetime(), format)
+    }
 }
 
 pub fn format_utc_z_secs(unix_secs: i64) -> Option<String> {
@@ -72,26 +80,55 @@ pub fn parse_rfc3339_strict(input: &str) -> Result<Timestamp, String> {
     RFC3339
         .captures(input)
         .and_then(parse_date_capture)
+        .map(|date| date.timestamp)
         .ok_or_else(|| "Invalid RFC 3339 timestamp".into())
 }
 
 pub fn parse_persisted_utc(input: &str) -> Result<Timestamp, String> {
-    static PERSISTED: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"\A\s*([+-]?[0-9]{1,4})\s*-\s*([0-9]{1,2})\s*-\s*([0-9]{1,2})[Tt ]\s*([0-9]{1,2})\s*:\s*([0-9]{1,2})\s*:\s*([0-9]{1,2})(?:\.([0-9]+))?\s*(?:[Zz]|[Uu][Tt][Cc]|([+−-])([0-9]{2})[:\s]*([0-9]{2}))\s*\z").expect("valid persisted timestamp pattern")
-    });
-    PERSISTED
-        .captures(input)
-        .and_then(parse_date_capture)
-        .ok_or_else(|| "Invalid persisted timestamp".into())
+    PersistedDate::parse(input).map(|date| date.timestamp)
 }
 
-fn parse_date_capture(parts: Captures<'_>) -> Option<Timestamp> {
-    let number = |i: usize| parts.get(i)?.as_str().parse::<i8>().ok();
-    let mut second = number(6)?;
-    // The old Unix timestamp of :60 uses the underlying :59 second.
-    if second == 60 {
-        second = 59;
+/// A leap second follows every ordinary fraction of the same Unix second.
+/// Once the second and leap marker match, the Unix projection orders the fractions.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) struct PersistedDate {
+    unix_second: i64,
+    leap_second: bool,
+    timestamp: Timestamp,
+}
+
+impl PersistedDate {
+    fn new(timestamp: Timestamp, leap_second: bool) -> Self {
+        Self {
+            unix_second: timestamp_floor_seconds(timestamp),
+            leap_second,
+            timestamp,
+        }
     }
+
+    pub(crate) fn from_second(second: i64) -> Result<Self, jiff::Error> {
+        Ok(Self::new(Timestamp::from_second(second)?, false))
+    }
+
+    pub(crate) fn parse(input: &str) -> Result<Self, String> {
+        static PERSISTED: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"\A\s*([+-]?[0-9]{1,4})\s*-\s*([0-9]{1,2})\s*-\s*([0-9]{1,2})[Tt ]\s*([0-9]{1,2})\s*:\s*([0-9]{1,2})\s*:\s*([0-9]{1,2})(?:\.([0-9]+))?\s*(?:[Zz]|[Uu][Tt][Cc]|([+−-])([0-9]{2})[:\s]*([0-9]{2}))\s*\z").expect("valid persisted timestamp pattern")
+        });
+        PERSISTED
+            .captures(input)
+            .and_then(parse_date_capture)
+            .ok_or_else(|| "Invalid persisted timestamp".into())
+    }
+
+    pub(crate) fn format_utc(self) -> String {
+        format_rfc3339(self.timestamp, self.leap_second)
+    }
+}
+
+fn parse_date_capture(parts: Captures<'_>) -> Option<PersistedDate> {
+    let number = |i: usize| parts.get(i)?.as_str().parse::<i8>().ok();
+    let second = number(6)?;
+    let leap_second = second == 60;
     let mut nanos = 0;
     if let Some(fraction) = parts.get(7) {
         let bytes = fraction.as_str().as_bytes();
@@ -105,7 +142,7 @@ fn parse_date_capture(parts: Captures<'_>) -> Option<Timestamp> {
         number(3)?,
         number(4)?,
         number(5)?,
-        second,
+        if leap_second { 59 } else { second },
         nanos,
     )
     .ok()?;
@@ -124,7 +161,8 @@ fn parse_date_capture(parts: Captures<'_>) -> Option<Timestamp> {
     } else {
         Offset::UTC
     };
-    offset.to_timestamp(date).ok()
+    let timestamp = offset.to_timestamp(date).ok()?;
+    Some(PersistedDate::new(timestamp, leap_second))
 }
 
 pub fn timestamp_floor_seconds(ts: Timestamp) -> i64 {
@@ -171,6 +209,11 @@ mod tests {
     fn unix_seconds_floor_before_epoch() {
         let ts = parse_rfc3339_strict("1969-12-31T23:59:59.999999999+00:00").unwrap();
         assert_eq!(timestamp_floor_seconds(ts), -1);
+        let ordinary = PersistedDate::parse("1969-12-31T23:59:59.999999999Z").unwrap();
+        let leap = PersistedDate::parse("1970-01-01 0:59:60.000000001 +0100").unwrap();
+        let epoch = PersistedDate::from_second(0).unwrap();
+        assert!(ordinary < leap && leap < epoch);
+        assert_eq!(leap.format_utc(), "1969-12-31T23:59:60.000000001+00:00");
     }
 
     #[test]
@@ -239,6 +282,8 @@ mod tests {
     fn leap_second_retains_legacy_unix_seconds() {
         let ts = parse_rfc3339_strict("2016-12-31T23:59:60.123Z").unwrap();
         assert_eq!(timestamp_floor_seconds(ts), 1_483_228_799);
+        assert_eq!(parse_persisted_utc("2017-1-1 3:29:60.123 +0330"), Ok(ts));
+        assert_eq!(parse_rfc3339_strict("2016-12-31T23:59:59.123Z"), Ok(ts));
         assert_eq!(
             parse_civil_utc_seconds("2016-12-31T23:59:60", "%Y-%m-%dT%H:%M:%S").unwrap(),
             1_483_228_799

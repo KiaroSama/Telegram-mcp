@@ -8,7 +8,9 @@
       "server::bridge::recovery_tests::tool_listing_refreshes_replaced_owner_before_any_tool_call",
       "server::tests::ghost_scope::global_ghost_controls_keep_omitted_account_global",
       "server::tests::ghost_scope::chat_ghost_controls_bind_the_selected_account_and_refuse_unknown_names",
-      "server::tests::ghost_scope::chat_ghost_controls_require_an_explicit_account"
+      "server::tests::ghost_scope::chat_ghost_controls_require_an_explicit_account",
+      "rust_mcp_transport::rust_mcp_transport::stdio::stdio_reports_application_identity_in_initialize_and_discovery",
+      "rust_mcp_transport::rust_mcp_transport::http::stdio_bridge_preserves_owner_instructions_in_initialize_and_discovery"
     ],
     "protocol_codec": [
       "history_request_bytes_match_grammers",
@@ -74,7 +76,10 @@
       "rust_secret_migration::v080::compatibility::version_one_snapshots_and_unchanged_preparations_remain_recoverable",
       "rust_secret_migration::v080::compatibility::version_one_snapshots_refuse_uncaptured_consumer_recovery",
       "rust_secret_migration::v080::restore::snapshot_restore_uses_captured_pending_consumer_after_source_changes",
-      "secret::migration::snapshot::recovery::tests::cleanup_removes_only_unpublished_readonly_recovery_files"
+      "secret::migration::snapshot::recovery::tests::cleanup_removes_only_unpublished_readonly_recovery_files",
+      "rust_secret_custody::history_retention_preserves_leap_second_order_across_reopen",
+      "secret::runtime::calls::upgrade_tests::read_cutoffs_keep_legacy_leap_seconds_after_the_previous_second",
+      "rust_secret_custody::history_search_orders_normalized_dates_before_applying_the_limit"
     ],
     "filesystem_boundaries": [
       "symlink_escape_for_existing_and_new_files_is_rejected",
@@ -112,12 +117,16 @@
     ],
     "event_lifecycle": [
       "settled_wait_consumes_exact_burst",
-      "incoming_wait_preserves_other_account_events"
+      "incoming_wait_preserves_other_account_events",
+      "rust_mcp_transport::rust_mcp_transport::http::sigterm_clears_http_and_tls_discovery_and_allows_restart",
+      "rust_mcp_transport::rust_mcp_transport::stdio::sigterm_exits_cleanly_with_an_open_stdio_connection",
+      "rust_mcp_transport::rust_mcp_transport::stdio::sigint_exits_with_open_stdin_and_redirected_stdout"
     ],
     "visual_rendering": [
       "png_round_trip_preserves_pixels",
       "contact_sheet_preserves_failed_tiles_and_unicode_labels",
-      "tgs_renderer_renders_distinct_frames_when_required"
+      "tgs_renderer_renders_distinct_frames_when_required",
+      "rust_emoji_packs::incomplete_index_rows_preserve_cached_fingerprints_until_a_complete_retry"
     ],
     "chat_export": [
       "export_existing_destination_is_never_overwritten",
@@ -127,7 +136,8 @@
       "export::admin_log_text::tests::peer_tables_keep_basic_groups_and_channels_with_the_same_id_separate",
       "export::writer::tests::admin_writer_rotates_before_an_event_crosses_the_page_article_limit",
       "export::writer::tests::document_exports_preserve_file_sizes_from_decoded_tl_longs",
-      "selected_custom_emoji_failures_make_exports_partial_but_size_exclusions_do_not"
+      "selected_custom_emoji_failures_make_exports_partial_but_size_exclusions_do_not",
+      "secret::tests::archive_rows_order_normalized_dates_and_preserve_original_files"
     ],
     "publication_privacy": [
       "privacy::tests::credential_in_example_is_not_exempt_by_path",

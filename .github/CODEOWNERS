@@ -2,4 +2,6 @@
 # account. AI agents may not modify, move, rename, delete or weaken anything under
 # it unless the owner explicitly asked for that exact change in the current
 # conversation. Every change here needs the owner's own review.
-/telegram_mcp/safeguard/ @KiaroSama
+/src/safeguard.rs @KiaroSama
+/src/safeguard/ @KiaroSama
+/.github/CODEOWNERS @KiaroSama
