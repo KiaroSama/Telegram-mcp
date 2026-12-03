@@ -35,6 +35,28 @@ async fn stdio_supports_latest_protocol_with_initialize() {
 }
 
 #[tokio::test]
+async fn stdio_reports_application_identity_in_initialize_and_discovery() {
+    for version in [
+        "2024-11-05",
+        rmcp::model::ProtocolVersion::LATEST_WITH_INITIALIZE.as_str(),
+    ] {
+        let fixture = Fixture::new();
+        let mut child = McpProcess::start(fixture.command(&[]));
+        let initialized = child.initialize(version).await;
+        let discovered = child
+            .request(2, "server/discover", latest_meta(json!({})))
+            .await;
+        assert!(child.finish().await.is_empty());
+        fixture.assert_no_telegram_sessions();
+        for response in [&initialized, &discovered] {
+            let identity = &response["result"]["serverInfo"];
+            assert_eq!(identity["name"], env!("CARGO_PKG_NAME"));
+            assert_eq!(identity["version"], env!("CARGO_PKG_VERSION"));
+        }
+    }
+}
+
+#[tokio::test]
 async fn stdio_instructions_describe_the_exposed_native_secret_chat_tools() {
     let fixture = Fixture::new();
     let mut child = McpProcess::start(fixture.command(&[]));

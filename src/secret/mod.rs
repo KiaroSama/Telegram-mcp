@@ -619,6 +619,61 @@ mod tests {
     }
 
     #[test]
+    fn archive_rows_order_normalized_dates_and_preserve_original_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (state, files_dir) = test_state(&tmp);
+        let directory = tmp.path().join("secret");
+        fs::create_dir(&directory).unwrap();
+        let history = SecretHistory::open(&directory, "acc", &BTreeMap::new()).unwrap();
+        let folders = [files_dir.join("archive-a"), files_dir.join("archive-b")];
+        history
+            .set_auto_save_folder(&state, Some(&folders[0]))
+            .unwrap();
+        let mut originals = Vec::new();
+        for (index, (id, date)) in [
+            (90, "2017-01-01T03:29:59.900+03:30"),
+            (20, "2016-12-31T23:59:60.100+00:00"),
+            (30, "2016-12-31T18:59:60.800-05:00"),
+            (40, "2017-01-01T00:00:00+00:00"),
+            (50, "2017-01-01T00:00:00Z"),
+            (60, "2016-12-31T19:00:00.010-05:00"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if index == 3 {
+                history
+                    .set_auto_save_folder(&state, Some(&folders[1]))
+                    .unwrap();
+            }
+            let row = json!({"message_id":id,"date":date,"text":"retained archive row"});
+            let folder = history.archive_row(&state, 30, &row).unwrap().unwrap();
+            let path = folder.join(format!("{id}.json"));
+            originals.push((row, folder, fs::read(&path).unwrap(), path));
+        }
+        drop(history);
+
+        for _ in 0..2 {
+            let history = SecretHistory::open(&directory, "acc", &BTreeMap::new()).unwrap();
+            let rows = history.archive_rows(&state, 30).unwrap();
+            assert_eq!(
+                rows.iter()
+                    .map(|(row, _)| row["message_id"].as_i64().unwrap())
+                    .collect::<Vec<_>>(),
+                vec![90, 20, 30, 40, 50, 60],
+                "Archive export order must follow UTC chronology, including leap seconds"
+            );
+            for (row, folder, bytes, path) in &originals {
+                assert!(
+                    rows.iter()
+                        .any(|(actual, source)| actual == row && source == folder)
+                );
+                assert_eq!(&fs::read(path).unwrap(), bytes);
+            }
+        }
+    }
+
+    #[test]
     fn history_archive_folders_rows_and_saved_file_deletion() {
         let tmp = tempfile::tempdir().unwrap();
         let (state, files_dir) = test_state(&tmp);

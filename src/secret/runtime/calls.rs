@@ -56,6 +56,50 @@ pub(super) fn on_chat_closed(
     Ok(())
 }
 
+fn select_read_messages(
+    history: &SecretHistory,
+    chat_id: i32,
+    args: &Value,
+) -> Result<(Vec<i64>, Option<String>)> {
+    let input = &args["max_date_or_ids"];
+    let (selected, cutoff) = if args["message_id"].is_null() && input.is_array() {
+        (ids(input)?, None)
+    } else {
+        let rows = history.read(chat_id, usize::MAX)?;
+        let received = rows
+            .iter()
+            .filter(|row| row["is_outgoing"] == false)
+            .filter_map(|row| {
+                Some((
+                    message_id(row)?,
+                    crate::time::parse_persisted_utc(row["date"].as_str()?).ok()?,
+                ))
+            });
+        let cutoff = if !args["message_id"].is_null() {
+            let wanted = required_int(args, "message_id")?;
+            Some(
+                received
+                    .clone()
+                    .find(|(id, _)| *id == wanted)
+                    .context("No received message with that ID and date is retained")?
+                    .1,
+            )
+        } else if let Some(time) = input.as_i64() {
+            Some(jiff::Timestamp::from_second(time).context("Invalid secret-chat read cutoff")?)
+        } else {
+            received.clone().map(|(_, date)| date).max()
+        };
+        (
+            received
+                .filter(|(_, date)| cutoff.is_some_and(|cutoff| *date <= cutoff))
+                .map(|(id, _)| id)
+                .collect(),
+            cutoff,
+        )
+    };
+    Ok((selected, cutoff.map(crate::time::format_utc_rfc3339)))
+}
+
 impl SecretRuntime {
     /// Dispatch a public secret-chat method using its tool parameter names.
     pub async fn call(&self, api: &dyn Telegram, method: &str, args: Value) -> Result<Value> {
@@ -361,52 +405,12 @@ impl SecretRuntime {
             }
             "mark_secret_read" => {
                 let id = id()?;
-                let input = &args["max_date_or_ids"];
-                let (ids, cutoff) = if args["message_id"].is_null() && input.is_array() {
-                    (ids(input)?, None)
-                } else {
-                    let rows = self.history.read(id, usize::MAX)?;
-                    let received = rows
-                        .iter()
-                        .filter(|row| row["is_outgoing"] == false)
-                        .filter_map(|row| {
-                            Some((
-                                message_id(row)?,
-                                crate::time::parse_persisted_utc(row["date"].as_str()?).ok()?,
-                            ))
-                        });
-                    let cutoff = if !args["message_id"].is_null() {
-                        let wanted = required_int(&args, "message_id")?;
-                        Some(
-                            received
-                                .clone()
-                                .find(|(id, _)| *id == wanted)
-                                .context("No received message with that ID and date is retained")?
-                                .1,
-                        )
-                    } else if let Some(time) = input.as_i64() {
-                        Some(
-                            jiff::Timestamp::from_second(time)
-                                .context("Invalid secret-chat read cutoff")?,
-                        )
-                    } else {
-                        received.clone().map(|(_, date)| date).max()
-                    };
-                    (
-                        received
-                            .filter(|(_, date)| cutoff.is_some_and(|cutoff| *date <= cutoff))
-                            .map(|(id, _)| id)
-                            .collect(),
-                        cutoff,
-                    )
-                };
+                let (ids, cutoff) = select_read_messages(&self.history, id, &args)?;
                 let marked = ids.len();
                 if marked > 0 {
                     self.manager.mark_read(id, ids).await?;
                 }
-                Ok(
-                    json!({"chat_id":id,"marked":marked,"read_up_to_date":cutoff.map(crate::time::format_utc_rfc3339)}),
-                )
+                Ok(json!({"chat_id":id,"marked":marked,"read_up_to_date":cutoff}))
             }
             "send_secret_typing" => {
                 let id = id()?;
