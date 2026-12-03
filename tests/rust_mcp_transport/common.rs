@@ -249,6 +249,23 @@ pub fn latest_meta(mut params: Value) -> Value {
     params["_meta"] = json!({"io.modelcontextprotocol/protocolVersion":rmcp::model::ProtocolVersion::LATEST.as_str(),"io.modelcontextprotocol/clientInfo":{"name":"native-inline-test","version":"1.0"},"io.modelcontextprotocol/clientCapabilities":{}});
     params
 }
+
+pub fn assert_wire_identity(initialized: &Value, discovered: &Value) {
+    use rmcp::model::{DiscoverResult, Implementation};
+    let initialized: Implementation =
+        serde_json::from_value(initialized["result"]["serverInfo"].clone())
+            .expect("initialize must carry the server implementation");
+    let discovered: DiscoverResult = serde_json::from_value(discovered["result"].clone())
+        .expect("server/discover must return a valid discovery result");
+    let discovered = discovered
+        .server_info()
+        .expect("discovery metadata must identify the server");
+    for identity in [initialized, discovered] {
+        assert_eq!(identity.name, env!("CARGO_PKG_NAME"));
+        assert_eq!(identity.version, env!("CARGO_PKG_VERSION"));
+    }
+}
+
 pub fn tools(response: &Value) -> &[Value] {
     response["result"]["tools"]
         .as_array()
