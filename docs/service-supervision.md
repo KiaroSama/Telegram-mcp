@@ -61,6 +61,14 @@ or IP address. Install a private issuer's CA in each client's trust store; do no
 disable validation. No test certificate or private key is shipped. Preserve the
 state volume across replacement.
 
+## Stopping the HTTP service
+
+Ctrl+C (SIGINT on Unix), or SIGTERM on Unix, stops the plaintext or TLS
+listener and tells MCP sessions to shut down. In-flight HTTP work can finish
+within 15 seconds; the server closes remaining connections at the deadline.
+On orderly exit, it clears its own discovery record and releases the HTTP
+service lease so the next process can start.
+
 ## Logs and recovery limits
 
 The Rust service writes private diagnostic logs while reserving stdout for MCP stdio.
