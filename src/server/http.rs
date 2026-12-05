@@ -23,19 +23,34 @@ pub(super) fn session_manager(keep_alive: Duration) -> LocalSessionManager {
     manager
 }
 
-fn shutdown_signal() -> std::io::Result<impl std::future::Future<Output = ()>> {
+pub(super) fn shutdown_signal() -> std::io::Result<impl std::future::Future<Output = ()>> {
     // The portable async ctrl_c() only installs its handler on first poll.
     // Register synchronously so discovery never advertises a service whose
     // first interrupt can still take the operating system's default action.
     #[cfg(unix)]
-    let mut signal = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())?;
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut interrupt = signal(SignalKind::interrupt())?;
+        let mut terminate = signal(SignalKind::terminate())?;
+        Ok(async move {
+            tokio::select! {
+                _ = interrupt.recv() => {},
+                _ = terminate.recv() => {},
+            }
+        })
+    }
     #[cfg(windows)]
-    let mut signal = tokio::signal::windows::ctrl_c()?;
-    Ok(async move {
-        let _ = signal.recv().await;
-    })
+    {
+        let mut interrupt = tokio::signal::windows::ctrl_c()?;
+        Ok(async move {
+            let _ = interrupt.recv().await;
+        })
+    }
 }
 
+#[cfg(test)]
+#[path = "../../tests/rust_mcp_transport/http_drain.rs"]
+mod drain_tests;
 #[cfg(all(test, unix))]
 #[path = "../../tests/rust_mcp_transport/shutdown_signal.rs"]
 mod shutdown_signal_tests;
@@ -131,8 +146,20 @@ pub(crate) fn local_http_client(certificate_pem: Option<&str>) -> Result<reqwest
     Ok(client.build()?)
 }
 
-/// A cancelled server future must not leave a detached signal waiter holding
-/// the TLS shutdown handle alive.
+async fn shutdown_on_signal(
+    signal: impl std::future::Future<Output = ()>,
+    sessions: tokio_util::sync::CancellationToken,
+    begin_drain: impl FnOnce(),
+    force_shutdown: impl FnOnce(),
+) {
+    signal.await;
+    sessions.cancel();
+    begin_drain();
+    tokio::time::sleep(Duration::from_secs(15)).await;
+    force_shutdown();
+}
+
+/// A cancelled server future must not leave its signal waiter or listener running.
 pub(super) struct ShutdownSignal {
     task: tokio::task::JoinHandle<()>,
     listener: axum_server::Handle<std::net::SocketAddr>,
@@ -267,7 +294,7 @@ pub(super) async fn serve(server: Mcp, address: std::net::SocketAddr) -> Result<
         .with_state(server)
         .merge(crate::transfer::http::router(crate::transfer::global()?));
     let router = authenticated_router(router, token.clone(), configured);
-    let listener = tokio::net::TcpListener::bind(address).await?;
+    let listener = std::net::TcpListener::bind(address)?;
     let actual = listener.local_addr()?;
     let endpoint = if actual.ip().is_unspecified() {
         let ip = if actual.is_ipv6() {
@@ -291,35 +318,34 @@ pub(super) async fn serve(server: Mcp, address: std::net::SocketAddr) -> Result<
     let interrupt = shutdown_signal().context("Cannot register the HTTP shutdown signal")?;
     state.write_json("http-service.json",&json!({"url":endpoint,"token":token,"certificate_pem":certificate_pem,"health_protocol":2,"request_timeouts":request_timeouts,"pid":std::process::id(),"started":crate::time::now_utc_rfc3339()}))?;
     let _approval_worker = bot.as_ref().map(crate::safeguard::bot::ApprovalBot::start);
-    let outcome = if let Some(tls) = tls {
-        async {
-            let service = axum_server::from_tcp_rustls(listener.into_std()?, tls)?;
-            let handle = axum_server::Handle::new();
-            let drain = handle.clone();
-            let sessions = shutdown.clone();
-            let _signal = ShutdownSignal::new(
-                tokio::spawn(async move {
-                    interrupt.await;
-                    sessions.cancel();
-                    drain.graceful_shutdown(Some(Duration::from_secs(15)));
-                }),
-                handle.clone(),
-                shutdown,
-            );
-            service
+    let outcome = async {
+        let handle = axum_server::Handle::new();
+        let drain = handle.clone();
+        let force = handle.clone();
+        let _signal = ShutdownSignal::new(
+            tokio::spawn(shutdown_on_signal(
+                interrupt,
+                shutdown.clone(),
+                move || drain.graceful_shutdown(None),
+                move || force.shutdown(),
+            )),
+            handle.clone(),
+            shutdown,
+        );
+        let service = router.into_make_service();
+        if let Some(tls) = tls {
+            axum_server::from_tcp_rustls(listener, tls)?
                 .handle(handle)
-                .serve(router.into_make_service())
+                .serve(service)
+                .await
+        } else {
+            axum_server::from_tcp(listener)?
+                .handle(handle)
+                .serve(service)
                 .await
         }
-        .await
-    } else {
-        axum::serve(listener, router)
-            .with_graceful_shutdown(async move {
-                interrupt.await;
-                shutdown.cancel();
-            })
-            .await
-    };
+    }
+    .await;
     drop(sessions);
     let _ = state.update_json("http-service.json", Value::Null, |record| {
         if record["token"] == token {

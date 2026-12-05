@@ -1,5 +1,9 @@
-use super::{history::mkdir, write_atomic};
+use super::{
+    history::{message_date, mkdir},
+    write_atomic,
+};
 use crate::state::{FileAccess, State};
+use crate::time::PersistedDate;
 use anyhow::{Context, Result, bail};
 use image::{ColorType, ImageEncoder, codecs::png::PngEncoder};
 use serde_json::{Value, json};
@@ -34,8 +38,8 @@ impl ExportFormat {
 
 #[derive(Clone, Debug, Default)]
 pub struct ExportFilter {
-    pub date_from: Option<jiff::Timestamp>,
-    pub date_to: Option<jiff::Timestamp>,
+    pub(super) date_from: Option<PersistedDate>,
+    pub(super) date_to: Option<PersistedDate>,
     pub photos: bool,
     pub videos: bool,
     pub voice_messages: bool,
@@ -48,15 +52,14 @@ pub struct ExportFilter {
 
 impl ExportFilter {
     pub(super) fn from_args(args: &Value) -> Result<Self> {
-        let parse_opt = |field: &str| -> Result<Option<jiff::Timestamp>> {
+        let parse_opt = |field: &str| -> Result<Option<PersistedDate>> {
             let Some(raw) = args[field].as_str().filter(|s| !s.is_empty()) else {
                 return Ok(None);
             };
             let ts = crate::export::settings::parse_date(raw)?;
-            Ok(Some(
-                jiff::Timestamp::from_second(ts)
-                    .context("Secret-chat export date is out of range")?,
-            ))
+            PersistedDate::from_second(ts)
+                .map(Some)
+                .context("Secret-chat export date is out of range")
         };
         let size_limit_bytes = args["size_limit_mb"]
             .as_f64()
@@ -82,10 +85,7 @@ impl ExportFilter {
         if self.date_from.is_none() && self.date_to.is_none() {
             return true;
         }
-        let Some(date) = row["date"]
-            .as_str()
-            .and_then(|s| crate::time::parse_persisted_utc(s).ok())
-        else {
+        let Some(date) = message_date(row) else {
             return false;
         };
         if self.date_from.is_some_and(|from| date < from) {

@@ -186,13 +186,35 @@ fn main() -> Result<()> {
             }
         }
     }
-    tokio::runtime::Builder::new_multi_thread()
+    let mut command = cli.command.unwrap_or(Command::Serve { http: None });
+    if let Command::Serve { http } = &mut command
+        && http.is_none()
+    {
+        match std::env::var("MCP_TRANSPORT")
+            .unwrap_or_else(|_| "stdio".into())
+            .as_str()
+        {
+            "stdio" => {}
+            "http" | "streamable-http" => {
+                *http = Some(telegram_mcp::account_manager::bind_address()?);
+            }
+            _ => anyhow::bail!("MCP_TRANSPORT must be stdio or http"),
+        }
+    }
+    let reads_mcp_stdin = matches!(command, Command::Serve { http: None } | Command::Bridge);
+    let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()?
-        .block_on(run(cli, &env_file, &loaded_env))
+        .build()?;
+    let result = runtime.block_on(run(command, &env_file, &loaded_env));
+    if reads_mcp_stdin {
+        // The service has drained. On terminals and redirected streams, Tokio's
+        // fallback stdin reader may still be blocked until the client closes it.
+        runtime.shutdown_timeout(std::time::Duration::from_secs(1));
+    }
+    result
 }
-async fn run(cli: Cli, env_file: &std::path::Path, loaded_env: &[String]) -> Result<()> {
-    match cli.command.unwrap_or(Command::Serve { http: None }) {
+async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]) -> Result<()> {
+    match command {
         Command::EmojiStudio(_) | Command::OperatorPlugin(_) => {
             anyhow::bail!("Helper commands must run before server configuration");
         }
@@ -299,21 +321,7 @@ async fn run(cli: Cli, env_file: &std::path::Path, loaded_env: &[String]) -> Res
         Command::Health { account, .. } => {
             println!("{}", telegram_mcp::backend::health(account.as_deref())?)
         }
-        Command::Serve { mut http } => {
-            if http.is_none() {
-                match std::env::var("MCP_TRANSPORT")
-                    .unwrap_or_else(|_| "stdio".into())
-                    .as_str()
-                {
-                    "stdio" => {}
-                    "http" | "streamable-http" => {
-                        http = Some(telegram_mcp::account_manager::bind_address()?);
-                    }
-                    _ => anyhow::bail!("MCP_TRANSPORT must be stdio or http"),
-                }
-            }
-            telegram_mcp::server::serve(http).await?;
-        }
+        Command::Serve { http } => telegram_mcp::server::serve(http).await?,
     }
     Ok(())
 }

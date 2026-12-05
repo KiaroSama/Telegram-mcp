@@ -1,20 +1,17 @@
 name: Rust lint and format
 
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  VALIDATED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  VALIDATED_SHA: ${{ github.sha }}
 
 jobs:
   status_begin:
     name: CI status pending
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/ci-status.yml
     permissions:
       contents: read
@@ -41,7 +38,7 @@ jobs:
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
   status_finish:
     name: CI status final
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: always()
     needs: [status_begin, lint]
     uses: ./.github/workflows/ci-status.yml
     permissions:

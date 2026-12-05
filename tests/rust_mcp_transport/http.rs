@@ -105,16 +105,26 @@ impl HttpServer {
     fn health_url(&self) -> String {
         format!("{}/health", self.url.strip_suffix("/mcp").unwrap())
     }
-    async fn stop(mut self, fixture: &Fixture) {
+    async fn stop(self, fixture: &Fixture) {
+        self.stop_with(fixture, false).await;
+    }
+
+    async fn stop_with(mut self, fixture: &Fixture, terminate: bool) {
         #[cfg(unix)]
         {
             let pid = self.child.id().unwrap();
             // SAFETY: this PID belongs to the child created and still owned by
             // this test; no process-name matching or global signal is used.
-            assert_eq!(unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) }, 0);
+            let signal = if terminate {
+                libc::SIGTERM
+            } else {
+                libc::SIGINT
+            };
+            assert_eq!(unsafe { libc::kill(pid as libc::pid_t, signal) }, 0);
         }
         #[cfg(not(unix))]
         {
+            assert!(!terminate);
             self.child.start_kill().unwrap();
         }
         let status = tokio::time::timeout(DEADLINE, self.child.wait())
@@ -124,7 +134,7 @@ impl HttpServer {
         #[cfg(unix)]
         assert!(
             status.success(),
-            "HTTP service must shut down cleanly after SIGINT"
+            "HTTP service must shut down cleanly after its shutdown signal"
         );
         #[cfg(not(unix))]
         assert!(
@@ -693,17 +703,56 @@ async fn stdio_bridge_preserves_owner_instructions_in_initialize_and_discovery()
         .instructions
         .clone()
         .expect("The owner must publish its account and approval guidance");
+    let owner_identity = serde_json::to_value(&owner.peer_info().unwrap().server_info).unwrap();
+    let metadata = rmcp::model::RequestMetaObject::with_client_context(
+        rmcp::model::ProtocolVersion::LATEST,
+        rmcp::model::Implementation::new("identity-test", "1"),
+        rmcp::model::ClientCapabilities::default(),
+    );
+    let http_discovery = owner.discover(metadata).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(
+            http_discovery
+                .server_info()
+                .expect("HTTP discovery must identify the owner")
+        )
+        .unwrap(),
+        owner_identity
+    );
     assert!(!instructions.is_empty());
     let mut bridge = McpProcess::start(fixture.command(&["bridge"]));
     let initialized = bridge.initialize("2024-11-05").await;
     let discovered = bridge
         .request(2, "server/discover", latest_meta(json!({})))
         .await;
+    #[cfg(unix)]
+    assert!(bridge.terminate().await.is_empty());
+    #[cfg(not(unix))]
     assert!(bridge.finish().await.is_empty());
     owner.cancel().await.unwrap();
     server.stop(&fixture).await;
     assert_eq!(initialized["result"]["instructions"], instructions);
     assert_eq!(discovered["result"]["instructions"], instructions);
+    assert_eq!(initialized["result"]["serverInfo"], owner_identity);
+    assert_wire_identity(&initialized, &discovered);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sigterm_clears_http_and_tls_discovery_and_allows_restart() {
+    let fixture = Fixture::new();
+    for tls in [false, true] {
+        let mut command = fixture.command(&["serve", "--http", "127.0.0.1:0"]);
+        if tls {
+            let (cert, key, _) = tls_files(&fixture);
+            command
+                .env("TELEGRAM_HTTP_TLS_CERT", cert)
+                .env("TELEGRAM_HTTP_TLS_KEY", key);
+        }
+        let server = HttpServer::start_with(&fixture, command, tls).await;
+        server.stop_with(&fixture, true).await;
+    }
+    HttpServer::start(&fixture).await.stop(&fixture).await;
 }
 
 #[tokio::test]

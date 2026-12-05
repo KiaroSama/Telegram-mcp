@@ -115,8 +115,9 @@ pub fn read_catalogue(root: &Path) -> Result<(BTreeMap<String, Entry>, Vec<Strin
     let catalogue = index["packs"]
         .as_array()
         .context("Emoji catalogue index must contain a packs array")?;
-    for pack in catalogue {
+    for (index, pack) in catalogue.iter().enumerate() {
         let Some(name) = pack["set_name"].as_str().filter(|name| !name.is_empty()) else {
+            problems.push(format!("packs[{index}] needs a nonempty string set_name"));
             continue;
         };
         if !name

@@ -1,6 +1,6 @@
 # Telegram Operator: native installation and setup
 
-`telegram-operator` `1.7.0` is skills-only in all five plugin formats. Its six
+`telegram-operator` `3.6.2` is skills-only in all five plugin formats. Its six
 skills cover bot and Mini App reconstruction, full bot cloning, chat migration, backup verification,
 read-only access review, and message formatting, including premium emoji. Configure
 the Telegram MCP server separately.

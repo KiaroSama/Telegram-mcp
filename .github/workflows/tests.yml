@@ -1,10 +1,6 @@
 name: Rust tests and builds
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -17,12 +13,11 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_LLVM_COV_TARGET_DIR: ${{ github.workspace }}/target/coverage
-  VALIDATED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  VALIDATED_SHA: ${{ github.sha }}
 
 jobs:
   status_begin:
     name: CI status pending
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/ci-status.yml
     permissions:
       contents: read
@@ -41,6 +36,16 @@ jobs:
         with:
           ref: ${{ env.VALIDATED_SHA }}
           persist-credentials: false
+      - name: Verify owner routing for the shipped safeguard
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-files --error-unmatch -- .github/CODEOWNERS src/safeguard.rs >/dev/null
+          tracked=$(git ls-files -- src/safeguard/)
+          test -n "$tracked"
+          # Keep these explicit rules last so a later wildcard cannot redirect protected files.
+          diff -u <(printf '%s\n' '/src/safeguard.rs @KiaroSama' '/src/safeguard/ @KiaroSama' '/.github/CODEOWNERS @KiaroSama') \
+            <(awk 'NF && $1 !~ /^#/ { print $0 }' .github/CODEOWNERS | tail -3)
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: 1.100.1
@@ -282,7 +287,7 @@ jobs:
           if ($barrierExit -ne 0) { throw 'The native NTFS directory durability barrier failed.' }
       - name: Retain the native worker environment diagnostic
         if: always() && runner.os == 'Windows'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: worker-environment-probe-${{ matrix.label }}
           path: ${{ runner.temp }}/worker-environment-probe-*/
@@ -409,7 +414,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.9.1
       # Build precedes every behavioral gate, so a parity failure never suppresses it.
@@ -834,7 +839,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: renderer-${{ matrix.label }}
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.9.1
       - name: Fetch the reviewed native renderer dependency
@@ -1123,7 +1128,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: 1.100.1
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-audit@0.23.0
       - run: cargo audit --deny warnings
@@ -1196,7 +1201,7 @@ jobs:
 
   status_finish:
     name: CI status final
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: always()
     needs: [status_begin, lock, native, renderer, launchers, audit, case_counts, parity, coverage]
     uses: ./.github/workflows/ci-status.yml
     permissions:

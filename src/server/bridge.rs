@@ -276,7 +276,7 @@ fn connection_refused(error: &ServiceError) -> bool {
 impl ServerHandler for Bridge {
     fn get_info(&self) -> ServerConfig {
         let mut info = ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::from_build_env());
+            .with_server_info(application_identity());
         if let Ok(session) = self.cached() {
             info.instructions = session.instructions.clone();
         }
@@ -412,7 +412,5 @@ pub async fn run() -> Result<()> {
     let state = State::global()?;
     let session = BridgeSession::attach(&state).await?;
     let bridge = Bridge::new(state, session);
-    let service = bridge.serve(rmcp::transport::stdio()).await?;
-    service.waiting().await?;
-    Ok(())
+    serve_stdio(bridge).await
 }

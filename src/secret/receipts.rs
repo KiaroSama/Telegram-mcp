@@ -1,4 +1,4 @@
-use super::history::message_id;
+use super::history::{message_date, message_id};
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -16,10 +16,6 @@ pub(super) fn retain_history(rows: &mut Vec<Value>) {
     // Existing native rows precede imported receipts and keep their persisted contents.
     let mut seen = HashSet::new();
     rows.retain(|row| eligible(row) && message_id(row).is_none_or(|id| seen.insert(id)));
-    rows.sort_by_cached_key(|row| {
-        row["date"]
-            .as_str()
-            .and_then(|date| crate::time::parse_rfc3339_strict(date).ok())
-    });
+    rows.sort_by_cached_key(message_date);
     rows.drain(..rows.len().saturating_sub(500));
 }

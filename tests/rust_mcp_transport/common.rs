@@ -207,9 +207,22 @@ impl McpProcess {
     }
     pub async fn finish(mut self) -> String {
         drop(self.input.take());
+        self.wait_for_exit().await
+    }
+
+    #[cfg(unix)]
+    pub async fn terminate(self) -> String {
+        let pid = self.child.id().expect("MCP child must still be running");
+        // SAFETY: this test signals only its own unreaped child.
+        assert_eq!(unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) }, 0);
+        // Keep stdin open until exit so EOF cannot mask missing signal handling.
+        self.wait_for_exit().await
+    }
+
+    async fn wait_for_exit(mut self) -> String {
         let status = tokio::time::timeout(DEADLINE, self.child.wait())
             .await
-            .expect("MCP child did not exit after stdin EOF")
+            .expect("MCP child did not exit within its shutdown budget")
             .unwrap();
         assert!(
             status.success(),
@@ -236,6 +249,23 @@ pub fn latest_meta(mut params: Value) -> Value {
     params["_meta"] = json!({"io.modelcontextprotocol/protocolVersion":rmcp::model::ProtocolVersion::LATEST.as_str(),"io.modelcontextprotocol/clientInfo":{"name":"native-inline-test","version":"1.0"},"io.modelcontextprotocol/clientCapabilities":{}});
     params
 }
+
+pub fn assert_wire_identity(initialized: &Value, discovered: &Value) {
+    use rmcp::model::{DiscoverResult, Implementation};
+    let initialized: Implementation =
+        serde_json::from_value(initialized["result"]["serverInfo"].clone())
+            .expect("initialize must carry the server implementation");
+    let discovered: DiscoverResult = serde_json::from_value(discovered["result"].clone())
+        .expect("server/discover must return a valid discovery result");
+    let discovered = discovered
+        .server_info()
+        .expect("discovery metadata must identify the server");
+    for identity in [initialized, discovered] {
+        assert_eq!(identity.name, env!("CARGO_PKG_NAME"));
+        assert_eq!(identity.version, env!("CARGO_PKG_VERSION"));
+    }
+}
+
 pub fn tools(response: &Value) -> &[Value] {
     response["result"]["tools"]
         .as_array()
