@@ -118,6 +118,7 @@
     "event_lifecycle": [
       "settled_wait_consumes_exact_burst",
       "incoming_wait_preserves_other_account_events",
+      "server::http::drain_tests::http_shutdown_allows_finite_work_and_forces_expiry",
       "rust_mcp_transport::rust_mcp_transport::http::sigterm_clears_http_and_tls_discovery_and_allows_restart",
       "rust_mcp_transport::rust_mcp_transport::stdio::sigterm_exits_cleanly_with_an_open_stdio_connection",
       "rust_mcp_transport::rust_mcp_transport::stdio::sigint_exits_with_open_stdin_and_redirected_stdout"
