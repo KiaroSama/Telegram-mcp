@@ -30,7 +30,7 @@ Telegram MCP reads and searches chats, sends messages, handles media, and manage
 
 The tag badge updates automatically from [GitHub tags](https://github.com/KiaroSama/Telegram-mcp/tags). [GitHub Releases](https://github.com/KiaroSama/Telegram-mcp/releases) hosts the signed archives, each with a `.sha256` checksum and a `.sig` signature. Each release also includes `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem`, and `publisher-key.pem`. GitHub records build provenance attestations for the archives and signed checksum files. See the [installation guide](docs/INSTALL.md#build-or-obtain-a-native-artifact) for verification instructions.
 
-The v3.6.2 candidate fixes the order of retained messages around leap seconds and preserves cached emoji fingerprints when a catalog scan is incomplete. Direct and bridged MCP clients now report the Telegram MCP name and build version. On Unix, SIGINT and SIGTERM both initiate graceful shutdown. Download signed builds only after the release appears on GitHub.
+Version 3.6.2 fixes the order of retained messages around leap seconds and keeps cached emoji fingerprints when a catalog scan is incomplete. Direct and bridged MCP clients report the Telegram MCP name and build version. On Unix, either SIGINT or SIGTERM starts a graceful shutdown.
 
 ## Install
 

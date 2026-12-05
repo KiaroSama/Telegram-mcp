@@ -81,7 +81,7 @@ claim those checks ran.
 
 ## Upstream sync
 
-### Upstream sync (2026-12-05, v3.6.2 candidate)
+### Upstream sync (2026-12-05, v3.6.2)
 
 - Retain [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) for `grammers-mtproto` and `grammers-tl-types`. The upstream head and the pinned Telegram Layer 234 are unchanged.
 - Retain [Grammers Secret Chat v0.8.1](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.1). Its latest release and main still match [`c799051bbd40`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/c799051bbd40ab1e34c660cc580de5ad9733ca61), which also pins the Grammers client, sender and session crates.
