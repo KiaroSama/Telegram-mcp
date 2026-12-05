@@ -30,6 +30,8 @@ Telegram MCP reads and searches chats, sends messages, handles media, and manage
 
 The tag badge updates automatically from [GitHub tags](https://github.com/KiaroSama/Telegram-mcp/tags). [GitHub Releases](https://github.com/KiaroSama/Telegram-mcp/releases) hosts the signed archives, each with a `.sha256` checksum and a `.sig` signature. Each release also includes `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem`, and `publisher-key.pem`. GitHub records build provenance attestations for the archives and signed checksum files. See the [installation guide](docs/INSTALL.md#build-or-obtain-a-native-artifact) for verification instructions.
 
+The v3.6.2 candidate fixes the order of retained messages around leap seconds and preserves cached emoji fingerprints when a catalog scan is incomplete. Direct and bridged MCP clients now report the Telegram MCP name and build version. On Unix, SIGINT and SIGTERM both initiate graceful shutdown. Download signed builds only after the release appears on GitHub.
+
 ## Install
 
 Choose an archive from [GitHub Releases](https://github.com/KiaroSama/Telegram-mcp/releases) for Windows or Linux on x64 or arm64. After extraction, the server is at `bin/telegram-mcp.exe` on Windows and `bin/telegram-mcp` on Linux. If the Linux file is not executable, run `chmod +x bin/telegram-mcp`.
@@ -144,7 +146,7 @@ On first open of an account with a supported legacy secret-chat store, the serve
 
 ## Telegram Operator plugin
 
-`telegram-operator` 1.7.0 ships six workflow skills in five formats: Portable Agent Plugins 1.0.0, Claude Code, Codex, Cursor and Antigravity. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
+`telegram-operator` 3.6.2 ships six workflow skills in five formats: Portable Agent Plugins 1.0.0, Claude Code, Codex, Cursor and Antigravity. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
 
 ## Docker
 

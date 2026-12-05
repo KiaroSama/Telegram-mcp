@@ -81,6 +81,13 @@ claim those checks ran.
 
 ## Upstream sync
 
+### Upstream sync (2026-12-05, v3.6.2 candidate)
+
+- Retain [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) for `grammers-mtproto` and `grammers-tl-types`. The upstream head and the pinned Telegram Layer 234 are unchanged.
+- Retain [Grammers Secret Chat v0.8.1](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.1). Its latest release and main still match [`c799051bbd40`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/c799051bbd40ab1e34c660cc580de5ad9733ca61), which also pins the Grammers client, sender and session crates.
+- Reviewed [chigwell/telegram-mcp v3.3.59](https://github.com/chigwell/telegram-mcp/releases/tag/v3.3.59) at [`b2b386d94794`](https://github.com/chigwell/telegram-mcp/commit/b2b386d94794752fb212c97e0bc734c7c1b50125). [#448](https://github.com/chigwell/telegram-mcp/pull/448) changes only the Docker build cache configuration. [#449](https://github.com/chigwell/telegram-mcp/pull/449) handles numeric chat IDs supplied as strings; the native export resolver already accepts both numbers and strings.
+- For [#450](https://github.com/chigwell/telegram-mcp/pull/450), native uploads already send large documents in parts using `inputFileBig`. No live upload was tested. The native resolver checks saved account aliases and, absent an alias match, treats digit-only input that parses as an integer as a peer ID. Upstream tries an unsigned numeric string as both a peer ID and a phone number and declines to save the alias if those lookups identify different peers. That lookup behavior differs and was not ported.
+
 ### Upstream sync (2026-12-02, v3.6.1)
 
 - Kept [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) for `grammers-mtproto` and `grammers-tl-types`. Telegram Layer 234 is unchanged.
