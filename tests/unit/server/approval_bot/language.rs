@@ -240,6 +240,85 @@ async fn owners_choose_independent_languages_and_refresh_existing_menus() {
 }
 
 #[tokio::test]
+async fn language_switch_keeps_only_bound_revoke_buttons() {
+    for (command, key) in [("/always", "grants"), ("/folders", "folders")] {
+        let f = Fixture::new(false, Duration::from_secs(4)).await;
+        let state = &f.server.runtime.state;
+        let mut grants = json!({
+            "grants": [["fixture", "send_message", "19"], ["fixture", "send_message", "20"]],
+            "folders": ["folder one", "folder two"],
+        });
+        state.write_json("always-approvals.json", &grants).unwrap();
+        f.command(1, 202, command);
+        f.command(2, 101, command);
+        let english = f.wire.message("sendMessage", |b| b["chat_id"] == 101).await;
+        let english_id = f
+            .wire
+            .sent
+            .lock()
+            .unwrap()
+            .iter()
+            .position(|(method, body)| method == "sendMessage" && body == &english)
+            .unwrap()
+            + 1;
+        let callbacks = callback_rows(&english);
+        assert_eq!(callbacks.len(), 2);
+        assert!(
+            english["reply_markup"]["inline_keyboard"][0][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("Revoke 1")
+        );
+
+        grants[key][1] = if key == "grants" {
+            json!(["fixture", "send_message", "21"])
+        } else {
+            json!("folder three")
+        };
+        state.write_json("always-approvals.json", &grants).unwrap();
+        f.command(3, 101, "/language");
+        f.wire
+            .message("sendMessage", |b| {
+                b["chat_id"] == 101
+                    && b["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "mn:lang:en"
+            })
+            .await;
+        f.callback(4, 101, "mn:lang:fa");
+        let localized = f
+            .wire
+            .message("editMessageText", |b| {
+                b["chat_id"] == 101 && b["message_id"] == english_id
+            })
+            .await;
+        assert_eq!(callback_rows(&localized), callbacks[..1]);
+        let label = &localized["reply_markup"]["inline_keyboard"][0][0]["text"];
+        assert!(persian(label));
+        assert!(label.as_str().unwrap().contains("لغو مجوز ۱"));
+        assert_eq!(f.count("editMessageText", |b| b["chat_id"] == 202), 0);
+        assert_eq!(state.always_approvals(), grants);
+
+        f.callback_from(5, 101, 101, "private", english_id, callbacks[0][0]);
+        let removed = f
+            .wire
+            .message("answerCallbackQuery", |b| b["callback_query_id"] == "5")
+            .await;
+        assert!(removed["text"].as_str().unwrap().contains("مجوز حذف شد"));
+        let mut after = grants.clone();
+        after[key] = json!([grants[key][1]]);
+        assert_eq!(state.always_approvals(), after);
+
+        state.write_json("always-approvals.json", &grants).unwrap();
+        f.callback_from(6, 101, 101, "private", english_id, callbacks[0][0]);
+        let replay = f
+            .wire
+            .message("answerCallbackQuery", |b| b["callback_query_id"] == "6")
+            .await;
+        assert!(replay["text"].as_str().unwrap().contains("قدیمی"));
+        assert_eq!(state.always_approvals(), grants);
+    }
+}
+
+#[tokio::test]
 async fn language_registration_retries_and_reopens_from_disk() {
     let mut f = Fixture::new(false, Duration::from_secs(8)).await;
     f.wire
