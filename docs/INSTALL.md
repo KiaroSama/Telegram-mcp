@@ -90,7 +90,7 @@ refuses active accounts and process-owned or ambiguous configuration sources.
 the shared service. Set `TELEGRAM_MCP_LOG_FILE=off` for stderr-only runtime logging;
 this explicit sentinel also works in PowerShell versions that remove empty values.
 
-For the approval bot setup and its `/accounts` and `/bypass` commands, see
+For the approval bot setup and its `/accounts`, `/bypass` and `/language` commands, see
 [Owner approvals](../README.md#owner-approvals). Bypass can skip approval prompts
 but cannot override hard refusals.
 

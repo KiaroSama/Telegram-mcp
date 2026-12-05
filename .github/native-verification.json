@@ -113,7 +113,12 @@
       "server::tests::approval_bot::delivered_owner_decision_survives_another_owner_delivery_failure",
       "server::tests::approval_bot::failed_bypass_change_answers_without_claiming_success_or_refreshing",
       "server::tests::approval_bot::owner_callbacks_are_answered_while_menu_delivery_is_stalled",
-      "server::tests::approval_bot::restricted_prompt_rejects_forged_always_before_all_deliveries_finish"
+      "server::tests::approval_bot::restricted_prompt_rejects_forged_always_before_all_deliveries_finish",
+      "server::tests::approval_bot::language::owners_choose_independent_languages_and_refresh_existing_menus",
+      "server::tests::approval_bot::language::language_registration_retries_and_reopens_from_disk",
+      "server::tests::approval_bot::language::language_switch_keeps_only_bound_revoke_buttons",
+      "server::tests::approval_bot::language::language_switch_refreshes_the_bound_prompt_and_preserves_its_decision",
+      "safeguard::bot::language::tests::both_prompt_languages_are_sealed_under_one_single_use_code"
     ],
     "event_lifecycle": [
       "settled_wait_consumes_exact_burst",

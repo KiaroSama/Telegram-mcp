@@ -1,4 +1,45 @@
 use super::*;
+use std::sync::OnceLock;
+
+pub(super) struct PromptView {
+    english: String,
+    persian: String,
+    pub(super) finished: OnceLock<(Outcome, bool)>,
+}
+
+impl PromptView {
+    pub(super) fn body(&self, lang: Language, code: &str, always: bool) -> Value {
+        json!({
+            "text":lang.pick(&self.english, &self.persian),
+            "parse_mode":"HTML",
+            "reply_markup":{"inline_keyboard":[prompt_buttons(code, always, lang)]},
+            "link_preview_options":{"is_disabled":true}
+        })
+    }
+}
+
+pub(super) fn terminal(outcome: Outcome, ambiguous: bool, lang: Language) -> Option<Value> {
+    let text = match outcome {
+        Outcome::Approved => lang.pick(
+            "✅ Approved. The server will recheck the operation before running it.",
+            "✅ درخواست تأیید شد. سرور پیش از اجرا دوباره آن را بررسی می‌کند.",
+        ),
+        Outcome::Denied => lang.pick(
+            "❌ Denied. The operation did not run.",
+            "❌ درخواست رد شد. عملیات اجرا نشد.",
+        ),
+        Outcome::TimedOut => lang.pick(
+            "⌛ Timed out. The operation did not run.",
+            "⌛ مهلت تأیید تمام شد. عملیات اجرا نشد.",
+        ),
+        Outcome::Unavailable if ambiguous => lang.pick(
+            "⚠️ Delivery could not be confirmed. The operation did not run.",
+            "⚠️ تحویل پیام تأیید نشد. عملیات اجرا نشد.",
+        ),
+        Outcome::Unavailable => return None,
+    };
+    Some(json!({"text":bidi(text),"reply_markup":{"inline_keyboard":[]}}))
+}
 
 impl Request {
     pub(in crate::safeguard) async fn wait_detailed(
@@ -17,16 +58,23 @@ impl Request {
         let delivery_deadline = self
             .deadline
             .min(Instant::now() + Duration::from_secs(DELIVERY_SECONDS));
-        let buttons = prompt_buttons(&self.code, allow_always);
-        let text = prompt_text(
-            &self.code,
-            tool,
-            &args_display,
-            reasons,
-            &bot.config.token,
-            details,
-        );
-        seals.seal_prompt(&self.code, &text)?;
+        let render = |lang| {
+            prompt_text(
+                &self.code,
+                tool,
+                &args_display,
+                reasons,
+                &bot.config.token,
+                details,
+                lang,
+            )
+        };
+        let view = Arc::new(PromptView {
+            english: render(Language::English),
+            persian: render(Language::Persian),
+            finished: OnceLock::new(),
+        });
+        seals.seal_prompt(&self.code, [&view.english, &view.persian])?;
         {
             let mut pending = bot
                 .pending
@@ -37,6 +85,7 @@ impl Request {
                 .context("Approval request is no longer pending")?;
             // The effective policy must be fixed before any owner can answer.
             request.always = allow_always;
+            request.view = Some(Arc::clone(&view));
         }
         let code = self.code.as_str();
         let send_all = async {
@@ -47,25 +96,39 @@ impl Request {
                 return vec![];
             }
             join_all(bot.config.owners.iter().map(|&owner| {
-                let body = json!({"chat_id":owner,"text":text,"parse_mode":"HTML","reply_markup":{"inline_keyboard":[buttons]},"link_preview_options":{"is_disabled":true}});
+                let lang = bot.languages.get(owner);
+                let mut body = view.body(lang, code, allow_always);
+                body["chat_id"] = json!(owner);
                 async move {
-                    let result = match tokio::time::timeout_at(delivery_deadline, bot.api("sendMessage", body)).await {
+                    let result = match tokio::time::timeout_at(
+                        delivery_deadline,
+                        bot.api("sendMessage", body),
+                    )
+                    .await
+                    {
                         Ok(Ok(result)) => result,
-                        Ok(Err(error)) if error.downcast_ref::<RejectedRequest>().is_some() => return Ok(None),
+                        Ok(Err(error)) if error.downcast_ref::<RejectedRequest>().is_some() => {
+                            return Ok(None);
+                        }
                         _ => return Err(()),
                     };
-                    let id = result["message_id"].as_i64().filter(|id| *id > 0).ok_or(())?;
+                    let id = result["message_id"]
+                        .as_i64()
+                        .filter(|id| *id > 0)
+                        .ok_or(())?;
                     {
                         let mut pending = bot.pending.lock().map_err(|_| ())?;
                         let request = pending.get_mut(code).ok_or(())?;
                         // A confirmed owner can answer while another delivery is pending.
                         request.messages.insert(owner, id);
                     }
+                    bot.languages.prompt_delivered(owner, lang);
                     #[cfg(test)]
                     bot.note_prompt_acknowledgment_for_test(code, owner, id);
                     Ok(Some((owner, id)))
                 }
-            })).await
+            }))
+            .await
         };
         let deliveries = send_all.await;
         let ambiguous = deliveries.iter().any(Result::is_err);
@@ -113,18 +176,13 @@ impl Request {
         ) {
             bot.remove_pending(fingerprint)?;
         }
-        let text = match outcome {
-            Outcome::Approved => {
-                "✅ Approved. The server will recheck the operation before running it."
-            }
-            Outcome::Denied => "❌ Denied. The operation did not run.",
-            Outcome::TimedOut => "⌛ Timed out. The operation did not run.",
-            Outcome::Unavailable if ambiguous => {
-                "⚠️ Delivery could not be confirmed. The operation did not run."
-            }
-            Outcome::Unavailable => return Ok(final_outcome),
-        };
-        let completed = join_all(sent.into_iter().map(|(owner, message)| bot.api("editMessageText", json!({"chat_id":owner,"message_id":message,"text":text,"reply_markup":{"inline_keyboard":[]}}))));
+        let _ = view.finished.set((outcome, ambiguous));
+        let completed = join_all(sent.into_iter().filter_map(|(owner, message)| {
+            let mut body = terminal(outcome, ambiguous, bot.languages.get(owner))?;
+            body["chat_id"] = json!(owner);
+            body["message_id"] = json!(message);
+            Some(bot.api("editMessageText", body))
+        }));
         let _ = tokio::time::timeout(Duration::from_secs(2), completed).await;
         Ok(final_outcome)
     }

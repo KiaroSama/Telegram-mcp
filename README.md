@@ -126,6 +126,8 @@ To approve from Telegram, create a dedicated bot with BotFather. Set `TELEGRAM_A
 
 The bot offers **Approve once**, **Deny**, and **Always approve** when the request names a specific chat. Permanent approvals apply to that account, tool, and chat. `/pending` lists waiting requests, `/always` and `/folders` let owners review and revoke grants, and `/reset_always` removes permanent chat approvals after confirmation. Folder grants can authorize specific paths outside configured roots. Protected paths stay blocked.
 
+Send `/language` in the bot's private chat to choose English or Persian. Each owner's choice survives a service restart. The bot updates that chat's command descriptions, menus and open approval prompts. Other owners keep their own language.
+
 `/accounts` lists configured account labels and their last observed connection status. It does not open a new session.
 
 Use `/bypass` to see the current setting and choose a duration. The presets are `1h`, `6h`, `1d`, `7d` and `30d` (30 days). Send `/bypass 2h30m` or `/bypass 90m` for a custom duration. `/bypass forever` keeps prompts off until you send `/bypass off`. Only a configured owner can change this setting. It skips approval prompts for otherwise permitted requests. Protected paths and approval chats stay blocked, sealed approval codes stay redacted, and chat allowlists and Telegram permissions still apply.
