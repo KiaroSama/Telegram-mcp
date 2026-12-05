@@ -339,10 +339,26 @@ impl ApprovalBot {
             .screen
             .into_iter()
             .chain(chat.picker.map(|id| (id, View::Language)));
-        let views =
-            join_all(screens.map(|(id, view)| {
-                self.edit_menu(owner, id, self.render_view(view, chat.language))
-            }));
+        let views = join_all(screens.map(|(id, view)| {
+            let mut body = self.render_view(view, chat.language);
+            if matches!(view, View::Always(_) | View::Folders(_)) {
+                // A translation must not arm callbacks missing from the original menu.
+                let keyboard = &mut body["reply_markup"]["inline_keyboard"];
+                if let Ok(menus) = self.menus.lock()
+                    && let Some(bound) = menus.bound_callbacks(owner, id)
+                    && let Some(rows) = keyboard.as_array_mut()
+                {
+                    rows.retain(|row| {
+                        row[0]["callback_data"]
+                            .as_str()
+                            .is_some_and(|data| bound.contains(data))
+                    });
+                } else {
+                    *keyboard = json!([]);
+                }
+            }
+            self.edit_menu(owner, id, body)
+        }));
         let (commands, button, views, prompts) = tokio::join!(
             commands,
             button,

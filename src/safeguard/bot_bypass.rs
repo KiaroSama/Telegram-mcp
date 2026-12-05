@@ -29,6 +29,12 @@ impl OwnerMenus {
         self.0.insert(owner, (message_id, callbacks));
     }
 
+    pub(super) fn bound_callbacks(&self, owner: i64, message_id: i64) -> Option<&BTreeSet<String>> {
+        self.0
+            .get(&owner)
+            .and_then(|(id, callbacks)| (*id == message_id).then_some(callbacks))
+    }
+
     pub(super) fn consume(&mut self, owner: i64, message_id: i64, data: &str) -> bool {
         if self
             .0

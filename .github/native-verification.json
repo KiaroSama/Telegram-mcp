@@ -116,12 +116,14 @@
       "server::tests::approval_bot::restricted_prompt_rejects_forged_always_before_all_deliveries_finish",
       "server::tests::approval_bot::language::owners_choose_independent_languages_and_refresh_existing_menus",
       "server::tests::approval_bot::language::language_registration_retries_and_reopens_from_disk",
+      "server::tests::approval_bot::language::language_switch_keeps_only_bound_revoke_buttons",
       "server::tests::approval_bot::language::language_switch_refreshes_the_bound_prompt_and_preserves_its_decision",
       "safeguard::bot::language::tests::both_prompt_languages_are_sealed_under_one_single_use_code"
     ],
     "event_lifecycle": [
       "settled_wait_consumes_exact_burst",
       "incoming_wait_preserves_other_account_events",
+      "server::http::drain_tests::http_shutdown_allows_finite_work_and_forces_expiry",
       "rust_mcp_transport::rust_mcp_transport::http::sigterm_clears_http_and_tls_discovery_and_allows_restart",
       "rust_mcp_transport::rust_mcp_transport::stdio::sigterm_exits_cleanly_with_an_open_stdio_connection",
       "rust_mcp_transport::rust_mcp_transport::stdio::sigint_exits_with_open_stdin_and_redirected_stdout"
