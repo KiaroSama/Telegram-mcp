@@ -1,6 +1,6 @@
 [package]
 name = "telegram-mcp"
-version = "3.6.2"
+version = "3.7.0"
 edition = "2024"
 rust-version = "1.100.1"
 description = "Native Rust Telegram MCP server powered by grammers"
@@ -45,11 +45,11 @@ libloading = "0.9"
 md5 = "0.8"
 moxcms = "0.9"
 qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
-lopdf = { version = "0.47", default-features = false }
+lopdf = { version = "0.48", default-features = false }
 rand = "0.10"
 regex = "1"
 reqwest = { version = "0.13", features = ["json", "query", "multipart"] }
-rustls = { version = "=0.23.47", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
+rustls = { version = "=0.23.48", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
 rustls-platform-verifier = "=0.7.1"
 rmcp = { version = "3.12.1", default-features = false, features = ["base64", "client", "elicitation", "macros", "server", "transport-io", "transport-streamable-http-client-reqwest", "transport-streamable-http-server"] }
 roxmltree = "0.21"

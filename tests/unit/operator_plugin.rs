@@ -46,6 +46,11 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
     for name in obsolete {
         fs::write(source.join(name), b"obsolete config").unwrap();
     }
+    for name in [".opencode/skills/local/SKILL.md", ".pi/extensions/local.js"] {
+        let path = source.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "unrelated local client state").unwrap();
+    }
     let portable = root.path().join("portable.zip");
     let antigravity = root.path().join("antigravity.zip");
     package::package(&source, &portable, "portable").unwrap();
@@ -113,8 +118,52 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
     let ag: serde_json::Value =
         serde_json::from_slice(&special["telegram-operator/plugin.json"]).unwrap();
     assert_eq!(ag, expected);
-    assert_eq!(normal.len(), 23);
+    assert_eq!(normal.len(), 35);
     assert_eq!(special.len(), 16);
+    for name in [
+        ".copilot-plugin/plugin.json",
+        ".devin-plugin/plugin.json",
+        ".kimi-plugin/plugin.json",
+        ".muse-plugin/plugin.json",
+        "gemini-extension.json",
+        "package.json",
+    ] {
+        let manifest = read_json(name);
+        assert_eq!(manifest["name"], "telegram-operator", "{name}");
+        assert_eq!(manifest["version"], version, "{name}");
+        for key in ["hooks", "mcpServers", "scripts"] {
+            assert!(manifest.get(key).is_none(), "{name}: {key}");
+        }
+        assert!(!special.contains_key(&format!("telegram-operator/{name}")));
+    }
+    let pi = read_json("package.json");
+    assert_eq!(pi["private"], true);
+    assert_eq!(pi["pi"]["skills"], serde_json::json!(["./skills"]));
+    assert!(pi.get("dependencies").is_none());
+    let muse = read_json(".muse-plugin/marketplace.json");
+    assert_eq!(muse["plugins"][0]["version"], version);
+    assert_eq!(muse["plugins"][0]["source"], "./");
+    let muse = read_json(".muse-plugin/plugin.json");
+    let muse_skills = muse["capabilities"]["skills"].as_array().unwrap();
+    let names = [
+        "telegram-bot-reconstruction",
+        "telegram-chat-migration",
+        "telegram-backup-restore",
+        "telegram-access-audit",
+        "telegram-format-reconstruction",
+        "bot-clone",
+    ];
+    assert_eq!(muse_skills.len(), names.len());
+    for (skill, name) in muse_skills.iter().zip(names) {
+        assert_eq!(skill["id"], name);
+        let path = format!("skills/{name}/SKILL.md");
+        assert_eq!(skill["path"], path.as_str());
+        assert!(normal.contains_key(&format!("telegram-operator/{path}")));
+    }
+    assert_eq!(
+        read_json(".opencode/opencode.json")["skills"],
+        serde_json::json!(["./skills"])
+    );
     assert!(!special.contains_key("telegram-operator/.agents/plugins/marketplace.json"));
     let skills: Vec<_> = normal
         .keys()
@@ -123,6 +172,11 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
     assert_eq!(skills.len(), 12);
     for name in skills {
         assert_eq!(normal[name], special[name]);
+    }
+    for name in [".opencode/skills/local/SKILL.md", ".pi/extensions/local.js"] {
+        let entry = format!("telegram-operator/{name}");
+        assert!(!normal.contains_key(&entry));
+        assert!(!special.contains_key(&entry));
     }
     assert!(normal.contains_key("telegram-operator/LICENSE"));
     assert!(normal.contains_key("telegram-operator/.codex-plugin/plugin.json"));
@@ -167,6 +221,43 @@ fn package_refuses_an_mcp_declaration_in_a_marketplace_entry() {
     let error = package::package(&source, &output, "portable").unwrap_err();
     assert!(error.to_string().contains("mcpServers"));
     assert!(!output.exists());
+}
+
+#[test]
+fn package_refuses_active_client_configuration_before_creating_archive() {
+    for (name, key, value) in [
+        (
+            ".muse-plugin/plugin.json",
+            "hooks",
+            serde_json::json!([{"command": ["synthetic-hook"]}]),
+        ),
+        (
+            "package.json",
+            "scripts",
+            serde_json::json!({"install": "synthetic-hook"}),
+        ),
+        (
+            "package.json",
+            "dependencies",
+            serde_json::json!({"synthetic-dependency": "1"}),
+        ),
+        (
+            ".opencode/opencode.json",
+            "plugin",
+            serde_json::json!(["synthetic-plugin"]),
+        ),
+    ] {
+        let (root, source) = fixture();
+        let path = source.join(name);
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        manifest[key] = value;
+        fs::write(path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+        let output = root.path().join("refused.zip");
+        let error = package::package(&source, &output, "portable").unwrap_err();
+        assert!(error.to_string().contains(name), "{error:#}");
+        assert!(!output.exists());
+    }
 }
 
 #[test]

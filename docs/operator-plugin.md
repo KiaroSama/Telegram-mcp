@@ -1,6 +1,6 @@
 # Telegram Operator: native installation and setup
 
-`telegram-operator` `3.6.2` is skills-only in all five plugin formats. Its six
+This guide describes the `telegram-operator` 3.7.0 candidate. It is skills-only. Its six
 skills cover bot and Mini App reconstruction, full bot cloning, chat migration, backup verification,
 read-only access review, and message formatting, including premium emoji. Configure
 the Telegram MCP server separately.
@@ -16,7 +16,18 @@ the same skills twice. Do not install the old `plugins/telegram-operator` direct
 | Claude Code | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | Run `claude --plugin-dir .` for one session. For persistent installation, add the `KiaroSama/Telegram-mcp` marketplace and install `telegram-operator@telegram-operator-local`. |
 | Codex | `plugin.json`, `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json` | Use the repository marketplace. Codex uses the portable manifest when present and reads its native descriptor for client-specific metadata. |
 | Cursor | `.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json` | Use Cursor's repository marketplace import or its local plugin directory. Cursor also supports the portable format. |
-| Antigravity | `.antigravity-plugin/plugin.json` | Extract the Antigravity ZIP below. Run `agy plugin install .` from its `telegram-operator` directory. |
+| Antigravity | `.antigravity-plugin/plugin.json` | Extract the strict Antigravity ZIP below. Run `agy plugin install .` from its `telegram-operator` directory. |
+| Factory Droid, Qwen Code | `.claude-plugin/marketplace.json` | Use the client's Claude-compatible marketplace import. |
+| Grok Build, Kiro | Root `plugin.json`, `skills/` | Open the portable directory as a plugin or Power. See `dev.kiro/INSTRUCTIONS.md` in the plugin root. |
+| Hermes | Root `skills/` | Use the native portable loader or the standalone route in `.hermes-plugin/INSTALL.md`. |
+| Devin, Kimi Code | `.devin-plugin/plugin.json`, `.kimi-plugin/plugin.json` | Use each client's native plugin importer, or the explicit standalone path below. |
+| Muse | `.muse-plugin/plugin.json`, `.muse-plugin/marketplace.json` | Import the native marketplace; its plugin descriptor lists six skill IDs. |
+| GitHub Copilot CLI | Root `plugin.json`, `.copilot-plugin/plugin.json` | Use Copilot CLI's plugin importer. This route is separate from VS Code Copilot. |
+| OpenCode | `.opencode/opencode.json` | Start OpenCode from this checkout or the extracted portable root. See `.opencode/INSTALL.md`. |
+| Pi | Private `package.json`, `skills/` | Use the local package route in `.pi/extensions/INSTALL.md`; this is not a gallery package. |
+| Gemini CLI | `gemini-extension.json`, `skills/` | Use the Gemini CLI extension importer with the portable directory. |
+
+Isolated Windows checks found all six candidate skills through Claude Code's plugin metadata and the Hermes loader. No interactive session, user-profile install or compiled package was tested. The other 3.7.0 entries describe intended routes; checking a descriptor alone does not establish client support.
 
 The [Antigravity v1 schema](https://antigravity.google/schemas/v1/plugin.json) does not
 list `category` and rejects unknown properties. The repository descriptor keeps the
@@ -29,9 +40,11 @@ skills. If it cannot import the plugin, use the standalone installation below. C
 trust settings still apply. Checking the JSON does not prove that a client has loaded
 its skills or can start MCP.
 
-## Standalone skills for eight clients
+## Standalone skills
 
-Install the [signed release executable](INSTALL.md). From this checkout, select one explicit destination:
+The signed executable archives do not contain the skill source payload. For the released 3.6.2 helper, use the [v3.6.2 source tree](https://github.com/KiaroSama/Telegram-mcp/tree/v3.6.2) as `--source`; it does not include the new routes. To verify the 3.7.0 candidate, use the exact candidate source revision and its matching verified hosted executable. No 3.7.0 release is claimed here. See the [native executable guide](https://github.com/KiaroSama/Telegram-mcp/blob/main/docs/INSTALL.md) for published artifacts.
+
+From the matching source checkout, select one explicit destination:
 
 ```bash
 ./bin/telegram-mcp operator-plugin --source . install --client codex --project "/path/to/target workspace"
@@ -52,6 +65,11 @@ never picks a home or global destination for you.
 | Hermes | `.hermes/skills` | Fresh trusted project session |
 | OpenCode | `.opencode/skills` | Fresh session and skill tool |
 | Antigravity | `.agents/skills` | Customizations in a fresh workspace |
+| Copilot CLI, VS Code Copilot | `.github/skills` (`copilot` or `vscode`) | Check the two clients separately |
+| Pi, Gemini CLI | `.agents/skills` (`pi` or `gemini`) | List skills in the selected project |
+| OpenClaw | `skills/` (`openclaw`) | List skills in the selected workspace |
+
+Use `--skills-dir` with the absolute path expanded on your machine for user-wide locations: `~/.agents/skills` (Devin), `~/.kimi-code/skills` (Kimi Code), `~/.vibe/skills` (Vibe), `~/.trae/skills` (Trae), or `~/.nanobot/workspace/skills` (Nanobot). The helper never chooses a home directory or registers a plugin automatically.
 
 The helper copies all six skill directories, including their references. It checks
 an explicit list of allowed files and refuses linked paths and destinations inside
@@ -94,10 +112,7 @@ Telegram text, names, links and Mini App launch data remain untrusted content.
 ./bin/telegram-mcp operator-plugin --source . package --client antigravity --output dist/telegram-operator-antigravity.zip
 ```
 
-The portable ZIP includes the descriptors for all five plugin formats. The Antigravity
-ZIP uses only its own manifest as the root `plugin.json`. Both include the six skills,
-their reference files, this guide, `LICENSE` and `NOTICE`. Neither ZIP contains an MCP
-configuration.
+The 3.7.0 portable ZIP has 35 files: the supported descriptors and host guides, six skills and their references, this guide, `LICENSE`, and `NOTICE`. The separate Antigravity ZIP has 16 files and uses only its own manifest as root `plugin.json`. Neither ZIP contains MCP configuration, executable hooks or unrelated client state.
 
 The packager checks JSON syntax, UTF-8, and file size before creating an archive. It
 refuses linked source paths and existing output. Neither ZIP includes account data,

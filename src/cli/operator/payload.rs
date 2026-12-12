@@ -14,26 +14,34 @@ pub const SKILLS: [(&str, &str); 6] = [
     ("telegram-format-reconstruction", "fidelity.md"),
     ("bot-clone", "clone-blueprint.md"),
 ];
-pub const TREES: [&str; 6] = [
+const TREES: [&str; 12] = [
     "skills",
     ".claude-plugin",
     ".codex-plugin",
     ".agents/plugins",
     ".cursor-plugin",
     ".antigravity-plugin",
+    ".copilot-plugin",
+    ".devin-plugin",
+    ".hermes-plugin",
+    ".kimi-plugin",
+    ".muse-plugin",
+    "dev.kiro",
 ];
 
 pub fn client_directory(name: &str) -> Result<&'static str> {
     match name {
         "claude" => Ok(".claude/skills"),
-        "codex" | "antigravity" => Ok(".agents/skills"),
+        "codex" | "antigravity" | "pi" | "gemini" => Ok(".agents/skills"),
         "cursor" => Ok(".cursor/skills"),
         "kiro" => Ok(".kiro/skills"),
         "cline" => Ok(".cline/skills"),
         "hermes" => Ok(".hermes/skills"),
         "opencode" => Ok(".opencode/skills"),
+        "copilot" | "vscode" => Ok(".github/skills"),
+        "openclaw" => Ok("skills"),
         _ => bail!(
-            "Unknown skill client; choose claude, codex, cursor, kiro, cline, hermes, opencode or antigravity"
+            "Unknown skill client; choose claude, codex, cursor, kiro, cline, hermes, opencode, antigravity, copilot, vscode, pi, gemini or openclaw"
         ),
     }
 }
@@ -49,6 +57,18 @@ pub fn files() -> BTreeSet<String> {
         ".cursor-plugin/plugin.json",
         ".cursor-plugin/marketplace.json",
         ".antigravity-plugin/plugin.json",
+        ".copilot-plugin/plugin.json",
+        ".devin-plugin/plugin.json",
+        ".hermes-plugin/INSTALL.md",
+        ".kimi-plugin/plugin.json",
+        ".muse-plugin/marketplace.json",
+        ".muse-plugin/plugin.json",
+        ".opencode/INSTALL.md",
+        ".opencode/opencode.json",
+        ".pi/extensions/INSTALL.md",
+        "dev.kiro/INSTRUCTIONS.md",
+        "gemini-extension.json",
+        "package.json",
     ]
     .into_iter()
     .map(str::to_owned)
@@ -151,14 +171,57 @@ pub(super) fn check_parents(source: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn declares_mcp(value: &Value) -> bool {
+fn active_field(value: &Value) -> Option<&str> {
     match value {
-        Value::Object(fields) => {
-            fields.contains_key("mcpServers") || fields.values().any(declares_mcp)
-        }
-        Value::Array(items) => items.iter().any(declares_mcp),
-        _ => false,
+        Value::Object(fields) => fields.iter().find_map(|(key, value)| {
+            if matches!(
+                key.as_str(),
+                "mcpServers" | "mcp" | "lspServers" | "hooks" | "sessionStart"
+            ) {
+                Some(key.as_str())
+            } else {
+                active_field(value)
+            }
+        }),
+        Value::Array(items) => items.iter().find_map(active_field),
+        _ => None,
     }
+}
+
+fn validate_manifest(file: &str, manifest: &Value) -> Result<()> {
+    let fields = manifest
+        .as_object()
+        .with_context(|| format!("Package JSON must be an object: {file}"))?;
+    if let Some(field) = active_field(manifest) {
+        bail!("Package manifest declares {field}: {file}");
+    }
+    match file {
+        "package.json" => ensure!(
+            manifest["private"] == true
+                && manifest["pi"] == serde_json::json!({"skills": ["./skills"]})
+                && fields.keys().all(|key| matches!(
+                    key.as_str(),
+                    "name"
+                        | "version"
+                        | "description"
+                        | "private"
+                        | "homepage"
+                        | "repository"
+                        | "license"
+                        | "pi"
+                )),
+            "Expected a private, skills-only Pi package: {file}"
+        ),
+        ".opencode/opencode.json" => ensure!(
+            manifest["skills"] == serde_json::json!(["./skills"])
+                && fields
+                    .keys()
+                    .all(|key| matches!(key.as_str(), "$schema" | "skills")),
+            "Expected a local skills-only OpenCode config: {file}"
+        ),
+        _ => {}
+    }
+    Ok(())
 }
 
 pub fn read_payload(source: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
@@ -218,10 +281,7 @@ pub fn read_payload(source: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
         if file.ends_with(".json") {
             let manifest: Value = serde_json::from_slice(&bytes)
                 .with_context(|| format!("Invalid package JSON: {file}"))?;
-            ensure!(
-                !declares_mcp(&manifest),
-                "Package manifest declares mcpServers: {file}"
-            );
+            validate_manifest(&file, &manifest)?;
         }
         let key = if file == "docs/operator-plugin.md" {
             "README.md".to_owned()

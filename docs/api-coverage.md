@@ -81,6 +81,12 @@ claim those checks ran.
 
 ## Upstream sync
 
+### Upstream sync (2026-12-12, v3.7.0 candidate)
+
+- Keep [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) on Layer 234 and [Grammers Secret Chat v0.8.1 `c799051bbd40`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/c799051bbd40ab1e34c660cc580de5ad9733ca61). Both revisions were unchanged.
+- The chigwell comparison was frozen at [v3.5.15 `fee00dd07edc`](https://github.com/chigwell/telegram-mcp/commit/fee00dd07edc79877a2413b1a5c8109e7ede9ed5) and includes 167 PRs after #450. The review identified differences in event snapshots and batch checkpoints, explicit tool allowlists, public-post search and quota checks, message lookup, public links and community reads. It did not establish full behavior parity or add native ports.
+- The separate follow-up through [v3.5.18 `af3bb4ade921`](https://github.com/chigwell/telegram-mcp/compare/fee00dd07edc79877a2413b1a5c8109e7ede9ed5...af3bb4ade921c5a89c3887ce72981054af79e8fd) adds seven commits. [#623](https://github.com/chigwell/telegram-mcp/pull/623) changes successful batch rows; [#615](https://github.com/chigwell/telegram-mcp/pull/615) changes an upstream webhook route with no native counterpart. [#624](https://github.com/chigwell/telegram-mcp/pull/624) adds an eligible-chat spam report, distinct from native anti-spam false-positive reporting. None of these changes is implemented here.
+
 ### Upstream sync (2026-12-05, v3.6.2)
 
 - Retain [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) for `grammers-mtproto` and `grammers-tl-types`. The upstream head and the pinned Telegram Layer 234 are unchanged.

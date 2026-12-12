@@ -17,7 +17,7 @@ Each release includes a `.sha256` checksum and a detached `.sig` for each archiv
 
 Each archive has one executable: `bin/telegram-mcp.exe` on Windows or `bin/telegram-mcp` on Linux. Both helpers are subcommands: `telegram-mcp emoji-studio` and `telegram-mcp operator-plugin`. The Windows archive also includes the PowerShell 7 launchers `start-mcp.ps1` and `Manage-Accounts.ps1`. If extraction drops Linux executable permissions, run `chmod +x bin/telegram-mcp`.
 
-When upgrading from v3.6.1, preserve your private configuration and state. Keep the previous verified archive so you can roll back. After verifying and installing the new executable, run `.\bin\telegram-mcp.exe --version` in PowerShell or `./bin/telegram-mcp --version` on Linux. For v3.6.2, expect `telegram-mcp 3.6.2`. Confirm that your client can connect before retiring the rollback archive.
+When upgrading, preserve your private configuration and state and keep the previous verified archive for rollback. Run `.\bin\telegram-mcp.exe --version` in PowerShell or `./bin/telegram-mcp --version` on Linux and compare the result with the signed release tag. The published v3.6.2 reports `telegram-mcp 3.6.2`; 3.7.0 is a candidate, not a signed release. Confirm that your client can connect before retiring the rollback archive. The executable archive does not include the skill source; see [Telegram Operator setup](operator-plugin.md) for the matching source revision.
 
 For the commands below, add the `bin/` directory to `PATH` or use the full path to the executable. The server does not require Python. The launchers use `bin/` by default; to use a different executable, set `TELEGRAM_MCP_BINARY` to its full path. See [CONTRIBUTING.md](../CONTRIBUTING.md) for hosted build and test details.
 

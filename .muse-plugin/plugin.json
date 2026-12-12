@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "name": "telegram-operator",
+  "displayName": "Telegram Operator",
+  "version": "3.7.0",
+  "description": "Authorized Telegram reconstruction, bot cloning, migration, backup, access review and formatting workflows.",
+  "compat": { "source": "native", "manifestDir": ".muse-plugin" },
+  "capabilities": {
+    "skills": [
+      { "id": "telegram-bot-reconstruction", "path": "skills/telegram-bot-reconstruction/SKILL.md" },
+      { "id": "telegram-chat-migration", "path": "skills/telegram-chat-migration/SKILL.md" },
+      { "id": "telegram-backup-restore", "path": "skills/telegram-backup-restore/SKILL.md" },
+      { "id": "telegram-access-audit", "path": "skills/telegram-access-audit/SKILL.md" },
+      { "id": "telegram-format-reconstruction", "path": "skills/telegram-format-reconstruction/SKILL.md" },
+      { "id": "bot-clone", "path": "skills/bot-clone/SKILL.md" }
+    ]
+  }
+}

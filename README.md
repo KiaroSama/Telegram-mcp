@@ -30,7 +30,7 @@ Telegram MCP reads and searches chats, sends messages, handles media, and manage
 
 The tag badge updates automatically from [GitHub tags](https://github.com/KiaroSama/Telegram-mcp/tags). [GitHub Releases](https://github.com/KiaroSama/Telegram-mcp/releases) hosts the signed archives, each with a `.sha256` checksum and a `.sig` signature. Each release also includes `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem`, and `publisher-key.pem`. GitHub records build provenance attestations for the archives and signed checksum files. See the [installation guide](docs/INSTALL.md#build-or-obtain-a-native-artifact) for verification instructions.
 
-Version 3.6.2 fixes the order of retained messages around leap seconds and keeps cached emoji fingerprints when a catalog scan is incomplete. Direct and bridged MCP clients report the Telegram MCP name and build version. On Unix, either SIGINT or SIGTERM starts a graceful shutdown.
+The 3.7.0 candidate expands Telegram Operator's skills-only client routes and reconciles dependency updates. It is not a published release. The published 3.6.2 release fixes retained-message ordering around leap seconds and preserves cached emoji fingerprints during incomplete scans. It also corrects MCP identity reporting and handles SIGINT and SIGTERM on Unix.
 
 ## Install
 
@@ -146,7 +146,7 @@ On first open of an account with a supported legacy secret-chat store, the serve
 
 ## Telegram Operator plugin
 
-`telegram-operator` 3.6.2 ships six workflow skills in five formats: Portable Agent Plugins 1.0.0, Claude Code, Codex, Cursor and Antigravity. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
+This checkout contains the `telegram-operator` 3.7.0 candidate. It keeps the same six workflow skills and adds declarative client routes; see the installation guide for the available routes and their verification limits. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
 
 ## Docker
 

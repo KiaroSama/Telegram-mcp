@@ -173,7 +173,9 @@
     "plugin_distribution": [
       "tests::installer_failure_rolls_back_only_new_owned_files",
       "tests::package_flavors_preserve_skills_and_omit_runtime_credentials",
-      "native_installer_cli_uses_explicit_source_and_preserves_collision"
+      "tests::package_refuses_active_client_configuration_before_creating_archive",
+      "native_installer_cli_uses_explicit_source_and_preserves_collision",
+      "native_installer_cli_routes_new_project_clients_without_registering_plugins"
     ]
   }
 }

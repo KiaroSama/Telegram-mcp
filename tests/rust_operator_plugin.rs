@@ -92,11 +92,23 @@ fn native_packager_cli_creates_a_real_archive_without_runtime_state() {
         String::from_utf8_lossy(&run.stderr)
     );
     let mut archive = zip::ZipArchive::new(fs::File::open(output).unwrap()).unwrap();
-    assert_eq!(archive.len(), 23);
+    assert_eq!(archive.len(), 35);
     for name in [
         ".agents/plugins/marketplace.json",
         ".cursor-plugin/marketplace.json",
         ".antigravity-plugin/plugin.json",
+        ".copilot-plugin/plugin.json",
+        ".devin-plugin/plugin.json",
+        ".hermes-plugin/INSTALL.md",
+        ".kimi-plugin/plugin.json",
+        ".muse-plugin/marketplace.json",
+        ".muse-plugin/plugin.json",
+        ".opencode/INSTALL.md",
+        ".opencode/opencode.json",
+        ".pi/extensions/INSTALL.md",
+        "dev.kiro/INSTRUCTIONS.md",
+        "gemini-extension.json",
+        "package.json",
     ] {
         archive
             .by_name(&format!("telegram-operator/{name}"))
@@ -114,6 +126,42 @@ fn native_packager_cli_creates_a_real_archive_without_runtime_state() {
             Some("mcp.json" | ".mcp.json" | "mcp_config.json")
         ));
     }
+}
+
+#[test]
+fn native_installer_cli_routes_new_project_clients_without_registering_plugins() {
+    let root = temporary_root();
+    for (client, target) in [
+        ("copilot", ".github/skills"),
+        ("vscode", ".github/skills"),
+        ("pi", ".agents/skills"),
+        ("gemini", ".agents/skills"),
+        ("openclaw", "skills"),
+    ] {
+        let project = root.path().join(client);
+        let run = command(root.path())
+            .args(["install", "--client", client, "--project"])
+            .arg(&project)
+            .output()
+            .unwrap();
+        assert!(
+            run.status.success(),
+            "{client}: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let skills = project.join(target);
+        assert_eq!(fs::read_dir(&skills).unwrap().count(), 6, "{client}");
+        assert!(skills.join("bot-clone/SKILL.md").is_file(), "{client}");
+        assert!(!project.join("plugin.json").exists(), "{client}");
+    }
+    let project = root.path().join("unknown client");
+    let run = command(root.path())
+        .args(["install", "--client", "invalid", "--project"])
+        .arg(&project)
+        .output()
+        .unwrap();
+    assert!(!run.status.success());
+    assert!(!project.exists());
 }
 
 #[test]

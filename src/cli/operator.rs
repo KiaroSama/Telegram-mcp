@@ -23,6 +23,7 @@ pub(crate) struct Cli {
 enum Action {
     /// Copy six complete skills to an explicitly chosen project/client or skills directory.
     Install {
+        /// Select a project route, such as opencode, copilot, vscode, pi, gemini or openclaw.
         #[arg(long, requires = "project")]
         client: Option<String>,
         #[arg(long, conflicts_with = "skills_dir", requires = "client")]
