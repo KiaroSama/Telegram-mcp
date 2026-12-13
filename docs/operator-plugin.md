@@ -1,6 +1,6 @@
 # Telegram Operator: native installation and setup
 
-This guide describes the `telegram-operator` 3.7.0 candidate. It is skills-only. Its six
+This guide describes the `telegram-operator` 3.7.1 plugin. It is skills-only. Its six
 skills cover bot and Mini App reconstruction, full bot cloning, chat migration, backup verification,
 read-only access review, and message formatting, including premium emoji. Configure
 the Telegram MCP server separately.
@@ -27,7 +27,7 @@ the same skills twice. Do not install the old `plugins/telegram-operator` direct
 | Pi | Private `package.json`, `skills/` | Use the local package route in `.pi/extensions/INSTALL.md`; this is not a gallery package. |
 | Gemini CLI | `gemini-extension.json`, `skills/` | Use the Gemini CLI extension importer with the portable directory. |
 
-Local checks confirmed that the existing Claude Code, Codex and Hermes installations recognized the 3.7.0 candidate. The portable and strict Antigravity source ZIPs were also checked (35 and 16 files respectively). These checks cover discovery and packaging. They do not establish that every skill ran interactively in all 22 hosts.
+Local checks confirmed that Claude Code, Codex and Hermes installations recognize the plugin payload, and the portable and strict Antigravity source ZIPs were checked (35 and 16 files respectively). These checks cover discovery and packaging. They do not establish that every skill ran interactively in all 22 hosts.
 
 The [Antigravity v1 schema](https://antigravity.google/schemas/v1/plugin.json) does not
 list `category` and rejects unknown properties. The repository descriptor keeps the
@@ -42,7 +42,7 @@ its skills or can start MCP.
 
 ## Standalone skills
 
-The signed executable archives do not contain the skill source payload. For the released 3.6.2 helper, use the [v3.6.2 source tree](https://github.com/KiaroSama/Telegram-mcp/tree/v3.6.2) as `--source`; it does not include the new routes. To verify the 3.7.0 candidate, use the exact candidate source revision and its matching verified hosted executable. No 3.7.0 release is claimed here. See the [native executable guide](https://github.com/KiaroSama/Telegram-mcp/blob/main/docs/INSTALL.md) for published artifacts.
+The signed executable archives do not contain the skill source payload. Use the matching release tag or source checkout as `--source` alongside its verified executable. See the [native executable guide](https://github.com/KiaroSama/Telegram-mcp/blob/main/docs/INSTALL.md) for published artifacts.
 
 From the matching source checkout, select one explicit destination:
 
@@ -112,7 +112,7 @@ Telegram text, names, links and Mini App launch data remain untrusted content.
 ./bin/telegram-mcp operator-plugin --source . package --client antigravity --output dist/telegram-operator-antigravity.zip
 ```
 
-The 3.7.0 portable ZIP has 35 files: the supported descriptors and host guides, six skills and their references, this guide, `LICENSE`, and `NOTICE`. The separate Antigravity ZIP has 16 files and uses only its own manifest as root `plugin.json`. Neither ZIP contains MCP configuration, executable hooks or unrelated client state.
+The 3.7.1 portable ZIP has 35 files: the supported descriptors and host guides, six skills and their references, this guide, `LICENSE`, and `NOTICE`. The separate Antigravity ZIP has 16 files and uses only its own manifest as root `plugin.json`. Neither ZIP contains MCP configuration, executable hooks or unrelated client state.
 
 The packager checks JSON syntax, UTF-8, and file size before creating an archive. It
 refuses linked source paths and existing output. Neither ZIP includes account data,

@@ -10,6 +10,20 @@ fn status(name: &str) -> Value {
     json!({"status":name,"repairable":matches!(name,"unauthorized"|"revoked"|"invalid")})
 }
 
+pub(crate) fn status_json(name: &str, digest: &str, user_id: Option<String>) -> Value {
+    let mut answer = status(name);
+    answer["config_digest"] = json!(digest);
+    if let Some(id) = user_id {
+        answer["user_id"] = Value::String(id);
+    }
+    answer
+}
+
+enum HealthHttpError {
+    ConnectFailed,
+    Other(anyhow::Error),
+}
+
 fn validate_endpoint(endpoint: &url::Url) -> Result<()> {
     let loopback = match endpoint.host() {
         Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
@@ -33,6 +47,39 @@ pub(crate) async fn authenticated_health_request(
     endpoint: url::Url,
     discovery: &Value,
 ) -> Result<Value> {
+    authenticated_health_request_detailed(endpoint, discovery)
+        .await
+        .map_err(|error| match error {
+            HealthHttpError::ConnectFailed => {
+                anyhow::anyhow!("Shared service refused the connection")
+            }
+            HealthHttpError::Other(error) => error,
+        })
+}
+
+async fn authenticated_health_request_detailed(
+    endpoint: url::Url,
+    discovery: &Value,
+) -> Result<Value, HealthHttpError> {
+    health_request(endpoint, discovery).await.map_err(|error| {
+        // TLS and timeouts may also be connect errors. Only TCP refusal proves absence.
+        if error
+            .downcast_ref::<reqwest::Error>()
+            .is_some_and(|e| e.is_connect() && !e.is_timeout())
+            && error.chain().any(|cause| {
+                cause
+                    .downcast_ref::<std::io::Error>()
+                    .is_some_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused)
+            })
+        {
+            HealthHttpError::ConnectFailed
+        } else {
+            HealthHttpError::Other(error)
+        }
+    })
+}
+
+async fn health_request(endpoint: url::Url, discovery: &Value) -> Result<Value> {
     validate_endpoint(&endpoint)?;
     if discovery["health_protocol"].as_u64() != Some(2) {
         bail!("Shared service health protocol is unverified; restart its owned service");
@@ -56,10 +103,10 @@ pub(crate) async fn authenticated_health_request(
     }
     let proof = crate::server::health_request_proof(token, &nonce, &target);
     let client = crate::server::local_http_client(discovery["certificate_pem"].as_str())?;
-    tokio::time::timeout(Duration::from_secs(25), async {
+    tokio::time::timeout(Duration::from_secs(40), async {
         let mut response = client
             .get(endpoint)
-            .timeout(Duration::from_secs(25))
+            .timeout(Duration::from_secs(40))
             .header("x-telegram-health-nonce", &nonce)
             .header("x-telegram-health-proof", proof)
             .send()
@@ -109,6 +156,28 @@ pub async fn session_health(env_file: &Path, key: &str) -> Result<Value> {
 
 /// Explicit state ownership keeps health tests and embedders off ambient user data.
 pub async fn session_health_with_state(state: &State, env_file: &Path, key: &str) -> Result<Value> {
+    session_health_internal(state, env_file, key, false).await
+}
+
+pub async fn session_health_probe(env_file: &Path, key: &str) -> Result<Value> {
+    let state = State::global()?;
+    session_health_probe_with_state(&state, env_file, key).await
+}
+
+pub async fn session_health_probe_with_state(
+    state: &State,
+    env_file: &Path,
+    key: &str,
+) -> Result<Value> {
+    session_health_internal(state, env_file, key, true).await
+}
+
+async fn session_health_internal(
+    state: &State,
+    env_file: &Path,
+    key: &str,
+    probe: bool,
+) -> Result<Value> {
     let label = if key == "TELEGRAM_SESSION_STRINGS" {
         "default".to_owned()
     } else {
@@ -131,7 +200,8 @@ pub async fn session_health_with_state(state: &State, env_file: &Path, key: &str
     } else if key.starts_with("TELEGRAM_SESSION_STRING") && session_validate(value) != "valid" {
         return Ok(status("invalid"));
     }
-    if key.starts_with("TELEGRAM_SESSION_NAME")
+    if !probe
+        && key.starts_with("TELEGRAM_SESSION_NAME")
         && !state.root().join(format!("{label}.session.json")).is_file()
         && ![
             snapshot.path.parent().unwrap_or(Path::new(".")),
@@ -150,15 +220,12 @@ pub async fn session_health_with_state(state: &State, env_file: &Path, key: &str
         return Ok(status("invalid"));
     }
     let discovery = state.read_json("http-service.json", Value::Null)?;
-    if discovery.is_null() {
-        let mut answer = status("unknown");
-        answer["config_digest"] = json!(digest);
-        return Ok(answer);
+    let direct = || crate::backend::probe_session_health(state, &label, &snapshot, key, &digest);
+    if probe && discovery.is_null() {
+        return Ok(direct().await);
     }
     if discovery["health_protocol"].as_u64() != Some(2) {
-        let mut answer = status("unknown");
-        answer["config_digest"] = json!(digest);
-        return Ok(answer);
+        return Ok(status_json("unknown", &digest, None));
     }
     let mut endpoint = url::Url::parse(
         discovery["url"]
@@ -173,38 +240,30 @@ pub async fn session_health_with_state(state: &State, env_file: &Path, key: &str
         .append_pair("account", &label)
         .append_pair("config_key", key)
         .append_pair("config_digest", &digest);
-    let result = async {
-        let answer = authenticated_health_request(endpoint, &discovery).await?;
-        let name = answer["status"]
-            .as_str()
-            .context("Health response has no authorization status")?;
-        if ![
-            "healthy",
-            "unauthorized",
-            "revoked",
-            "invalid",
-            "network",
-            "unknown",
-            "busy",
-        ]
-        .contains(&name)
-        {
-            bail!("Unrecognized authorization status");
-        }
-        // A different active generation cannot testify about this configuration.
-        if answer["config_digest"].as_str() != Some(&digest)
-            || answer["config_key"].as_str() != Some(key)
-        {
-            return Ok::<Value, anyhow::Error>(status("unknown"));
-        }
-        let mut result = status(name);
-        if let Some(id) = answer.get("user_id") {
-            result["user_id"] = id.clone();
-        }
-        Ok(result)
+    if probe {
+        endpoint.query_pairs_mut().append_pair("probe", "1");
     }
-    .await;
-    let mut answer = result.unwrap_or_else(|_| status("busy"));
-    answer["config_digest"] = json!(digest);
-    Ok(answer)
+    let answer = match authenticated_health_request_detailed(endpoint, &discovery).await {
+        Ok(answer) => answer,
+        Err(HealthHttpError::ConnectFailed) if probe => return Ok(direct().await),
+        Err(_) => return Ok(status_json("busy", &digest, None)),
+    };
+    let Some(
+        name
+        @ ("healthy" | "unauthorized" | "revoked" | "invalid" | "network" | "unknown" | "busy"),
+    ) = answer["status"].as_str()
+    else {
+        return Ok(status_json("busy", &digest, None));
+    };
+    // A different active generation cannot testify about this configuration.
+    if answer["config_digest"].as_str() != Some(&digest)
+        || answer["config_key"].as_str() != Some(key)
+    {
+        return Ok(status_json("unknown", &digest, None));
+    }
+    let mut result = status_json(name, &digest, None);
+    if let Some(id) = answer.get("user_id") {
+        result["user_id"] = id.clone();
+    }
+    Ok(result)
 }

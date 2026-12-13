@@ -165,8 +165,34 @@ pub(super) fn candidates(
     state: &State,
     snapshot: &ConfigSnapshot,
     label: &str,
+    persist: bool,
 ) -> Result<Vec<Candidate>> {
-    import_legacy(state)?;
+    let legacy = legacy_entries(state)?;
+    let store = if let Some(entries) = legacy {
+        let merge = |store: &mut Value| -> Result<()> {
+            let rows = store
+                .as_object_mut()
+                .context("Native proxy pool state is invalid")?;
+            for (id, record) in entries {
+                if !rows.contains_key(&id) {
+                    ensure!(rows.len() < 4096, "Native proxy pool reached 4096 entries");
+                    rows.insert(id, record);
+                }
+            }
+            Ok(())
+        };
+        if persist {
+            state.update_json("proxies-v1.json", json!({}), merge)?;
+            state.write_json("proxy-legacy-import-v1.json", &json!(true))?;
+            state.read_json("proxies-v1.json", json!({}))?
+        } else {
+            let mut store = state.read_json("proxies-v1.json", json!({}))?;
+            merge(&mut store)?;
+            store
+        }
+    } else {
+        state.read_json("proxies-v1.json", json!({}))?
+    };
     let mut choices = vec![];
     if let Some(proxy) = configured(snapshot, label)? {
         choices.push(Candidate {
@@ -178,7 +204,6 @@ pub(super) fn candidates(
         id: "direct".into(),
         proxy: None,
     });
-    let store = state.read_json("proxies-v1.json", json!({}))?;
     let rows = store.as_object().context("Proxy pool state is invalid")?;
     ensure!(
         rows.len() <= 4096,
@@ -222,13 +247,13 @@ pub(super) fn candidates(
 
 /// Import each legacy pool once. Old bytes are preserved, and newly managed
 /// entries win when the same capability already exists in the native store.
-fn import_legacy(state: &State) -> Result<()> {
+fn legacy_entries(state: &State) -> Result<Option<BTreeMap<String, Value>>> {
     if state.read_json("proxy-legacy-import-v1.json", json!(false))? == json!(true) {
-        return Ok(());
+        return Ok(None);
     }
     let legacy = state.read_json("proxy-pool.json", Value::Null)?;
     if legacy.is_null() {
-        return Ok(());
+        return Ok(None);
     }
     let object = legacy
         .as_object()
@@ -288,20 +313,7 @@ fn import_legacy(state: &State) -> Result<()> {
             add(label, rows)?;
         }
     }
-    state.update_json("proxies-v1.json", json!({}), |store| {
-        let rows = store
-            .as_object_mut()
-            .context("Native proxy pool state is invalid")?;
-        for (id, record) in entries {
-            if !rows.contains_key(&id) {
-                ensure!(rows.len() < 4096, "Native proxy pool reached 4096 entries");
-                rows.insert(id, record);
-            }
-        }
-        Ok(())
-    })?;
-    state.write_json("proxy-legacy-import-v1.json", &json!(true))?;
-    Ok(())
+    Ok(Some(entries))
 }
 
 pub(super) fn in_pool(record: &Value, pool: &str) -> bool {

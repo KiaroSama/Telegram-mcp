@@ -1,5 +1,75 @@
 use super::*;
 
+#[tokio::test(start_paused = true)]
+async fn http_health_probe_rejects_mismatched_generation_and_preserves_passive_unknown() {
+    use axum::extract::{Query, State as AxumState};
+    struct ActiveOwner;
+    #[async_trait]
+    impl Telegram for ActiveOwner {
+        async fn invoke(&self, method: &str, params: Value) -> Result<Value> {
+            assert_eq!(method, "local.session_health");
+            match params["config_digest"].as_str() {
+                Some("revoked") => Ok(json!({"status":"revoked","authorized":false})),
+                Some("busy") => std::future::pending().await,
+                Some("unknown") => Err(crate::session::SessionError.into()),
+                Some("network") => Err(grammers_mtsender::InvocationError::Io(
+                    std::io::ErrorKind::TimedOut.into(),
+                )
+                .into()),
+                _ => panic!("The request must match the cached generation"),
+            }
+        }
+        async fn resolve_peer(&self, _: &Value) -> Result<Value> {
+            bail!("Unexpected peer lookup")
+        }
+    }
+    let (mcp, _, _temp) = service(json!({}), access::AccessPolicy::default());
+    let key = "TELEGRAM_SESSION_NAME_HEALTH";
+    let mut query = HashMap::from([
+        ("account".to_owned(), "health".to_owned()),
+        ("config_key".into(), key.into()),
+    ]);
+    let request = |query| http::health(AxumState(mcp.clone()), Query(query));
+    let passive = request(query.clone()).await.0;
+    assert_eq!(
+        passive,
+        json!({"status":"unknown","account":"health","reason":"Account is not owned by this service"})
+    );
+    query.insert("probe".into(), "1".into());
+    for digest in [None, Some("wrong")] {
+        if let Some(digest) = digest {
+            query.insert("config_digest".into(), digest.into());
+        }
+        let rejected = request(query.clone()).await.0;
+        assert_eq!(rejected["status"], "unknown");
+        assert_eq!(
+            rejected["reason"],
+            "Requested configuration is not owned by this service"
+        );
+        assert!(rejected.get("config_digest").is_none());
+        assert!(!mcp.runtime.accounts.lock().await.contains_key("health"));
+    }
+    let closed = closing_owner(true, false);
+    insert_owner(&mcp, "health", closed.clone()).await;
+    assert_eq!(request(query.clone()).await.0["status"], "unknown");
+    assert_eq!(closed.closes.load(std::sync::atomic::Ordering::SeqCst), 0);
+    for status in ["revoked", "unknown", "network", "busy"] {
+        mcp.runtime.accounts.lock().await.insert(
+            "health".into(),
+            Arc::new(Account {
+                api: Arc::new(ActiveOwner),
+                serial: Arc::new(Mutex::new(())),
+                generation: Some(format!("{key}:{status}")),
+            }),
+        );
+        query.insert("config_digest".into(), status.into());
+        let answer = request(query.clone()).await.0;
+        assert_eq!(answer["status"], status);
+        assert_eq!(answer["config_key"], key);
+        assert_eq!(answer["config_digest"], status);
+    }
+}
+
 struct HealthOwner {
     calls: StdMutex<Vec<Value>>,
 }

@@ -61,36 +61,29 @@ impl PersistentSession {
             .auth_leases
             .lock()
             .map_err(|_| anyhow::anyhow!("Authorization lease lock unavailable"))?;
-        for key in data
-            .dc_options
-            .values()
-            .filter_map(|dc| dc.auth_key.as_ref())
-        {
-            let fingerprint = crate::lowercase_hex(&Sha256::digest(key));
-            if leases.contains_key(&fingerprint) {
-                continue;
-            }
-            let path = self.state.root().join(format!("auth-{fingerprint}.lock"));
-            let mut options = OpenOptions::new();
-            options.read(true).write(true).create(true).truncate(false);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
-            }
-            if path
-                .symlink_metadata()
-                .is_ok_and(|m| !m.is_file() || m.file_type().is_symlink())
-            {
-                bail!("Invalid authorization lease path");
-            }
-            let file = options
-                .open(&path)
-                .context("Cannot open private authorization lease")?;
-            crate::state::storage::restrict(&path, false)?;
-            FileExt::try_lock_exclusive(&file).context("This Telegram authorization is already active through another account label; use its shared service")?;
-            leases.insert(fingerprint, file);
-        }
-        Ok(())
+        acquire_auth_leases(&self.state, data, &mut leases)
     }
+}
+
+pub(crate) fn acquire_auth_leases(
+    state: &State,
+    data: &SessionData,
+    leases: &mut std::collections::HashMap<String, File>,
+) -> Result<()> {
+    for key in data
+        .dc_options
+        .values()
+        .filter_map(|dc| dc.auth_key.as_ref())
+    {
+        let fingerprint = crate::lowercase_hex(&Sha256::digest(key));
+        if leases.contains_key(&fingerprint) {
+            continue;
+        }
+        let path = state.root().join(format!("auth-{fingerprint}.lock"));
+        let file = open_lease_file(&path, true)?;
+        crate::state::storage::restrict(&path, false)?;
+        FileExt::try_lock_exclusive(&file).context("This Telegram authorization is already active through another account label; use its shared service")?;
+        leases.insert(fingerprint, file);
+    }
+    Ok(())
 }

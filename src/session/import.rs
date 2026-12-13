@@ -30,33 +30,34 @@ impl PersistentSession {
             !current.dc_options.values().any(|dc| dc.auth_key.is_some()),
             "Refusing to overwrite an existing authorization"
         );
-        let mut imported = SessionData {
-            home_dc: current.home_dc,
-            dc_options: current.dc_options.clone(),
-            peer_infos: current.peer_infos.clone(),
-            updates_state: current.updates_state.clone(),
-        };
+        let imported = Self::clone_data(&current);
         drop(current);
-        let source = validate_source(path)?;
-        let source_metadata = source
-            .metadata()
-            .context("Cannot inspect the opened legacy session")?;
-        let mut connection = open_source(path)?;
-        let transaction = connection
-            .transaction()
-            .context("Cannot begin a read-only session snapshot")?;
-        let version = validate_schema(&transaction)?;
-        import_authorization(&transaction, version, &mut imported)?;
-        import_peers(&transaction, &mut imported)?;
-        import_updates(&transaction, &mut imported)?;
-        // Persist the complete validated snapshot first. A failed write leaves
-        // the live in-memory session and the old database intact.
-        transaction
-            .rollback()
-            .context("Could not release the legacy session snapshot")?;
-        validate_unchanged(path, &source_metadata)?;
-        self.commit_import(imported)
+        self.commit_import(read_legacy_into(path, imported)?)
     }
+}
+
+pub(crate) fn read_legacy_sqlite_readonly(path: &Path) -> Result<SessionData> {
+    read_legacy_into(path, SessionData::default())
+}
+
+fn read_legacy_into(path: &Path, mut imported: SessionData) -> Result<SessionData> {
+    let source = validate_source(path)?;
+    let source_metadata = source
+        .metadata()
+        .context("Cannot inspect the opened legacy session")?;
+    let mut connection = open_source(path)?;
+    let transaction = connection
+        .transaction()
+        .context("Cannot begin a read-only session snapshot")?;
+    let version = validate_schema(&transaction)?;
+    import_authorization(&transaction, version, &mut imported)?;
+    import_peers(&transaction, &mut imported)?;
+    import_updates(&transaction, &mut imported)?;
+    transaction
+        .rollback()
+        .context("Could not release the legacy session snapshot")?;
+    validate_unchanged(path, &source_metadata)?;
+    Ok(imported)
 }
 
 /// Read only the permanent authorization using the same immutable source,

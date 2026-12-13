@@ -10,6 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 pub use custody::{check_deferred_custody, check_deferred_custody_with_config};
 use fs2::FileExt;
 use grammers_session::{BoxFuture, Session, SessionData, types::*};
+pub(crate) use import::read_legacy_sqlite_readonly;
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{File, OpenOptions},
@@ -18,6 +19,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+pub(crate) use transaction::acquire_auth_leases;
 
 #[derive(Serialize, Deserialize)]
 struct Snapshot {
@@ -69,52 +71,95 @@ pub fn validate_label(name: &str) -> Result<()> {
     }
     Ok(())
 }
+fn open_lease_file(path: &std::path::Path, create: bool) -> Result<File> {
+    let mut options = OpenOptions::new();
+    options
+        .read(true)
+        .write(true)
+        .create(create)
+        .truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x0020_0000);
+    }
+    if path
+        .symlink_metadata()
+        .is_ok_and(|m| !m.is_file() || m.file_type().is_symlink())
+    {
+        bail!("Invalid session lease file");
+    }
+    let file = options
+        .open(path)
+        .context("Cannot open private lease file")?;
+    ensure!(file.metadata()?.is_file(), "Invalid lease file");
+    Ok(file)
+}
+
+pub(crate) fn lock_session(state: &State, name: &str, create: bool) -> Result<File> {
+    validate_label(name)?;
+    let lease = open_lease_file(&state.root().join(format!("{name}.session.lock")), create)?;
+    FileExt::try_lock_exclusive(&lease)
+        .context("Account is already open; connect through its shared service")?;
+    Ok(lease)
+}
+
+impl Snapshot {
+    fn into_data(self) -> SessionData {
+        SessionData {
+            home_dc: self.home_dc,
+            dc_options: self.dc_options.into_iter().map(|d| (d.id, d)).collect(),
+            peer_infos: self.peer_infos.into_iter().map(|p| (p.id(), p)).collect(),
+            updates_state: self.updates_state,
+        }
+    }
+}
+
+pub(crate) fn load_readonly_snapshot(
+    state: &State,
+    name: &str,
+    generation: &str,
+) -> Result<Option<SessionData>> {
+    validate_label(name)?;
+    let file = state.root().join(format!("{name}.session.json"));
+    match file.symlink_metadata() {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+        Ok(meta) => ensure!(meta.is_file(), "Session state must be a regular file"),
+    }
+    let value = state.read_json_path_unlocked(&file, serde_json::Value::Null)?;
+    let snapshot: Snapshot = serde_json::from_value(value)?;
+    ensure!(
+        snapshot
+            .authorization_source
+            .as_deref()
+            .is_none_or(|source| source == generation),
+        "Session belongs to a different configuration revision"
+    );
+    Ok(Some(snapshot.into_data()))
+}
+
 impl PersistentSession {
     pub(crate) fn label(&self) -> &str {
         &self.name
     }
 
     pub fn open(state: Arc<State>, name: &str) -> Result<Self> {
-        validate_label(name)?;
-        let path = state.root().join(format!("{name}.session.lock"));
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true).truncate(false);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
-        }
-        if path
-            .symlink_metadata()
-            .is_ok_and(|m| !m.is_file() || m.file_type().is_symlink())
-        {
-            bail!("Invalid session lease file");
-        }
-        let lease = options
-            .open(&path)
-            .context("Cannot acquire private session lease")?;
-        FileExt::try_lock_exclusive(&lease)
-            .context("Account is already open; connect through its shared service")?;
+        let lease = lock_session(&state, name, true)?;
         let value = state.read_json(&format!("{name}.session.json"), serde_json::Value::Null)?;
         let (data, binding, origin) = if value.is_null() {
             (SessionData::default(), None, "native".into())
         } else {
-            let snapshot: Snapshot = serde_json::from_value(value)
+            let mut snapshot: Snapshot = serde_json::from_value(value)
                 .context("Invalid session; preserved without resetting authorization")?;
-            (
-                SessionData {
-                    home_dc: snapshot.home_dc,
-                    dc_options: snapshot.dc_options.into_iter().map(|d| (d.id, d)).collect(),
-                    peer_infos: snapshot
-                        .peer_infos
-                        .into_iter()
-                        .map(|p| (p.id(), p))
-                        .collect(),
-                    updates_state: snapshot.updates_state,
-                },
-                snapshot.authorization_source,
-                snapshot.authorization_origin,
-            )
+            let binding = snapshot.authorization_source.take();
+            let origin = std::mem::take(&mut snapshot.authorization_origin);
+            (snapshot.into_data(), binding, origin)
         };
         let session = Self {
             data: Mutex::new(data),
@@ -183,47 +228,58 @@ impl PersistentSession {
     }
     /// Import authorization from a legacy v1 StringSession.
     pub fn import_string_session(&self, text: &str) -> Result<()> {
-        use base64::Engine;
-        if !text.starts_with('1') {
-            bail!("Unsupported StringSession version");
-        }
-        let bytes = base64::engine::general_purpose::URL_SAFE
-            .decode(&text[1..])
-            .context("Invalid StringSession encoding")?;
-        let ip_len = match bytes.len() {
-            263 => 4,
-            275 => 16,
-            _ => bail!("Invalid StringSession length"),
-        };
-        let dc = bytes[0] as i32;
-        let port = u16::from_be_bytes(bytes[1 + ip_len..3 + ip_len].try_into()?);
-        ensure!(port != 0, "StringSession datacenter port must not be zero");
-        ensure!(
-            bytes[3 + ip_len..].iter().any(|byte| *byte != 0),
-            "StringSession authorization key must not be all zero"
-        );
         let mut current = self.data().map_err(anyhow::Error::new)?;
         let mut data = Self::clone_data(&current);
         if data.dc_options.values().any(|d| d.auth_key.is_some()) {
             bail!("Refusing to overwrite an existing authorization");
         }
-        let option = data
-            .dc_options
-            .get_mut(&dc)
-            .context("Unsupported StringSession datacenter")?;
-        if ip_len == 4 {
-            let ip = std::net::Ipv4Addr::new(bytes[1], bytes[2], bytes[3], bytes[4]);
-            option.ipv4 = std::net::SocketAddrV4::new(ip, port);
-        } else {
-            let ip = std::net::Ipv6Addr::from(<[u8; 16]>::try_from(&bytes[1..17])?);
-            option.ipv6 = std::net::SocketAddrV6::new(ip, port, 0, 0);
-        }
-        option.auth_key = Some(bytes[3 + ip_len..].try_into()?);
-        data.home_dc = dc;
+        decode_string_into(text, &mut data)?;
         self.persist_import(&data)?;
         *current = data;
         Ok(())
     }
+}
+
+pub(crate) fn decode_string_session(text: &str) -> Result<SessionData> {
+    let mut data = SessionData::default();
+    decode_string_into(text, &mut data)?;
+    Ok(data)
+}
+
+fn decode_string_into(text: &str, data: &mut SessionData) -> Result<()> {
+    use base64::Engine;
+    if !text.starts_with('1') {
+        bail!("Unsupported StringSession version");
+    }
+    let bytes = base64::engine::general_purpose::URL_SAFE
+        .decode(&text[1..])
+        .context("Invalid StringSession encoding")?;
+    let ip_len = match bytes.len() {
+        263 => 4,
+        275 => 16,
+        _ => bail!("Invalid StringSession length"),
+    };
+    let dc = bytes[0] as i32;
+    let port = u16::from_be_bytes(bytes[1 + ip_len..3 + ip_len].try_into()?);
+    ensure!(port != 0, "StringSession datacenter port must not be zero");
+    ensure!(
+        bytes[3 + ip_len..].iter().any(|byte| *byte != 0),
+        "StringSession authorization key must not be all zero"
+    );
+    let option = data
+        .dc_options
+        .get_mut(&dc)
+        .context("Unsupported StringSession datacenter")?;
+    if ip_len == 4 {
+        let ip = std::net::Ipv4Addr::new(bytes[1], bytes[2], bytes[3], bytes[4]);
+        option.ipv4 = std::net::SocketAddrV4::new(ip, port);
+    } else {
+        let ip = std::net::Ipv6Addr::from(<[u8; 16]>::try_from(&bytes[1..17])?);
+        option.ipv6 = std::net::SocketAddrV6::new(ip, port, 0, 0);
+    }
+    option.auth_key = Some(bytes[3 + ip_len..].try_into()?);
+    data.home_dc = dc;
+    Ok(())
 }
 impl Session for PersistentSession {
     type Error = SessionError;

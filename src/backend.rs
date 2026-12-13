@@ -2,6 +2,7 @@
 mod config;
 mod files;
 pub(crate) mod floodgate;
+mod health;
 mod peers;
 mod startup;
 mod updates;
@@ -19,6 +20,7 @@ use grammers_mtsender::{
 };
 use grammers_session::Session;
 use grammers_tl_types::{self as tl, Serializable};
+pub(crate) use health::{classify_invocation_error, classify_open_error, probe_session_health};
 use serde_json::{Value, json};
 use std::{
     io::{IsTerminal, Write},
@@ -448,23 +450,12 @@ impl Telegram for Native {
                         json!({"status":"unknown","account":self.0.label,"reason":"Requested configuration is not owned by this live session"}),
                     );
                 }
-                let authorized = self.0.client.is_authorized().await?;
-                let user_id = if authorized {
-                    Some(
-                        self.0
-                            .client
-                            .get_me()
-                            .await?
-                            .id()
-                            .bare_id_unchecked()
-                            .to_string(),
-                    )
-                } else {
-                    None
-                };
-                Ok(
-                    json!({"account":self.0.label,"authorized":authorized,"user_id":user_id,"connected":true,"config_key":current.map(|s|s.0),"config_digest":current.map(|s|s.1)}),
-                )
+                let (status, authorized, user_id) =
+                    health::check_client_authorization(&self.0.client).await;
+                Ok(json!({
+                    "account":self.0.label, "status":status, "authorized":authorized, "user_id":user_id,
+                    "connected":true, "config_key":current.map(|s|s.0), "config_digest":current.map(|s|s.1)
+                }))
             }
             "local.connection_route" => Ok(self.0.route.metadata()),
             _ if let Some(secret) = method.strip_prefix("local.secret.") => {
@@ -483,7 +474,7 @@ impl Telegram for Native {
             }
             _ => self.invoke_raw(method, params).await,
         };
-        if method != "account.updateStatus" {
+        if !matches!(method, "account.updateStatus" | "local.session_health") {
             self.restore_ghost().await;
         }
         result

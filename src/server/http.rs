@@ -464,7 +464,7 @@ async fn authorize(
     }
     next.run(request).await
 }
-async fn health(
+pub(super) async fn health(
     AxumState(server): AxumState<Mcp>,
     Query(query): Query<HashMap<String, String>>,
 ) -> axum::Json<Value> {
@@ -473,16 +473,57 @@ async fn health(
             json!({"ready":true,"backend":"grammers","pid":std::process::id(),"accounts":crate::backend::accounts_snapshot().ok()}),
         );
     };
-    let slot = server.runtime.accounts.lock().await.get(label).cloned();
-    let Some(slot) = slot else {
+    let probe = query.get("probe").map(String::as_str) == Some("1");
+    let requested_key = query.get("config_key").map(String::as_str);
+    let requested_digest = query.get("config_digest").map(String::as_str);
+    let requested_generation = requested_key
+        .zip(requested_digest)
+        .map(|(key, digest)| format!("{key}:{digest}"));
+    let unowned = || {
+        axum::Json(json!({
+            "status":"unknown", "account":label, "reason":"Requested configuration is not owned by this service"
+        }))
+    };
+    let open_failure = |status: &str| {
+        axum::Json(json!({
+            "status":status, "account":label, "config_key":requested_key, "config_digest":requested_digest
+        }))
+    };
+    // Drop the closed slot's Arc before retirement, or it keeps the old lease alive.
+    let existing = server
+        .runtime
+        .accounts
+        .lock()
+        .await
+        .get(label)
+        .filter(|slot| !probe || !slot.api.is_closed())
+        .cloned();
+    let slot = if let Some(slot) = existing {
+        slot
+    } else if !probe {
         return axum::Json(
             json!({"status":"unknown","account":label,"reason":"Account is not owned by this service"}),
         );
+    } else {
+        if crate::session::validate_label(label).is_err()
+            || requested_generation.is_none()
+            || crate::backend::account_generation(label).ok().flatten() != requested_generation
+        {
+            return unowned();
+        }
+        match tokio::time::timeout(Duration::from_secs(20), server.account(label)).await {
+            Ok(Ok(slot)) => slot,
+            Ok(Err(error)) => return open_failure(crate::backend::classify_open_error(&error)),
+            Err(_) => return open_failure("busy"),
+        }
     };
-    let params =
-        json!({"config_key":query.get("config_key"),"config_digest":query.get("config_digest")});
-    let result = match tokio::time::timeout(
-        Duration::from_secs(10),
+    let generation_verified = slot.generation.is_some() && slot.generation == requested_generation;
+    if probe && slot.generation.is_some() && !generation_verified {
+        return unowned();
+    }
+    let params = json!({"config_key":requested_key,"config_digest":requested_digest});
+    let mut result = match tokio::time::timeout(
+        Duration::from_secs(if probe { 15 } else { 10 }),
         slot.api.invoke("local.session_health", params),
     )
     .await
@@ -497,8 +538,14 @@ async fn health(
             }
             result
         }
-        Ok(Err(_)) => json!({"status":"network","account":label}),
+        Ok(Err(error)) => {
+            json!({"status":crate::backend::classify_open_error(&error),"account":label})
+        }
         Err(_) => json!({"status":"busy","account":label}),
     };
+    if generation_verified {
+        result["config_key"] = json!(requested_key);
+        result["config_digest"] = json!(requested_digest);
+    }
     axum::Json(result)
 }

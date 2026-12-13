@@ -41,6 +41,9 @@ enum Command {
     SessionValidate,
     /// Check authorization through the existing shared service.
     SessionHealth {
+        /// Probe Telegram even if the shared service has not opened this account.
+        #[arg(long)]
+        probe: bool,
         #[arg(long)]
         env_file: Option<std::path::PathBuf>,
         #[arg(long)]
@@ -261,14 +264,20 @@ async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]
                 }
             );
         }
-        Command::SessionHealth { env_file, key, .. } => println!(
-            "{}",
-            telegram_mcp::account_manager::session_health(
-                &env_file.context("The selected configuration file is missing")?,
-                &key
-            )
-            .await?
-        ),
+        Command::SessionHealth {
+            env_file,
+            key,
+            probe,
+            ..
+        } => {
+            let path = env_file.context("The selected configuration file is missing")?;
+            let answer = if probe {
+                telegram_mcp::account_manager::session_health_probe(&path, &key).await?
+            } else {
+                telegram_mcp::account_manager::session_health(&path, &key).await?
+            };
+            println!("{answer}");
+        }
         Command::RenameAccount {
             from,
             to,

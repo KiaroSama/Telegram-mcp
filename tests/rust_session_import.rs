@@ -257,12 +257,26 @@ fn unexpected_schema_column_is_refused() {
             .contains("layout")
     );
 }
-#[test]
-fn source_database_is_not_modified_and_no_sidecars_are_created() {
+#[tokio::test]
+async fn source_database_is_not_modified_and_no_sidecars_are_created() {
     let f = Fixture::new(8);
     let before = std::fs::read(&f.path).unwrap();
     let permissions = std::fs::metadata(&f.path).unwrap().permissions();
     let modified = std::fs::metadata(&f.path).unwrap().modified().unwrap();
+    let owner = PersistentSession::open(f.state.clone(), "owner").unwrap();
+    owner
+        .import_string_session(&string_session(443, 42))
+        .unwrap();
+    let env = f.path.with_file_name("probe.env");
+    let key = "TELEGRAM_SESSION_NAME_NATIVE";
+    std::fs::write(&env, format!("{key}=legacy\nTELEGRAM_API_ID=0\n")).unwrap();
+    let answer =
+        telegram_mcp::account_manager::session_health_probe_with_state(&f.state, &env, key)
+            .await
+            .unwrap();
+    assert_eq!(answer["status"], "busy");
+    assert!(!f.state.root().join("native.session.json").exists());
+    drop(owner);
     f.session().import_legacy_sqlite(&f.path).unwrap();
     f.unchanged(&before);
     assert_eq!(

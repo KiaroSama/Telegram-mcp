@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
 
-use super::{read_config, session_health, session_validate};
+use super::{read_config, session_health_probe, session_validate};
 use crate::state::State;
 
 /// Manage the accounts owned by the selected dotenv file.
@@ -186,7 +186,10 @@ impl Manager<'_> {
             health["config_digest"]
                 .as_str()
                 .or_else(|| existing.map(|profile| profile.digest.as_str())),
-            health["user_id"].as_i64().filter(|id| *id > 0),
+            health["user_id"]
+                .as_i64()
+                .or_else(|| health["user_id"].as_str()?.parse().ok())
+                .filter(|id| *id > 0),
         )
         .await;
         self.restore_service(service);
@@ -198,7 +201,7 @@ impl Manager<'_> {
 
     async fn health_or_unknown(&self, profile: Option<&ConfiguredProfile>) -> Value {
         match profile {
-            Some(profile) => session_health(&self.env_file, &profile.env_name)
+            Some(profile) => session_health_probe(&self.env_file, &profile.env_name)
                 .await
                 .unwrap_or_else(|_| serde_json::json!({"status": "unknown"})),
             None => Value::Null,
@@ -206,7 +209,20 @@ impl Manager<'_> {
     }
 
     async fn health(&mut self) -> Result<()> {
-        let profiles = files::configured_profiles(&self.env_file)?;
+        let mut profiles = files::configured_profiles(&self.env_file)?;
+        let pool_key = "TELEGRAM_SESSION_STRINGS";
+        if !profiles.iter().any(|profile| profile.label == "default")
+            && let Some(pool) = read_config(&self.env_file)?
+                .values
+                .get(pool_key)
+                .filter(|value| !value.trim().is_empty())
+        {
+            profiles.push(ConfiguredProfile {
+                label: "default".into(),
+                env_name: pool_key.into(),
+                digest: super::config_digest(pool),
+            });
+        }
         if profiles.is_empty() {
             println!("No accounts are configured.");
             return Ok(());
@@ -216,9 +232,21 @@ impl Manager<'_> {
         for profile in &profiles {
             let health = self.health_or_unknown(Some(profile)).await;
             let status = health_status(&health);
-            println!("  {:<20} {status}", profile.label);
+            if status == "healthy"
+                && let Some(user_id) = health["user_id"].as_str()
+            {
+                println!("  {:<20} healthy (user_id={user_id})", profile.label);
+            } else {
+                println!("  {:<20} {status}", profile.label);
+            }
             if repairable(status) {
-                repair.push((profile, health));
+                if profile.env_name == pool_key {
+                    println!(
+                        "  Replace the affected pool entry in TELEGRAM_SESSION_STRINGS separately."
+                    );
+                } else {
+                    repair.push((profile, health));
+                }
             }
         }
         println!("Network/unknown/busy means unverified, not invalid. No credential was changed.");

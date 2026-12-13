@@ -15,7 +15,11 @@ pub use config::{
 #[cfg(test)]
 pub(crate) use config::{fail_configuration_sync_after_for_test, fail_configuration_sync_for_test};
 pub(crate) use health::authenticated_health_request;
-pub use health::{session_health, session_health_with_state};
+pub(crate) use health::status_json;
+pub use health::{
+    session_health, session_health_probe, session_health_probe_with_state,
+    session_health_with_state,
+};
 pub use login::{LoginTransaction, begin_login};
 pub use recovery::recover_logins;
 pub(crate) use rename::cleanup_completed_rename_locked;

@@ -8,12 +8,7 @@ use tokio::{
     task::JoinSet,
 };
 
-pub(super) async fn start(
-    state: Arc<State>,
-    snapshot: &ConfigSnapshot,
-    label: String,
-    status: Arc<Mutex<Value>>,
-) -> Result<Route> {
+pub(super) async fn start(routing: Routing, label: String) -> Result<Route> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .await
         .context("Cannot bind the private proxy gateway")?;
@@ -21,18 +16,12 @@ pub(super) async fn start(
     let username = format!("{:032x}", rand::random::<u128>());
     let password = format!("{:032x}", rand::random::<u128>());
     let proxy_url = Some(format!("socks5://{username}:{password}@{address}"));
-    *status
-        .lock()
-        .map_err(|_| anyhow::anyhow!("Proxy route status is unavailable"))? = json!({"route":"pending","proxy":null,"gateway":true,"account":label,"verification":"not_probed"});
+    let status = Arc::new(Mutex::new(
+        json!({"route":"pending","proxy":null,"gateway":true,"account":label,"verification":"not_probed"}),
+    ));
     let context = Arc::new(ContextState {
-        state,
+        routing,
         label,
-        snapshot: ConfigSnapshot {
-            values: snapshot.values.clone(),
-            digest: snapshot.digest.clone(),
-            path: snapshot.path.clone(),
-            process_keys: snapshot.process_keys.clone(),
-        },
         status: Arc::clone(&status),
         failed_until: Mutex::new(std::collections::HashMap::new()),
     });
@@ -186,12 +175,9 @@ async fn select(context: &Arc<ContextState>, target: SocketAddr) -> Result<tunne
     }
     let deadline = tokio::time::Instant::now() + Duration::from_secs(45);
     let load_context = Arc::clone(context);
-    let choices = tokio::task::spawn_blocking(move || {
-        super::candidates(
-            &load_context.state,
-            &load_context.snapshot,
-            &load_context.label,
-        )
+    let choices = tokio::task::spawn_blocking(move || match &load_context.routing {
+        Routing::Live(state, snapshot) => super::candidates(state, snapshot, &load_context.label),
+        Routing::Probe { choices, .. } => Ok(choices.clone()),
     })
     .await
     .context("Proxy candidate worker failed")??;
@@ -207,8 +193,9 @@ async fn select(context: &Arc<ContextState>, target: SocketAddr) -> Result<tunne
                 .is_some_and(|proxy| proxy.kind == "mtproto")
             {
                 let context = Arc::clone(context);
-                tokio::task::spawn_blocking(move || {
-                    datacenter(&context.state, &context.label, target)
+                tokio::task::spawn_blocking(move || match &context.routing {
+                    Routing::Live(state, _) => datacenter(state, &context.label, target),
+                    Routing::Probe { dc, .. } => Ok(*dc),
                 })
                 .await
                 .context("Datacenter state worker failed")??

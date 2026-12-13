@@ -86,7 +86,12 @@ claim those checks ran.
 
 ## Upstream sync
 
-### Upstream sync (2026-12-13, v3.7.0 candidate)
+### Upstream sync (2026-12-14, v3.7.1)
+
+- Keep [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) on Layer 234 and [Grammers Secret Chat v0.8.1 `c799051bbd40`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/c799051bbd40ab1e34c660cc580de5ad9733ca61). Upstream `Lonami/grammers` moved to `24326e69044e` (Layer 237), which awaits coordinated `Grammers-Secret-Chat` alignment.
+- Checked `chigwell/telegram-mcp` through [v3.5.22 `d12cf230e9fa`](https://github.com/chigwell/telegram-mcp/releases/tag/v3.5.22): [#626](https://github.com/chigwell/telegram-mcp/pull/626) and [#627](https://github.com/chigwell/telegram-mcp/pull/627) are Python-only refactors already unified in native Rust (`floodgate` and `access` policy); [#625](https://github.com/chigwell/telegram-mcp/pull/625) and open [#628](https://github.com/chigwell/telegram-mcp/pull/628) are deferred outside this health-probe patch.
+
+### Upstream sync (2026-12-13, v3.7.0)
 
 - Keep [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) on Layer 234 and [Grammers Secret Chat v0.8.1 `c799051bbd40`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/c799051bbd40ab1e34c660cc580de5ad9733ca61). Both revisions were unchanged.
 - The native adapters implement the 14 selected units (U01 through U14) from chigwell through [v3.5.18 `af3bb4ade921`](https://github.com/chigwell/telegram-mcp/commit/af3bb4ade921c5a89c3887ce72981054af79e8fd). They cover exposure and read-status controls, public links, message lookup and formatting, chat snapshots, communities, public-post quotas, transcription errors, rate limits and bulk writes. [#623](https://github.com/chigwell/telegram-mcp/pull/623) keeps deferred errors out of successful batch reads. [#624](https://github.com/chigwell/telegram-mcp/pull/624) adds `report_spam` for eligible chats, separate from reporting a false positive.

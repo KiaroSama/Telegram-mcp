@@ -51,26 +51,40 @@ impl Candidate {
     }
 }
 pub fn candidates(state: &State, snapshot: &ConfigSnapshot, label: &str) -> Result<Vec<Candidate>> {
-    pools::candidates(state, snapshot, label)
+    pools::candidates(state, snapshot, label, true)
+}
+
+pub(crate) async fn probe_route(
+    state: &State,
+    snapshot: &ConfigSnapshot,
+    label: &str,
+    dc: i32,
+    lease: Arc<dyn Send + Sync>,
+) -> Result<Route> {
+    let routing = Routing::Probe {
+        choices: pools::candidates(state, snapshot, label, false)?,
+        dc: i16::try_from(dc)?,
+        _lease: lease,
+    };
+    gateway::start(routing, label.to_owned()).await
 }
 
 pub async fn route(state: Arc<State>, snapshot: &ConfigSnapshot, label: &str) -> Result<Route> {
     crate::session::validate_label(label)?;
-    let check_state = Arc::clone(&state);
-    let check_snapshot = ConfigSnapshot {
+    let snapshot = ConfigSnapshot {
         values: snapshot.values.clone(),
         digest: snapshot.digest.clone(),
         path: snapshot.path.clone(),
         process_keys: snapshot.process_keys.clone(),
     };
-    let check_label = label.to_owned();
-    tokio::task::spawn_blocking(move || candidates(&check_state, &check_snapshot, &check_label))
-        .await
-        .context("Proxy configuration worker failed")??;
-    let status = Arc::new(Mutex::new(
-        json!({"route":"direct","proxy":false,"verification":"not_probed","account":label}),
-    ));
-    gateway::start(state, snapshot, label.to_owned(), status).await
+    let label = label.to_owned();
+    let (routing, label) = tokio::task::spawn_blocking(move || {
+        candidates(&state, &snapshot, &label)?;
+        Ok::<_, anyhow::Error>((Routing::Live(state, snapshot), label))
+    })
+    .await
+    .context("Proxy configuration worker failed")??;
+    gateway::start(routing, label).await
 }
 
 /// A protocol-level reachability check, never using an account's authorization.
@@ -87,10 +101,19 @@ pub(crate) fn validate(proxy: &Proxy) -> Result<()> {
     pools::validate(proxy)
 }
 
+enum Routing {
+    Live(Arc<State>, ConfigSnapshot),
+    Probe {
+        choices: Vec<Candidate>,
+        dc: i16,
+        // Each tunnel owns this context until its upstream socket closes.
+        _lease: Arc<dyn Send + Sync>,
+    },
+}
+
 pub(crate) struct ContextState {
-    pub state: Arc<State>,
+    routing: Routing,
     pub label: String,
-    pub snapshot: ConfigSnapshot,
     pub status: Arc<Mutex<Value>>,
     pub failed_until: Mutex<std::collections::HashMap<SocketAddr, Instant>>,
 }
@@ -105,38 +128,39 @@ impl ContextState {
             .status
             .lock()
             .map_err(|_| anyhow::anyhow!("Proxy route status is unavailable"))? = metadata.clone();
-        self.state
-            .update_json("proxy-routes-v1.json", json!({}), |store| {
-                let rows = store
-                    .as_object_mut()
-                    .context("Proxy route state is invalid")?;
-                rows.insert(self.label.clone(), metadata);
+        let Routing::Live(state, _) = &self.routing else {
+            return Ok(());
+        };
+        state.update_json("proxy-routes-v1.json", json!({}), |store| {
+            let rows = store
+                .as_object_mut()
+                .context("Proxy route state is invalid")?;
+            rows.insert(self.label.clone(), metadata);
+            Ok(())
+        })?;
+        if candidate.proxy.is_some() {
+            state.update_json("proxies-v1.json", json!({}), |store| {
+                if let Some(record) = store.get_mut(&candidate.id) {
+                    record["healthy"] = json!(true);
+                    record["last_result"] = json!("telegram_transport_reachable");
+                    record["latency_ms"] = json!(latency);
+                }
                 Ok(())
             })?;
-        if candidate.proxy.is_some() {
-            self.state
-                .update_json("proxies-v1.json", json!({}), |store| {
-                    if let Some(record) = store.get_mut(&candidate.id) {
-                        record["healthy"] = json!(true);
-                        record["last_result"] = json!("telegram_transport_reachable");
-                        record["latency_ms"] = json!(latency);
-                    }
-                    Ok(())
-                })?;
         }
         Ok(())
     }
     pub fn record_failure(&self, candidate: &Candidate) {
-        if candidate.proxy.is_some() {
-            let _ = self
-                .state
-                .update_json("proxies-v1.json", json!({}), |store| {
-                    if let Some(record) = store.get_mut(&candidate.id) {
-                        record["healthy"] = json!(false);
-                        record["last_result"] = json!("connection_failed");
-                    }
-                    Ok(())
-                });
+        if let Routing::Live(state, _) = &self.routing
+            && candidate.proxy.is_some()
+        {
+            let _ = state.update_json("proxies-v1.json", json!({}), |store| {
+                if let Some(record) = store.get_mut(&candidate.id) {
+                    record["healthy"] = json!(false);
+                    record["last_result"] = json!("connection_failed");
+                }
+                Ok(())
+            });
         }
     }
 }

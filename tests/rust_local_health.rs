@@ -4,7 +4,9 @@ use local_support::fixture;
 use serde_json::{Value, json};
 use sha2::Sha256;
 use std::io::{Read, Write};
-use telegram_mcp::account_manager::{config_digest, session_health_with_state};
+use telegram_mcp::account_manager::{
+    config_digest, session_health_probe_with_state, session_health_with_state,
+};
 
 fn service(response: Value) -> (String, std::thread::JoinHandle<String>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -402,4 +404,114 @@ async fn legacy_discovery_never_sends_a_reusable_bearer_to_a_rebound_port() {
     assert_eq!(result["status"], "unknown");
     assert_eq!(result["repairable"], false);
     assert!(matches!(listener.accept(),Err(error) if error.kind()==std::io::ErrorKind::WouldBlock));
+}
+
+#[tokio::test]
+async fn active_probe_sends_signed_probe_flag_and_preserves_revoked_and_user_id() {
+    let (dir, state) = fixture();
+    let env = dir.path().join(".env");
+    let key = "TELEGRAM_SESSION_NAME_WORK";
+    std::fs::write(&env, format!("{key}=work\n")).unwrap();
+    let digest = config_digest("work");
+    state.write_json("work.session.json", &json!({})).unwrap();
+    for status in ["revoked", "unauthorized", "network", "busy", "healthy"] {
+        let mut body = json!({"status":status,"config_key":key,"config_digest":digest});
+        if status == "healthy" {
+            body["user_id"] = json!("42");
+        }
+        let (url, thread) = service(body);
+        state
+            .write_json(
+                "http-service.json",
+                &json!({"url":url,"token":"t".repeat(32),"health_protocol":2}),
+            )
+            .unwrap();
+        let answer = session_health_probe_with_state(&state, &env, key)
+            .await
+            .unwrap();
+        let request = thread.join().unwrap();
+        assert!(request.starts_with(&format!(
+            "GET /health?account=work&config_key={key}&config_digest={digest}&probe=1 HTTP/"
+        )));
+        assert_eq!(answer["status"], status);
+        assert_eq!(answer["config_digest"], digest);
+        assert_eq!(
+            answer["repairable"],
+            matches!(status, "revoked" | "unauthorized")
+        );
+        assert_eq!(
+            answer["user_id"].as_str(),
+            (status == "healthy").then_some("42")
+        );
+    }
+}
+
+#[tokio::test]
+async fn active_probe_falls_back_to_locked_direct_probe_only_when_service_is_absent_or_refused() {
+    let (dir, state) = fixture();
+    let env = dir.path().join(".env");
+    let key = "TELEGRAM_SESSION_NAME_WORK";
+    std::fs::write(&env, format!("{key}=work\n")).unwrap();
+    let data = json!({"home_dc":2,"dc_options":[],"peer_infos":[],
+        "updates_state":{"pts":0,"qts":0,"date":0,"seq":0,"channels":[]}});
+    state.write_json("work.session.json", &data).unwrap();
+    let probe = || session_health_probe_with_state(&state, &env, key);
+    let owner = telegram_mcp::session::PersistentSession::open(state.clone(), "work").unwrap();
+    let busy = probe().await.unwrap();
+    assert_eq!(busy["status"], "busy");
+    assert_eq!(busy["repairable"], false);
+    drop(owner);
+    let expected =
+        json!({"status":"unauthorized","repairable":true,"config_digest":config_digest("work")});
+    assert_eq!(probe().await.unwrap(), expected);
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+    drop(listener);
+    state
+        .write_json(
+            "http-service.json",
+            &json!({"url":url,"token":"t".repeat(32),"health_protocol":2}),
+        )
+        .unwrap();
+    assert_eq!(probe().await.unwrap(), expected);
+    state
+        .write_json(
+            "http-service.json",
+            &json!({"url":url,"token":"t".repeat(32),"health_protocol":1}),
+        )
+        .unwrap();
+    assert_eq!(probe().await.unwrap()["status"], "unknown");
+    for mode in [
+        ResponseMode::Unsigned,
+        ResponseMode::WrongBody,
+        ResponseMode::WrongTarget,
+        ResponseMode::Chunked,
+    ] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let padding = if matches!(mode, ResponseMode::Chunked) {
+            65_537
+        } else {
+            0
+        };
+        let (url, thread) = service_mode(
+            listener,
+            json!({"status":"healthy","user_id":"42","config_key":key,"config_digest":config_digest("work"),"padding":"x".repeat(padding)}),
+            mode,
+        );
+        state
+            .write_json(
+                "http-service.json",
+                &json!({"url":url,"token":"t".repeat(32),"health_protocol":2}),
+            )
+            .unwrap();
+        let answer = probe().await.unwrap();
+        thread.join().unwrap();
+        assert_eq!(answer["status"], "busy");
+        assert_eq!(answer["repairable"], false);
+        assert!(answer.get("user_id").is_none());
+    }
+    assert_eq!(
+        state.read_json("work.session.json", Value::Null).unwrap(),
+        data
+    );
 }

@@ -99,14 +99,16 @@ fn res_pq_parser_accepts_both_tl_byte_lengths_and_refuses_malformed_vectors() {
 async fn failed_route_backoff_is_immediate_and_does_not_attempt_a_socket() {
     let (_dir, state) = state();
     let context = Arc::new(ContextState {
-        state,
         label: "work".into(),
-        snapshot: ConfigSnapshot {
-            values: Default::default(),
-            digest: "fixture".into(),
-            path: "fixture.env".into(),
-            process_keys: Default::default(),
-        },
+        routing: Routing::Live(
+            state,
+            ConfigSnapshot {
+                values: Default::default(),
+                digest: "fixture".into(),
+                path: "fixture.env".into(),
+                process_keys: Default::default(),
+            },
+        ),
         status: Arc::new(Mutex::new(Value::Null)),
         failed_until: Mutex::new(std::collections::HashMap::from([(
             "127.0.0.1:1".parse().unwrap(),
@@ -183,14 +185,16 @@ async fn exhausting_every_route_sets_backoff_without_publishing_a_successful_rou
     let target = listener.local_addr().unwrap();
     drop(listener);
     let context = Arc::new(ContextState {
-        state,
         label: "work".into(),
-        snapshot: ConfigSnapshot {
-            values: Default::default(),
-            digest: "fixture".into(),
-            path: "fixture.env".into(),
-            process_keys: Default::default(),
-        },
+        routing: Routing::Live(
+            state,
+            ConfigSnapshot {
+                values: Default::default(),
+                digest: "fixture".into(),
+                path: "fixture.env".into(),
+                process_keys: Default::default(),
+            },
+        ),
         status: Arc::new(Mutex::new(Value::Null)),
         failed_until: Mutex::new(std::collections::HashMap::new()),
     });

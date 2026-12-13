@@ -29,7 +29,7 @@ Telegram MCP reads and searches chats, sends messages, handles media, and manage
 
 The tag badge updates automatically from [GitHub tags](https://github.com/KiaroSama/Telegram-mcp/tags). [GitHub Releases](https://github.com/KiaroSama/Telegram-mcp/releases) hosts the signed archives, each with a `.sha256` checksum and a `.sig` signature. Each release also includes `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem`, and `publisher-key.pem`. GitHub records build provenance attestations for the archives and signed checksum files. See the [installation guide](docs/INSTALL.md#build-or-obtain-a-native-artifact) for verification instructions.
 
-The 3.7.0 candidate implements the [selected chigwell changes through v3.5.18](docs/api-coverage.md#upstream-sync) in Rust, including `report_spam` for eligible chats. `get_drafts` now reads Saved Messages, individual chats and forum topics, preserving the original text and entity offsets. This version also updates dependencies and adds [Telegram Operator installation routes](docs/operator-plugin.md) for 22 hosts.
+The `3.7.1` release builds on `3.7.0` (selected [chigwell changes through v3.5.18](docs/api-coverage.md#upstream-sync) in Rust, `report_spam`, enhanced `get_drafts` across Saved Messages, chats and forum topics, and [Telegram Operator routes](docs/operator-plugin.md) for 22 hosts) and updates `Manage-Accounts.ps1` Option 6 and `telegram-mcp session-health --probe` to actively verify unopened accounts under the existing session lease.
 
 ## Install
 
@@ -145,7 +145,7 @@ On first open of an account with a supported legacy secret-chat store, the serve
 
 ## Telegram Operator plugin
 
-This checkout contains the `telegram-operator` 3.7.0 candidate. It keeps the same six workflow skills and adds declarative client routes; see the installation guide for the available routes and their verification limits. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
+This checkout contains the `telegram-operator` 3.7.1 plugin. It keeps the same six workflow skills and declarative client routes; see the installation guide for the available routes and their verification limits. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
 
 ## Docker
 

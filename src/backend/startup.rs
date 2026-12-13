@@ -39,21 +39,7 @@ pub(super) async fn open_leased_session(
             ),
             "TELEGRAM_SESSION_STRINGS contains an invalid session; no authorization was opened"
         );
-        let mut custody_config = ConfigSnapshot {
-            values: snapshot.values.clone(),
-            digest: snapshot.digest.clone(),
-            path: snapshot.path.clone(),
-            process_keys: snapshot.process_keys.clone(),
-        };
-        for candidate in &pool {
-            custody_config.values.insert(
-                format!(
-                    "TELEGRAM_SESSION_STRING_{}",
-                    candidate.slot_label.to_ascii_uppercase()
-                ),
-                candidate.value.clone(),
-            );
-        }
+        let custody_config = pool_custody_config(snapshot, &pool);
         // Resolve each candidate's authorization before creating or importing a slot.
         for candidate in &pool {
             PersistentSession::check_custody_identity(
@@ -120,6 +106,28 @@ pub(super) async fn open_leased_session(
     Ok((session, source, label.to_owned()))
 }
 
+pub(super) fn pool_custody_config(
+    snapshot: &ConfigSnapshot,
+    pool: &[config::PooledSession],
+) -> ConfigSnapshot {
+    let mut config = ConfigSnapshot {
+        values: snapshot.values.clone(),
+        digest: snapshot.digest.clone(),
+        path: snapshot.path.clone(),
+        process_keys: snapshot.process_keys.clone(),
+    };
+    for candidate in pool {
+        config.values.insert(
+            format!(
+                "TELEGRAM_SESSION_STRING_{}",
+                candidate.slot_label.to_ascii_uppercase()
+            ),
+            candidate.value.clone(),
+        );
+    }
+    config
+}
+
 fn import_legacy_session(
     state: &State,
     snapshot: &ConfigSnapshot,
@@ -130,6 +138,14 @@ fn import_legacy_session(
     if key.starts_with("TELEGRAM_SESSION_STRING") {
         return session.import_string_session(value);
     }
+    session.import_legacy_sqlite(&legacy_session_path(state, snapshot, value)?)
+}
+
+pub(super) fn legacy_session_path(
+    state: &State,
+    snapshot: &ConfigSnapshot,
+    value: &str,
+) -> Result<std::path::PathBuf> {
     let base = snapshot
         .path
         .parent()
@@ -142,15 +158,20 @@ fn import_legacy_session(
             .into_iter()
             .map(|path| std::path::PathBuf::from(format!("{}.session", path.display()))),
     );
-    let mut found = candidates
-        .into_iter()
-        .filter(|path| path.is_file())
-        .map(|path| path.canonicalize())
-        .collect::<std::io::Result<Vec<_>>>()?;
+    let mut found = Vec::new();
+    for path in candidates {
+        match path.symlink_metadata() {
+            Ok(meta) if meta.is_file() => found.push(path.canonicalize()?),
+            Ok(meta) if meta.is_dir() => continue,
+            Ok(_) => bail!("Legacy session path must be a regular file"),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
     found.sort();
     found.dedup();
     match found.as_slice() {
-        [path] => session.import_legacy_sqlite(path),
+        [path] => Ok(path.clone()),
         [] => bail!(
             "No native or legacy session exists for this account; use the account manager to log in"
         ),
