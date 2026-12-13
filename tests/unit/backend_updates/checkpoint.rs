@@ -157,6 +157,70 @@ async fn update_read_retry_policy_uses_typed_errors_bounded_backoff_and_server_f
     assert_eq!(session.updates_state().await.unwrap().pts, 0);
 }
 
+#[tokio::test]
+async fn non_auth_update_stream_error_stops_updates_without_retiring_authorized_pool() {
+    struct FailedRead(Option<InvocationError>);
+    impl BatchReader for FailedRead {
+        async fn read(&mut self) -> std::result::Result<Batch, InvocationError> {
+            Err(self.0.take().expect("Unexpected retry"))
+        }
+    }
+    let (_temp, state) = fixture();
+    let session = PersistentSession::open(state, "stream-stop").unwrap();
+    let rpc = |code, name: &str| {
+        InvocationError::Rpc(grammers_mtsender::RpcError {
+            code,
+            name: name.to_owned(),
+            value: None,
+            caused_by: None,
+        })
+    };
+    for error in [
+        rpc(401, "UNAUTHORIZED"),
+        rpc(400, "AUTH_KEY_INVALID"),
+        rpc(406, "SESSION_REVOKED"),
+        rpc(500, "AUTH_KEY_INVALID"),
+        rpc(403, "USER_DEACTIVATED_BAN"),
+        InvocationError::Dropped("private reason"),
+        InvocationError::InvalidDc,
+    ] {
+        assert!(should_retire_connection(&error));
+        assert!(matches!(
+            read_batch(&mut FailedRead(Some(error)), &session).await,
+            Err(StreamStop::Retire)
+        ));
+    }
+    let channel = rpc(400, "CHANNEL_INVALID");
+    assert_eq!(error_kind(&channel), ("Rpc", 400, "CHANNEL_INVALID"));
+    assert_eq!(
+        error_kind(&rpc(400, "CHANNEL_INVALID\nprivate")),
+        ("Rpc", 400, "UNKNOWN")
+    );
+    assert_eq!(
+        error_kind(&InvocationError::Dropped("private reason")),
+        ("Dropped", 0, "")
+    );
+    for error in [
+        channel,
+        rpc(403, "CHAT_ADMIN_REQUIRED"),
+        rpc(406, "OTHER"),
+        InvocationError::Deserialize(
+            grammers_mtproto::mtp::DeserializeError::MessageBufferTooSmall,
+        ),
+    ] {
+        assert_eq!(retry_delay(&error, 0), None);
+        assert!(!should_retire_connection(&error));
+        assert!(matches!(
+            read_batch(&mut FailedRead(Some(error)), &session).await,
+            Err(StreamStop::UpdatesOnly)
+        ));
+    }
+    assert_eq!(
+        session.updates_state().await.unwrap(),
+        UpdatesState::default()
+    );
+}
+
 #[test]
 fn primary_cursor_uses_delivered_pts_and_preserves_container_seq_date() {
     let updated =

@@ -27,7 +27,7 @@ the same skills twice. Do not install the old `plugins/telegram-operator` direct
 | Pi | Private `package.json`, `skills/` | Use the local package route in `.pi/extensions/INSTALL.md`; this is not a gallery package. |
 | Gemini CLI | `gemini-extension.json`, `skills/` | Use the Gemini CLI extension importer with the portable directory. |
 
-Isolated Windows checks found all six candidate skills through Claude Code's plugin metadata and the Hermes loader. No interactive session, user-profile install or compiled package was tested. The other 3.7.0 entries describe intended routes; checking a descriptor alone does not establish client support.
+Local checks confirmed that the existing Claude Code, Codex and Hermes installations recognized the 3.7.0 candidate. The portable and strict Antigravity source ZIPs were also checked (35 and 16 files respectively). These checks cover discovery and packaging. They do not establish that every skill ran interactively in all 22 hosts.
 
 The [Antigravity v1 schema](https://antigravity.google/schemas/v1/plugin.json) does not
 list `category` and rejects unknown properties. The repository descriptor keeps the

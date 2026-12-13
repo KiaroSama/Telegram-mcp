@@ -1,4 +1,7 @@
 //! Chat and forum-topic restrictions ported from the latest upstream policy.
+mod filter;
+
+pub(crate) use super::recipient::peer_selector;
 use super::recipient::{
     SECRET_CHAT_PREFIX, secret_chat_fields, secret_cloud_field, wire_secret_chat_id,
 };
@@ -15,6 +18,7 @@ pub struct AccessPolicy {
     enabled: bool,
     chats: BTreeMap<String, Option<BTreeSet<i64>>>,
     secret_chats: BTreeSet<i32>,
+    read_status: Option<BTreeSet<i64>>,
     id_read_peer: Option<String>,
     id_read_general_verified: bool,
 }
@@ -58,9 +62,9 @@ pub(crate) fn row_identity(row: &Value) -> Option<String> {
         _ => None,
     }
 }
-async fn verify_general(api: &dyn Telegram, peer: &Value, marked: Option<&str>) -> Result<()> {
+async fn verify_forum(api: &dyn Telegram, peer: &Value, marked: Option<&str>) -> Result<()> {
     let channel = crate::tools::messaging::helpers::channel(peer)
-        .context("General requires a Telegram forum")?;
+        .context("Topic-scoped access requires a Telegram forum")?;
     let details = api
         .invoke("channels.getChannels", json!({"id":[channel]}))
         .await?;
@@ -74,14 +78,41 @@ async fn verify_general(api: &dyn Telegram, peer: &Value, marked: Option<&str>) 
                     && row["forum"] == true
                     && row_identity(row).as_deref() == marked
             }),
-        "General requires a Telegram forum"
+        "Topic-scoped access requires a Telegram forum"
     );
     Ok(())
 }
 
 impl AccessPolicy {
     pub fn from_environment() -> Result<Self> {
-        Self::parse(std::env::var("TELEGRAM_ALLOWED_CHAT_IDS").ok().as_deref())
+        let allowed = std::env::var_os("TELEGRAM_ALLOWED_CHAT_IDS");
+        let allowed = allowed
+            .as_ref()
+            .map(|s| {
+                s.to_str()
+                    .context("Invalid TELEGRAM_ALLOWED_CHAT_IDS encoding")
+            })
+            .transpose()?;
+        let receipts = std::env::var_os("TELEGRAM_READ_STATUS_CHAT_IDS");
+        Ok(Self::parse(allowed)?
+            .with_read_status(receipts.as_ref().map(|s| s.to_str().unwrap_or_default())))
+    }
+    fn with_read_status(mut self, raw: Option<&str>) -> Self {
+        // Invalid lists disable receipts as a group, never unrelated reads.
+        self.read_status = raw.map(|raw| {
+            raw.split(',')
+                .map(|token| {
+                    let token = token.trim();
+                    let digits = token.strip_prefix('-').unwrap_or(token);
+                    if digits.len() > 19 || !digits.bytes().all(|c| c.is_ascii_digit()) {
+                        return None;
+                    }
+                    token.parse::<i64>().ok().filter(|id| *id != 0)
+                })
+                .collect::<Option<BTreeSet<_>>>()
+                .unwrap_or_default()
+        });
+        self
     }
     pub fn parse(raw: Option<&str>) -> Result<Self> {
         let Some(raw) = raw.filter(|s| !s.trim().is_empty()) else {
@@ -103,14 +134,15 @@ impl AccessPolicy {
                 policy.secret_chats.insert(id);
                 continue;
             }
-            let (chat, topic) = if let Some((chat, topic)) = item.rsplit_once(':') {
+            let (chat, topic) = if let Some((chat, topic)) = item.split_once(':') {
+                ensure!(
+                    !topic.starts_with('0') && topic.bytes().all(|c| c.is_ascii_digit()),
+                    "Expected chat:topic with a positive decimal topic ID"
+                );
                 let topic = topic
-                    .parse::<i64>()
-                    .context("Topic allowlist id must be a positive integer")?;
-                if topic < 1 {
-                    bail!("Topic ids must be positive");
-                }
-                (chat, Some(topic))
+                    .parse::<i32>()
+                    .context("Topic ID must fit a positive 32-bit integer")?;
+                (chat, Some(i64::from(topic)))
             } else {
                 (item, None)
             };
@@ -168,8 +200,37 @@ impl AccessPolicy {
     /// trusted resolver proved an originally permitted target. Response fields
     /// and bindings from another account/request cannot widen this scope.
     pub async fn scoped(&self, name: &str, args: &Value, api: &dyn Telegram) -> Result<Self> {
-        if !self.enabled {
+        let receipt_field = match name {
+            "mark_as_read" | "mark_topic_as_read" | "mark_poll_votes_read" => Some("chat_id"),
+            "mark_chat_unread" => Some("chat"),
+            _ => None,
+        };
+        let receipt = self.read_status.as_ref().zip(receipt_field);
+        if let Some((allowed, field)) = receipt {
+            ensure!(
+                !allowed.is_empty(),
+                "TELEGRAM_READ_STATUS_CHAT_IDS must contain marked numeric chat IDs"
+            );
+            crate::args::required(args, field)?;
+        }
+        if !self.enabled && receipt.is_none() {
             return Ok(self.clone());
+        }
+        // These handlers authorize each resolved checkpoint or joined community.
+        if matches!(
+            name,
+            "get_messages_after_batch"
+                | "get_community_chats"
+                | "list_communities"
+                | "list_my_communities"
+        ) {
+            return Ok(self.clone());
+        }
+        if name == "report_spam" {
+            crate::args::required(args, "chat_id")?;
+        }
+        if name == "get_drafts" && args["chat_id"].is_null() {
+            bail!("Provide chat_id when reading drafts while a chat allowlist is active");
         }
         if crate::tools::secret::TOOL_NAMES.contains(&name) {
             return self.scoped_secret(name, args, api).await;
@@ -235,9 +296,25 @@ impl AccessPolicy {
             let Some(value) = args.get(field).filter(|v| !v.is_null()) else {
                 continue;
             };
+            let value = &peer_selector(value)?;
             let literal = value.as_str().map(key).unwrap_or_else(|| value.to_string());
             let resolved = api.resolve_peer(value).await?;
             let marked = marked_peer(&resolved).or_else(|| api.pinned_identity(&resolved));
+            if let Some((allowed, target)) = receipt
+                && field == target
+            {
+                ensure!(
+                    marked
+                        .as_deref()
+                        .and_then(|s| s.parse::<i64>().ok())
+                        .is_some_and(|id| allowed.contains(&id)
+                            && literal.parse::<i64>().ok().is_none_or(|raw| raw == id)),
+                    "Read status is restricted by TELEGRAM_READ_STATUS_CHAT_IDS"
+                );
+            }
+            if !self.enabled {
+                continue;
+            }
             let lookup_policy = if whole_chat_lookup { &scoped } else { self };
             let entry = lookup_policy
                 .resolved_scope(value, &literal, marked.as_deref(), api)
@@ -257,6 +334,9 @@ impl AccessPolicy {
                 scoped.id_read_peer = marked.clone();
             }
             if let Some(topics) = &entry {
+                if name == "get_drafts" {
+                    crate::args::required(args, "topic_id")?;
+                }
                 let topic = args
                     .get("topic_id")
                     .or_else(|| args.get("top_msg_id"))
@@ -265,17 +345,24 @@ impl AccessPolicy {
                             .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
                     });
                 if id_read && topic.is_none() {
-                    if topics.contains(&1) {
-                        scoped.id_read_general_verified =
-                            verify_general(api, &resolved, marked.as_deref())
-                                .await
-                                .is_ok();
-                    }
+                    verify_forum(api, &resolved, marked.as_deref()).await?;
+                    scoped.id_read_general_verified = true;
                     scoped.bind(marked, &entry);
                     continue;
                 }
                 let topic = topic.filter(|id| (1..=i64::from(i32::MAX)).contains(id) && topics.contains(id))
                     .context("This chat is restricted to specific forum topics; an allowed topic_id is required")?;
+                if matches!(
+                    name,
+                    "get_messages_after" | "get_drafts" | "transcribe_voice" | "mark_as_read"
+                ) || (topic != 1
+                    && matches!(
+                        name,
+                        "get_history" | "get_messages" | "list_messages" | "search_messages"
+                    ))
+                {
+                    verify_forum(api, &resolved, marked.as_deref()).await?;
+                }
                 let scoped_send = matches!(
                     name,
                     "create_poll"
@@ -293,7 +380,7 @@ impl AccessPolicy {
                         "A topic-scoped send requires a channel and an explicit topic_id"
                     );
                     if topic == 1 {
-                        verify_general(api, &resolved, marked.as_deref()).await?;
+                        verify_forum(api, &resolved, marked.as_deref()).await?;
                     } else {
                         let details = api
                             .invoke(
@@ -322,6 +409,7 @@ impl AccessPolicy {
                 if !matches!(
                     name,
                     "get_topic_messages"
+                        | "get_drafts"
                         | "get_history"
                         | "get_messages"
                         | "list_messages"
@@ -344,6 +432,7 @@ impl AccessPolicy {
                         | "inspect_document"
                         | "transcribe_voice"
                         | "view_video"
+                        | "mark_as_read"
                         | "mark_topic_as_read"
                 ) {
                     bail!("This operation cannot enforce a topic restriction safely");
@@ -374,6 +463,7 @@ impl AccessPolicy {
             }
             if let Some(values) = args.get(field).and_then(Value::as_array) {
                 for value in values {
+                    let value = &peer_selector(value)?;
                     let resolved = api.resolve_peer(value).await?;
                     let literal = value.as_str().map(key).unwrap_or_else(|| value.to_string());
                     let marked = marked_peer(&resolved).or_else(|| api.pinned_identity(&resolved));
@@ -400,12 +490,7 @@ impl AccessPolicy {
             .or_else(|| args.get("query"))
             .filter(|value| !value.is_null())
         {
-            let normalized = if name == "lookup_peer" {
-                crate::tools::identity::normalize_lookup_query(value)?
-            } else {
-                value.clone()
-            };
-            let value = &normalized;
+            let value = &peer_selector(value)?;
             let literal = value.as_str().map(key).unwrap_or_else(|| value.to_string());
             let resolved = api.resolve_peer(value).await?;
             let marked = marked_peer(&resolved).or_else(|| api.pinned_identity(&resolved));
@@ -418,6 +503,8 @@ impl AccessPolicy {
         if matches!(
             name,
             "search_global"
+                | "search_posts"
+                | "search_public_posts"
                 | "search_all_messages"
                 | "list_calls"
                 | "get_recent_actions"
@@ -446,6 +533,7 @@ impl AccessPolicy {
                 | "export_contacts"
                 | "search_contacts"
                 | "list_chats"
+                | "get_chats"
                 | "search_chats"
                 | "get_direct_chat_by_contact"
         ) {
@@ -485,7 +573,7 @@ impl AccessPolicy {
         if let Some(field) = secret_cloud_field(name)
             && (name != "export_secret_chat" || !args[field].is_null())
         {
-            let value = crate::args::required(args, field)?;
+            let value = &peer_selector(crate::args::required(args, field)?)?;
             let resolved = api.resolve_peer(value).await?;
             if matches!(name, "create_secret_chat" | "export_secret_chat") {
                 ensure!(
@@ -512,6 +600,17 @@ impl AccessPolicy {
         api: &dyn Telegram,
     ) -> Option<Option<BTreeSet<i64>>> {
         let marked = marked?;
+        if let Ok(requested) = literal.parse::<i64>() {
+            // Some callers supply a bare group ID. Only the resolved marked ID
+            // can grant access, and it must refer to the same numeric peer.
+            let id = marked.parse::<i64>().ok()?;
+            let bare_match = requested > 0
+                && (id == -requested || id.checked_add(1_000_000_000_000) == Some(-requested));
+            if requested != id && !bare_match {
+                return None;
+            }
+            return self.chats.get(marked).cloned();
+        }
         let peer_scope = self.chats.get(marked).cloned();
         if peer_scope == Some(None) {
             return peer_scope;
@@ -521,10 +620,6 @@ impl AccessPolicy {
             let self_selector = matches!(literal, "me" | "self" | "saved" | "saved messages");
             if explicit_username || self_selector {
                 return self.scope_for(literal, Some(marked));
-            }
-            let username = crate::permalinks::strip_username_prefix(text, None);
-            if username != text.trim() {
-                return self.scope_for(&key(&username), Some(marked));
             }
             // A bare title or local alias is not proof of ownership of the same username.
             if self.chats.contains_key(literal)
@@ -565,185 +660,6 @@ impl AccessPolicy {
                     (None, Some(_)) => {}
                 }
             }
-        }
-    }
-    pub fn filter(&self, value: &mut Value) -> Result<()> {
-        self.filter_scoped(value, false);
-        Ok(())
-    }
-    fn filter_scoped(&self, value: &mut Value, secret: bool) {
-        if self.enabled {
-            self.filter_value(value, 0, secret);
-            if let Some(object) = value.as_object_mut() {
-                object.insert("access_filtered".into(), json!(true));
-            }
-        }
-    }
-    pub fn filter_for(&self, name: &str, value: &mut Value) -> Result<()> {
-        // The event ring filters immutable metadata using both marked peer and
-        // username/topic before projecting public fields. Re-filtering that
-        // projection would discard valid username-scoped events.
-        if matches!(
-            name,
-            "wait_for_events" | "wait_for_new_message" | "wait_for_settled_message"
-        ) {
-            if self.enabled {
-                value["access_filtered"] = json!(true);
-            }
-            return Ok(());
-        }
-        if self.enabled
-            && name == "get_messages"
-            && let Some(target) = &self.id_read_peer
-        {
-            if let Some(rows) = value["messages"].as_array_mut() {
-                rows.retain(|row| {
-                    marked_peer(&row["peer_id"]).as_ref() == Some(target)
-                        && self.chats.get(target).is_some_and(|scope| {
-                            scope.as_ref().is_none_or(|topics| {
-                                row["peer_id"]["_"] == "peerChannel"
-                                    && crate::tools::local::upstream_events::message_topic_id(
-                                        row, true,
-                                    )
-                                    .is_some_and(|topic| {
-                                        (topic != 1 || self.id_read_general_verified)
-                                            && topics.contains(&topic)
-                                    })
-                            })
-                        })
-                });
-                value["returned"] = json!(rows.len());
-            }
-            value["access_filtered"] = json!(true);
-            return Ok(());
-        }
-        if self.enabled && matches!(name, "get_common_chats" | "get_contact_chats") {
-            let field = if name == "get_common_chats" {
-                "chats"
-            } else {
-                "results"
-            };
-            let summary = value["format"] == "summary";
-            if let Some(rows) = value[field].as_array_mut() {
-                rows.retain(|row| {
-                    let id = if summary || field == "results" {
-                        row["chat_id"]
-                            .as_i64()
-                            .or_else(|| row["chat_id"].as_str()?.parse().ok())
-                            .map(|id| id.to_string())
-                    } else if matches!(
-                        row["_"].as_str(),
-                        Some(
-                            "chat"
-                                | "chatEmpty"
-                                | "chatForbidden"
-                                | "channel"
-                                | "channelForbidden"
-                                | "community"
-                                | "communityForbidden"
-                        )
-                    ) {
-                        row_identity(row)
-                    } else {
-                        None
-                    };
-                    id.is_some_and(|id| self.allows_event(&id))
-                });
-                let count = rows.len();
-                if summary {
-                    value["returned"] = json!(count);
-                    value["total"] = Value::Null;
-                } else if field == "chats" && value.get("count").is_some() {
-                    value["count"] = json!(count);
-                }
-            }
-            value["access_filtered"] = json!(true);
-            return Ok(());
-        }
-        if self.enabled
-            && matches!(
-                name,
-                "list_contacts"
-                    | "export_contacts"
-                    | "search_contacts"
-                    | "list_chats"
-                    | "search_chats"
-                    | "get_direct_chat_by_contact"
-            )
-        {
-            let rows = if value.is_array() {
-                value.as_array_mut()
-            } else {
-                value.get_mut("results").and_then(Value::as_array_mut)
-            };
-            if let Some(rows) = rows {
-                rows.retain(|row| {
-                    let id = row_identity(row).unwrap_or_else(|| {
-                        row["id"]
-                            .as_str()
-                            .map(key)
-                            .unwrap_or_else(|| row["id"].to_string())
-                    });
-                    self.chats.contains_key(&id)
-                });
-            }
-        }
-        self.filter_scoped(value, crate::tools::secret::TOOL_NAMES.contains(&name));
-        Ok(())
-    }
-    fn filter_value(&self, value: &mut Value, depth: usize, secret: bool) {
-        if depth > 64 {
-            *value = Value::Null;
-            return;
-        }
-        match value {
-            Value::Array(values) => {
-                values.retain(|value| {
-                    if secret {
-                        return ["chat_id", "secret_chat_id"]
-                            .iter()
-                            .filter_map(|field| value.get(field))
-                            .all(|id| {
-                                wire_secret_chat_id(id)
-                                    .is_some_and(|id| self.secret_chats.contains(&id))
-                            });
-                    }
-                    if let Some(peer) = value.get("peer_id")
-                        && let Some(id) = marked_peer(peer)
-                    {
-                        return self.chats.contains_key(&id);
-                    }
-                    if let Some(id) = value.get("chat_id").filter(|id| !id.is_null()) {
-                        return self
-                            .chats
-                            .contains_key(&id.as_str().map(key).unwrap_or_else(|| id.to_string()));
-                    }
-                    true
-                });
-                for value in values {
-                    self.filter_value(value, depth + 1, secret);
-                }
-            }
-            Value::Object(object) => {
-                for (name, values) in object.iter_mut() {
-                    if !secret
-                        && matches!(name.as_str(), "chats" | "dialogs")
-                        && let Some(rows) = values.as_array_mut()
-                    {
-                        rows.retain(|row| {
-                            let id = row_identity(row).unwrap_or_else(|| {
-                                row["id"]
-                                    .as_str()
-                                    .map(key)
-                                    .unwrap_or_else(|| row["id"].to_string())
-                            });
-                            self.chats.contains_key(&id)
-                        });
-                    }
-                    self.filter_value(values, depth + 1, secret);
-                }
-            }
-            _ => {}
         }
     }
 }

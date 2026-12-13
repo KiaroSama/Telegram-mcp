@@ -3,10 +3,124 @@ use async_trait::async_trait;
 
 struct Peers(i64);
 
+#[path = "access/read_status.rs"]
+mod read_status;
+
+#[tokio::test]
+async fn batch_and_community_reads_delegate_scope_but_global_search_and_spam_do_not() {
+    let scoped = AccessPolicy::parse(Some("@allowed")).unwrap();
+    let api = SecretPeers::default();
+    for tool in [
+        "get_messages_after_batch",
+        "list_communities",
+        "list_my_communities",
+        "get_community_chats",
+    ] {
+        let args = if tool == "get_community_chats" {
+            json!({"community":"title substring"})
+        } else {
+            json!({})
+        };
+        scoped.check(tool, &args, &api).await.unwrap();
+    }
+    for tool in ["search_posts", "search_public_posts"] {
+        assert!(
+            scoped
+                .check(tool, &json!({"query":"text"}), &api)
+                .await
+                .is_err()
+        );
+    }
+    assert!(api.0.lock().unwrap().is_empty());
+    scoped
+        .check("report_spam", &json!({"chat_id":"@allowed"}), &Peers(7))
+        .await
+        .unwrap();
+    assert!(
+        scoped
+            .check("report_spam", &json!({"chat_id":"@other"}), &Peers(7))
+            .await
+            .is_err()
+    );
+    assert!(
+        scoped
+            .check("report_spam", &json!({}), &Peers(7))
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn draft_reads_require_an_allowed_chat_and_the_permitted_forum_topic() {
+    let policy = AccessPolicy::parse(Some("@allowed:5,@allowed:1")).unwrap();
+    for args in [
+        json!({}),
+        json!({"chat_id":null}),
+        json!({"chat_id":"@other","topic_id":5}),
+        json!({"chat_id":"@allowed"}),
+        json!({"chat_id":"@allowed","topic_id":6}),
+        json!({"chat_id":"@allowed","top_msg_id":5}),
+    ] {
+        assert!(policy.check("get_drafts", &args, &Peers(7)).await.is_err());
+    }
+    for topic in [1, 5] {
+        let args = json!({"chat_id":"@allowed","topic_id":topic});
+        let scoped = policy.scoped("get_drafts", &args, &Peers(7)).await.unwrap();
+        let mut result = json!({"drafts":[{"chat_id":"-1000000000007","topic_id":topic}]});
+        scoped.filter_for("get_drafts", &mut result).unwrap();
+        assert_eq!(result["drafts"][0]["topic_id"], topic);
+        assert!(policy.check("get_drafts", &args, &Peers(8)).await.is_err());
+    }
+    AccessPolicy::parse(Some("@allowed"))
+        .unwrap()
+        .check("get_drafts", &json!({"chat_id":"@allowed"}), &Peers(7))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn public_preview_pins_the_same_username_for_approval_and_scope() {
+    let scope = AccessPolicy::parse(Some("@allowed")).unwrap();
+    for link in ["https://t.me/allowed/5", "telegram.me/s/allowed/9?single"] {
+        let args = json!({"username":link});
+        let (api, approval) = crate::server::recipient::bind(
+            "resolve_username",
+            std::sync::Arc::new(Peers(7)),
+            &args,
+        )
+        .await
+        .unwrap();
+        assert_eq!(approval["username"], "-1000000000007");
+        let policy = scope
+            .scoped("resolve_username", &args, api.as_ref())
+            .await
+            .unwrap();
+        assert!(policy.allows_event("-1000000000007"));
+        assert_eq!(
+            api.resolve_peer(&json!("@allowed")).await.unwrap()["channel_id"],
+            "7"
+        );
+    }
+    let api = std::sync::Arc::new(SecretPeers::default());
+    let args = json!({"username":"https://t.me/login/123"});
+    assert!(
+        crate::server::recipient::bind("resolve_username", api.clone(), &args)
+            .await
+            .is_err()
+    );
+    assert!(
+        scope
+            .check("resolve_username", &args, api.as_ref())
+            .await
+            .is_err()
+    );
+    assert!(api.0.lock().unwrap().is_empty());
+}
+
 #[tokio::test]
 async fn id_reads_filter_each_row_to_the_bound_peer_and_allowed_topics() {
     let policy = AccessPolicy::parse(Some("@allowed:5,-1000000000009")).unwrap();
-    let args = json!({"chat_id":"@allowed","message_ids":[1,2,3,4]});
+    let args = json!({"chat_id":"@allowed","message_ids":[1,2,3,4,5]});
     let scoped = policy
         .scoped("get_messages", &args, &Peers(7))
         .await
@@ -14,12 +128,21 @@ async fn id_reads_filter_each_row_to_the_bound_peer_and_allowed_topics() {
     let mut allowed = message(7);
     allowed["reply_to"] = json!({"forum_topic":true,"reply_to_top_id":5});
     let mut other_topic = allowed.clone();
+    other_topic["id"] = json!("2");
     other_topic["reply_to"]["reply_to_top_id"] = json!(6);
-    let mut result =
-        json!({"returned":4,"messages":[allowed.clone(),other_topic,message(7),message(9)]});
+    let mut general = message(7);
+    general["id"] = json!(3);
+    let mut wrong_peer = message(9);
+    wrong_peer["id"] = json!(4);
+    let mut result = json!({"returned":4,"missing_ids":[5],"messages":[allowed.clone(),other_topic,general,wrong_peer]});
     scoped.filter_for("get_messages", &mut result).unwrap();
-    assert_eq!(result["messages"], json!([allowed]));
+    assert_eq!(result["missing_ids"], json!([5, 2, 3, 4]));
+    assert_eq!(result["messages"], json!([allowed.clone()]));
     assert_eq!(result["returned"], 1);
+    let mut page =
+        json!({"messages":[allowed.clone(), message(7), message(8), {"message":"unidentified"}]});
+    scoped.filter_for("get_history", &mut page).unwrap();
+    assert_eq!(page["messages"], json!([allowed]));
 }
 
 #[tokio::test]
@@ -165,6 +288,9 @@ async fn account_wide_readers_and_linked_community_mutations_cannot_escape_chat_
 #[async_trait]
 impl Telegram for Peers {
     async fn invoke(&self, method: &str, args: Value) -> Result<Value> {
+        if method == "channels.getChannels" {
+            return Ok(json!({"chats":[{"_":"channel","id":self.0,"forum":self.0 == 7}]}));
+        }
         if method == "messages.getForumTopicsByID" {
             return Ok(
                 json!({"topics":[{"_":"forumTopic","id":args["topics"][0],"peer":{"_":"peerChannel","channel_id":self.0.to_string()}}]}),
@@ -441,6 +567,21 @@ async fn listing_resolves_allowed_usernames_before_filtering_public_numeric_rows
     policy.filter_for("list_chats", &mut result).unwrap();
     assert_eq!(result["results"].as_array().unwrap().len(), 1);
     assert_eq!(result["results"][0]["id"], "-1000000000007");
+}
+
+#[tokio::test]
+async fn topic_scoped_reads_require_the_matching_forum() {
+    let scope = AccessPolicy::parse(Some("allowed:5")).unwrap();
+    let args = json!({"chat_id":"@allowed","topic_id":5});
+    for tool in [
+        "get_history",
+        "list_messages",
+        "get_messages_after",
+        "mark_as_read",
+    ] {
+        scope.check(tool, &args, &Peers(7)).await.unwrap();
+        assert!(scope.check(tool, &args, &Peers(8)).await.is_err());
+    }
 }
 
 #[tokio::test]

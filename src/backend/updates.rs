@@ -309,6 +309,67 @@ fn retry_delay(error: &InvocationError, failures: u32) -> Option<Duration> {
     }
 }
 
+fn should_retire_connection(error: &InvocationError) -> bool {
+    match error {
+        InvocationError::Deserialize(_)
+        | InvocationError::Io(_)
+        | InvocationError::Transport(grammers_mtproto::transport::Error::BadStatus {
+            status: 429,
+        }) => false,
+        InvocationError::Rpc(rpc) => {
+            rpc.code == 401
+                || rpc.name.starts_with("AUTH_KEY")
+                || rpc.name.starts_with("SESSION_")
+                || rpc.name.starts_with("USER_DEACTIVATED")
+        }
+        _ => true,
+    }
+}
+
+fn error_kind(error: &InvocationError) -> (&'static str, i32, &'static str) {
+    let kind = match error {
+        InvocationError::Rpc(rpc) => {
+            // RPC names come from the wire. Only log known constants, never arbitrary text.
+            let name = [
+                "CHANNEL_INVALID",
+                "CHANNEL_PRIVATE",
+                "CHAT_ADMIN_REQUIRED",
+                "PERSISTENT_TIMESTAMP_EMPTY",
+                "PERSISTENT_TIMESTAMP_INVALID",
+                "PERSISTENT_TIMESTAMP_OUTDATED",
+                "TIMEOUT",
+                "FLOOD_WAIT",
+                "RPC_CALL_FAIL",
+                "BAD_REQUEST",
+                "AUTH_KEY_INVALID",
+                "AUTH_KEY_UNREGISTERED",
+                "AUTH_KEY_DUPLICATED",
+                "SESSION_REVOKED",
+                "SESSION_EXPIRED",
+                "USER_DEACTIVATED",
+                "USER_DEACTIVATED_BAN",
+            ]
+            .into_iter()
+            .find(|name| *name == rpc.name.as_str())
+            .unwrap_or("UNKNOWN");
+            return ("Rpc", rpc.code, name);
+        }
+        InvocationError::Io(_) => "Io",
+        InvocationError::Session(_) => "Session",
+        InvocationError::Transport(_) => "Transport",
+        InvocationError::Authentication(_) => "Authentication",
+        InvocationError::Deserialize(_) => "Deserialize",
+        InvocationError::Dropped(_) => "Dropped",
+        InvocationError::InvalidDc => "InvalidDc",
+    };
+    (kind, 0, "")
+}
+
+enum StreamStop {
+    UpdatesOnly,
+    Retire,
+}
+
 type Batch = (
     Vec<(tl::enums::Update, DeliveredState)>,
     Vec<tl::enums::User>,
@@ -324,26 +385,53 @@ impl BatchReader for UpdatesReceiver {
         self.next().await
     }
 }
+#[cfg(test)]
 async fn next_batch(reader: &mut impl BatchReader, session: &PersistentSession) -> Option<Batch> {
+    read_batch(reader, session).await.ok()
+}
+
+async fn read_batch(
+    reader: &mut impl BatchReader,
+    session: &PersistentSession,
+) -> Result<Batch, StreamStop> {
     let mut failures = 0u32;
     loop {
-        if session.check_health().is_err() {
-            return None;
-        }
-        let next = tokio::select! {biased;_=session.wait_for_write_uncertainty()=>return None,result=reader.read()=>result};
-        match next {
-            Ok(batch) => return Some(batch),
-            Err(error) => {
-                let Some(delay) = retry_delay(&error, failures) else {
-                    tracing::warn!(
-                        "Telegram update stream stopped; its account connection is retired"
-                    );
-                    return None;
-                };
-                failures = failures.saturating_add(1);
-                tracing::warn!("Telegram update read failed temporarily; retry is scheduled");
-                tokio::select! {biased;_=session.wait_for_write_uncertainty()=>return None,_=tokio::time::sleep(delay)=>{}}
-            }
+        session.check_health().map_err(|_| StreamStop::Retire)?;
+        let error = tokio::select! {
+            biased;
+            _ = session.wait_for_write_uncertainty() => return Err(StreamStop::Retire),
+            result = reader.read() => match result {
+                Ok(batch) => return Ok(batch),
+                Err(error) => error,
+            },
+        };
+        let (kind, rpc_code, rpc_name) = error_kind(&error);
+        let retire = should_retire_connection(&error) || session.check_health().is_err();
+        let Some(delay) = retry_delay(&error, failures).filter(|_| !retire) else {
+            tracing::warn!(
+                kind,
+                rpc_code,
+                rpc_name,
+                retire,
+                "Telegram update stream stopped"
+            );
+            return Err(if retire {
+                StreamStop::Retire
+            } else {
+                StreamStop::UpdatesOnly
+            });
+        };
+        failures = failures.saturating_add(1);
+        tracing::warn!(
+            kind,
+            rpc_code,
+            rpc_name,
+            "Telegram update read failed temporarily; retry is scheduled"
+        );
+        tokio::select! {
+            biased;
+            _ = session.wait_for_write_uncertainty() => return Err(StreamStop::Retire),
+            _ = tokio::time::sleep(delay) => {}
         }
     }
 }
@@ -478,8 +566,10 @@ pub(super) async fn run_with_secret(
         return;
     };
     loop {
-        let Some((batch, users, chats)) = next_batch(&mut stream, &session).await else {
-            break;
+        let (batch, users, chats) = match read_batch(&mut stream, &session).await {
+            Ok(batch) => batch,
+            Err(StreamStop::UpdatesOnly) => return,
+            Err(StreamStop::Retire) => break,
         };
         let outcome = async {
             session.check_health()?;

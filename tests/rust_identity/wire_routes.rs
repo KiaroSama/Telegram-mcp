@@ -90,6 +90,49 @@ async fn resolve_username() {
         assert_eq!(decoded["username"], "Ada");
     }
 }
+#[tokio::test]
+async fn resolve_username_binds_public_posts_and_previews_but_refuses_reserved_routes() {
+    for link in [
+        "t.me/durov/123",
+        "https://t.me/s/durov",
+        "https://t.me/s/durov/123?single",
+        "https://telegram.me/durov/42",
+        "HTTPS://WWW.T.ME/durov#post",
+    ] {
+        let m = Mock::new();
+        m.set_peer(
+            "@durov",
+            json!({"_":"inputPeerChannel","channel_id":"7","access_hash":"70"}),
+        );
+        m.reply(
+            "contacts.resolveUsername",
+            json!({"peer":{"_":"peerChannel","channel_id":"7"}}),
+        );
+        run(&m, "resolve_username", json!({"username":link}))
+            .await
+            .unwrap();
+        assert_eq!(m.resolutions(), [json!("@durov")]);
+        assert_eq!(m.sent("contacts.resolveUsername")[0]["username"], "durov");
+    }
+    for link in [
+        "t.me/+invite",
+        "https://telegram.me/joinchat/abc",
+        "https://t.me/c/123/42",
+        "t.me/login/123",
+        "https://www.t.me/share?url=abc",
+        "https://t.me/durov/not-a-number",
+    ] {
+        let m = Mock::new();
+        assert!(
+            run(&m, "resolve_username", json!({"username":link}))
+                .await
+                .is_err()
+        );
+        assert!(m.resolutions().is_empty());
+        assert!(m.methods().is_empty());
+    }
+}
+
 route!(
     search_public_chats,
     json!({"query":"news","kind":"channels"}),

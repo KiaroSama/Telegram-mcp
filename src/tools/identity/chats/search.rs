@@ -213,6 +213,12 @@ pub(super) async fn public(api: &dyn Telegram, req: Value) -> Result<Value> {
         };
         let p = json!({"_":match key{"channel_id"=>"peerChannel","chat_id"=>"peerChat",_=>"peerUser"},key:e["id"]});
         let mut row = summary(e, &Value::Null, &p)?;
+        if key != "user_id"
+            && row["username"].as_str().is_none_or(str::is_empty)
+            && let Some(fields) = row.as_object_mut()
+        {
+            fields.remove("username");
+        }
         row["joined"] = json!(joined.contains(&marked(&p)?));
         rows.push(row);
     }

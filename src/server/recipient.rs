@@ -69,6 +69,16 @@ pub(super) fn wire_secret_chat_id(value: &Value) -> Option<i32> {
     crate::secret::wire_chat_id(value.as_i64()?)
 }
 
+/// Explicit links must never take the local alias or dialog-title fallback.
+pub(crate) fn peer_selector(input: &Value) -> Result<Value> {
+    if let Some(raw) = input.as_str().filter(|raw| raw.contains('/')) {
+        let username = crate::permalinks::normalize_public_username(raw, None)
+            .context("Expected a public Telegram username or post link")?;
+        return Ok(json!(format!("@{username}")));
+    }
+    Ok(input.clone())
+}
+
 pub(super) async fn bind(
     name: &str,
     inner: Arc<dyn Telegram>,
@@ -119,6 +129,10 @@ pub(super) async fn bind(
             "chat_ids",
             "peers",
         ] {
+            if name == "get_community_chats" && field == "community" {
+                // The community reader resolves titles against joined communities.
+                continue;
+            }
             selectors.push((
                 format!("/{field}"),
                 matches!(field, "user_ids" | "chat_ids" | "peers"),
@@ -188,12 +202,10 @@ pub(super) async fn bind(
         };
         let mut identities = vec![];
         for input in inputs {
-            let normalized = if name == "lookup_peer" && pointer == "/query" {
-                crate::tools::identity::normalize_lookup_query(input)?
-            } else if name == "add_proxies" && pointer == "/source" {
+            let normalized = if name == "add_proxies" && pointer == "/source" {
                 crate::tools::local::proxies::source_selector(input)?
             } else {
-                input.clone()
+                peer_selector(input)?
             };
             let peer = bound.resolve_peer(&normalized).await?;
             if name == "list_peer_gifts" {
@@ -230,6 +242,10 @@ pub(super) async fn bind(
                     .context("The recipient has no stable Telegram identity")?
             };
             bound.peers.push((input.clone(), id.clone(), peer.clone()));
+            if name == "lookup_peer" && normalized != *input {
+                let query = crate::tools::identity::normalize_lookup_query(input)?;
+                bound.peers.push((query, id.clone(), peer.clone()));
+            }
             if normalized != *input {
                 bound.peers.push((normalized, id.clone(), peer));
             }

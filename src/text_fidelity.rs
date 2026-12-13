@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use unicode_normalization::char::canonical_combining_class;
 
 pub const DEFAULT_MAX_TEXT_CHARS: usize = 4096;
+pub const READ_MESSAGE_MAX_CHARS: usize = 16_384;
 pub const DEFAULT_MAX_NAME_CHARS: usize = 256;
 pub const EMPTY_PLACEHOLDER: &str = "[empty]";
 pub const TRUNCATED_MARKER: &str = "... [truncated]";

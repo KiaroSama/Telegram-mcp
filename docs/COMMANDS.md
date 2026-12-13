@@ -1,6 +1,6 @@
 # Native tool catalogue
 
-The catalogue lists 392 native tools: 357 cloud tools and 35 [secret-chat tools](#secret-chat-tools).
+The catalogue lists 396 native tools: 361 cloud tools and 35 [secret-chat tools](#secret-chat-tools).
 MCP `tools/list` returns the schema for tools available to the client after exposure filters.
 Use that schema for optional fields and defaults. Account access, owner approvals,
 Telegram permissions and file-root restrictions apply regardless of tool annotations.
@@ -218,6 +218,7 @@ Check the installed binary's `--help` for CLI arguments. Both helpers bypass the
 | `leave_chat` | `chat_id` | No |
 | `list_authorizations` | None | Yes |
 | `list_chats` | None | Yes |
+| `list_communities` | None | Yes |
 | `list_contacts` | None | Yes |
 | `list_discussion_candidates` | None | Yes |
 | `list_invite_link_admins` | `chat_id` | Yes |
@@ -315,6 +316,7 @@ Check the installed binary's `--help` for CLI arguments. Both helpers bypass the
 | `get_file_roots_status` | None | Yes |
 | `get_ghost_mode` | None | Yes |
 | `get_messages_after` | `chat_id` | Yes |
+| `get_messages_after_batch` | `checkpoints` | Yes |
 | `incoming_feed_status` | None | Yes |
 | `list_accounts` | None | Yes |
 | `list_chat_commands` | `chat_id` | Yes |
@@ -331,6 +333,14 @@ Check the installed binary's `--help` for CLI arguments. Both helpers bypass the
 | `wait_for_settled_message` | None | Yes |
 
 ### Messaging
+
+`get_drafts` returns all drafts by default. Set `chat_id` to `me`, `self` or `saved`
+for Saved Messages, or select a chat and optionally a forum `topic_id`. A chat
+allowlist requires a target. Use `message` for display and `text_fidelity` for
+the original text that `entities` reference by UTF-16 offset.
+
+`delete_messages_bulk` and `forward_messages` accept 1 to 1000 IDs in batches of
+up to 100. Check reported progress before retrying a partial failure.
 
 `transcribe_audio` takes a local `file_path` in an allowed root. It uses the
 configured native `whisper-cli` and local model, then returns transcript text and
@@ -399,12 +409,14 @@ list contains distinct entity kinds and leaves the original text and UTF-16 offs
 | `remove_reaction` | `chat_id`, `message_id` | No |
 | `replace_custom_emoji` | `chat_id`, `message_id`, `new_document_id` | No |
 | `reply_to_message` | `chat_id`, `message_id`, `text` | No |
+| `report_spam` | `chat_id` | No |
 | `save_disappearing_media` | `chat_id`, `message_id` | No |
 | `save_draft` | `chat_id`, `message` | No |
 | `schedule_message` | `chat_id`, `message`, `when` | No |
 | `search_global` | None | Yes |
 | `search_messages` | `chat_id` | Yes |
 | `search_posts` | None | Yes |
+| `search_public_posts` | `query` | Yes |
 | `send_album` | `chat_id`, `file_paths` | No |
 | `send_disappearing_media` | `chat_id`, `file_path` | No |
 | `send_file` | `chat_id`, `file_path` | No |

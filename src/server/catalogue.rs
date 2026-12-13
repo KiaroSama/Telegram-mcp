@@ -48,8 +48,13 @@ pub fn catalogue_for_mode(mode: &str) -> Result<Vec<Tool>> {
         ("read-only", suffix)
     } else if let Some(suffix) = mode.strip_prefix("all") {
         ("all", suffix)
+    } else if let Some(suffix) = mode.strip_prefix("none") {
+        if !suffix.starts_with('+') || suffix.contains('-') {
+            bail!("TELEGRAM_EXPOSED_TOOLS=none requires +tool,tool without exclusions");
+        }
+        ("none", suffix)
     } else {
-        bail!("TELEGRAM_EXPOSED_TOOLS must start with all or read-only");
+        bail!("TELEGRAM_EXPOSED_TOOLS must start with all, read-only or none+tool,tool");
     };
     let (allow, exclude) = if let Some(suffix) = suffix.strip_prefix('+') {
         suffix.split_once('-').unwrap_or((suffix, ""))
@@ -78,16 +83,15 @@ pub fn catalogue_for_mode(mode: &str) -> Result<Vec<Tool>> {
     match base {
         "all" => {
             if !allow.is_empty() {
-                bail!("Additional tool names are only valid for read-only mode");
+                bail!("Additional tool names require read-only or none mode");
             }
         }
         "read-only" => tools.retain(|t| {
             t.annotations.as_ref().and_then(|a| a.read_only_hint) == Some(true)
                 || allow.contains(t.name.as_ref())
         }),
-        _ => bail!(
-            "TELEGRAM_EXPOSED_TOOLS must be all or read-only, with optional +allow and -exclude tool lists"
-        ),
+        "none" => tools.retain(|tool| allow.contains(tool.name.as_ref())),
+        _ => bail!("Invalid TELEGRAM_EXPOSED_TOOLS mode"),
     }
     tools.retain(|tool| !exclude.contains(tool.name.as_ref()));
     tools.sort_by(|a, b| a.name.cmp(&b.name));
@@ -108,13 +112,6 @@ pub fn validate_arguments(args: &mut Value, schema: &serde_json::Map<String, Val
         .get("properties")
         .and_then(Value::as_object)
         .context("Tool schema has no properties")?;
-    if schema.get("additionalProperties") == Some(&json!(false)) {
-        for key in object.keys() {
-            if !properties.contains_key(key) {
-                bail!("Unknown tool argument: {key}");
-            }
-        }
-    }
     let by_message_id = properties.contains_key("page_size") && object.contains_key("message_ids");
     for (key, spec) in properties {
         if by_message_id && matches!(key.as_str(), "page" | "page_size") {
@@ -127,6 +124,13 @@ pub fn validate_arguments(args: &mut Value, schema: &serde_json::Map<String, Val
             object.insert(key.clone(), default.clone());
         }
     }
+    validate_object(object, schema, properties)
+}
+fn validate_object(
+    object: &serde_json::Map<String, Value>,
+    schema: &serde_json::Map<String, Value>,
+    properties: &serde_json::Map<String, Value>,
+) -> Result<()> {
     if let Some(required) = schema.get("required").and_then(Value::as_array) {
         for key in required {
             let key = key.as_str().context("Invalid required-property schema")?;
@@ -138,6 +142,8 @@ pub fn validate_arguments(args: &mut Value, schema: &serde_json::Map<String, Val
     for (key, value) in object {
         if let Some(spec) = properties.get(key) {
             validate(value, spec, key)?;
+        } else if schema.get("additionalProperties") == Some(&Value::Bool(false)) {
+            bail!("Unknown tool argument: {key}");
         }
     }
     Ok(())
@@ -148,14 +154,12 @@ fn validate(value: &Value, spec: &Value, key: &str) -> Result<()> {
     {
         bail!("Invalid argument value for {key}");
     }
-    if let Some(choices) = spec.get("anyOf").and_then(Value::as_array) {
-        if !choices
+    if let Some(choices) = spec.get("anyOf").and_then(Value::as_array)
+        && !choices
             .iter()
             .any(|choice| validate(value, choice, key).is_ok())
-        {
-            bail!("Invalid argument type for {key}");
-        }
-        return Ok(());
+    {
+        bail!("Invalid argument type for {key}");
     }
     if let Some(kind) = spec.get("type") {
         let matches = |kind: &str| match kind {
@@ -188,8 +192,18 @@ fn validate(value: &Value, spec: &Value, key: &str) -> Result<()> {
     {
         bail!("Argument {key} is outside its permitted range");
     }
+    if let Some(object) = value.as_object()
+        && let Some(schema) = spec.as_object()
+        && let Some(properties) = spec.get("properties").and_then(Value::as_object)
+    {
+        validate_object(object, schema, properties)?;
+    }
     if let Some(values) = value.as_array() {
-        if values.len() > 100_000 {
+        let len = values.len() as u64;
+        if len < spec["minItems"].as_u64().unwrap_or(0) {
+            bail!("Argument {key} has too few items");
+        }
+        if len > 100_000 || spec["maxItems"].as_u64().is_some_and(|max| len > max) {
             bail!("Argument {key} has too many items");
         }
         if let Some(item) = spec.get("items") {
@@ -198,10 +212,16 @@ fn validate(value: &Value, spec: &Value, key: &str) -> Result<()> {
             }
         }
     }
-    if let Some(text) = value.as_str()
-        && text.len() > 16 * 1024 * 1024
-    {
-        bail!("Argument {key} exceeds its byte budget");
+    if let Some(text) = value.as_str() {
+        if text.len() > 16 * 1024 * 1024 {
+            bail!("Argument {key} exceeds its byte budget");
+        }
+        if spec["minLength"]
+            .as_u64()
+            .is_some_and(|min| (text.chars().count() as u64) < min)
+        {
+            bail!("Argument {key} is too short");
+        }
     }
     Ok(())
 }

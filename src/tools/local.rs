@@ -74,6 +74,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "get_connection_route",
     "wait_for_events",
     "get_messages_after",
+    "get_messages_after_batch",
     "export_unread_messages",
 ];
 

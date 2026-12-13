@@ -3,6 +3,8 @@ mod general;
 #[path = "global.rs"]
 mod global;
 mod projection;
+mod public_posts;
+mod replies;
 use crate::{args, backend::Telegram};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -17,6 +19,7 @@ pub async fn call(api: &dyn Telegram, name: &str, a: &Value) -> Option<Result<Va
         | "search_messages"
         | "search_global"
         | "search_posts"
+        | "search_public_posts"
         | "get_message_views"
         | "inspect_message"
         | "inspect_messages"
@@ -31,6 +34,7 @@ pub async fn call(api: &dyn Telegram, name: &str, a: &Value) -> Option<Result<Va
             if let Some(returned) = r["messages"].as_array().map(Vec::len) {
                 let (key, default, max) = match name {
                     "search_global" => ("page_size", 20, 100),
+                    "search_public_posts" => ("limit", 20, 100),
                     "get_messages" => ("page_size", 20, 200),
                     "get_history" => ("limit", 100, 200),
                     "inspect_messages" => ("limit", 10, 100),
@@ -70,6 +74,9 @@ fn with_formatting(mut result: Value) -> Value {
         if let Some(messages) = result.get_mut(key).and_then(Value::as_array_mut) {
             for message in messages {
                 describe_formatting(message);
+                if let Some(parent) = message.get_mut("replied_message") {
+                    describe_formatting(parent);
+                }
             }
         }
     }
@@ -163,34 +170,32 @@ async fn get_by_ids(api: &dyn Telegram, args: &Value) -> Result<Value> {
             general::verify_forum(api, &peer).await?;
         }
     }
-    let mut request = json!({"id":ids.iter().map(|id| json!({"_":"inputMessageID","id":id})).collect::<Vec<_>>()});
-    let method = if let Some(channel) = channel(&peer) {
-        request["channel"] = channel;
-        "channels.getMessages"
-    } else {
-        "messages.getMessages"
-    };
-    let response = projection::link_page(api.invoke(method, request).await?);
     let mut permitted = std::collections::BTreeMap::new();
-    for message in result_messages(&response) {
-        if !matches!(message["_"].as_str(), Some("message" | "messageService"))
-            || !same_peer(&message["peer_id"], &expected)
-            || topic.is_some_and(|topic| {
-                crate::tools::local::upstream_events::message_topic_id(&message, true)
-                    != Some(topic)
-            })
-        {
-            continue;
-        }
-        if let Ok(mid) = id(&message, "id") {
-            permitted.entry(mid).or_insert(message);
+    for batch in ids.chunks(100) {
+        let response = projection::link_page(message_batch(api, &peer, batch).await?);
+        for message in result_messages(&response) {
+            if matches!(message["_"].as_str(), Some("message" | "messageService"))
+                && same_peer(&message["peer_id"], &expected)
+                && topic.is_none_or(|topic| {
+                    crate::tools::local::upstream_events::message_topic_id(&message, true)
+                        == Some(topic)
+                })
+                && let Ok(mid) = id(&message, "id")
+                && batch.contains(&mid)
+            {
+                permitted.entry(mid).or_insert(message);
+            }
         }
     }
-    let rows: Vec<_> = ids
-        .into_iter()
-        .filter_map(|id| permitted.remove(&id))
-        .collect();
-    Ok(json!({"returned":rows.len(),"messages":rows}))
+    let mut rows = Vec::new();
+    let mut missing = Vec::new();
+    for mid in ids {
+        match permitted.remove(&mid) {
+            Some(row) => rows.push(row),
+            None => missing.push(mid),
+        }
+    }
+    Ok(json!({"returned":rows.len(),"messages":rows,"missing_ids":missing}))
 }
 
 async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
@@ -199,6 +204,9 @@ async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
     }
     if name == "search_global" {
         return global::global(api, a).await.map(projection::link_page);
+    }
+    if name == "search_public_posts" {
+        return public_posts::search(api, a).await;
     }
     if name == "search_posts" {
         let n = args::limit(a, "limit", 20, 100)?;
@@ -375,8 +383,12 @@ async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
             req["from_id"] = api.resolve_peer(from).await?;
         }
     }
-    if a.get("topic_id").is_some_and(|v| !v.is_null()) {
-        let topic = id(a, "topic_id")?;
+    let requested_topic = a
+        .get("topic_id")
+        .filter(|v| !v.is_null())
+        .map(|_| id(a, "topic_id"))
+        .transpose()?;
+    if let Some(topic) = requested_topic {
         if topic == 1
             && matches!(
                 name,
@@ -399,6 +411,9 @@ async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         }
     }
     let mut response = projection::link_page(api.invoke(method, req.clone()).await?);
+    if name == "get_message_context" {
+        replies::expand(api, &p, &mut response, requested_topic).await?;
+    }
     if name == "list_messages" && (date_from > 0 || date_to > 0) {
         let mut collected = Vec::new();
         let mut previous_offset = 0;

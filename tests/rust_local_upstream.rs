@@ -10,9 +10,13 @@ use std::{
 };
 use telegram_mcp::{
     backend::Telegram,
+    server::access::AccessPolicy,
     state::EventQuery,
     tl::Schema,
-    tools::local::{export_unread_with_state, upstream_events::get_messages_after},
+    tools::local::{
+        export_unread_with_state,
+        upstream_events::{get_messages_after, get_messages_after_batch_with_policy},
+    },
 };
 #[path = "rust_local_upstream/unread_review.rs"]
 mod unread_review;
@@ -273,6 +277,163 @@ async fn messages_after_enforces_topic_reads_and_validates_cursors_before_rpc() 
     assert_eq!(api.calls()[0].0, "messages.getReplies");
     assert_eq!(api.calls()[0].1["msg_id"], 7);
 }
+#[derive(Default)]
+struct BatchApi(Api);
+
+#[async_trait]
+impl Telegram for BatchApi {
+    async fn resolve_peer(&self, value: &Value) -> Result<Value> {
+        let id = value.as_i64().ok_or_else(|| anyhow::anyhow!("bad peer"))?;
+        Ok(json!({"_":"inputPeerUser","user_id":id.to_string(),"access_hash":"7"}))
+    }
+
+    async fn invoke(&self, method: &str, params: Value) -> Result<Value> {
+        let result = self.0.invoke(method, params).await?;
+        if let Some(error) = result["fixture_failure"].as_str() {
+            bail!("{error}");
+        }
+        Ok(result)
+    }
+}
+
+#[tokio::test]
+async fn batch_history_validates_all_checkpoints_before_reading_and_caps_twenty_peers() {
+    let api = BatchApi::default();
+    let checkpoints = (1..=21)
+        .map(|id| json!({"chat_id":id,"after_id":0}))
+        .collect::<Vec<_>>();
+    let policy = AccessPolicy::default();
+    for args in [
+        json!({"checkpoints":[]}),
+        json!({"checkpoints":checkpoints}),
+        json!({"checkpoints":[{"chat_id":42},{"chat_id":"0042"}]}),
+        json!({"checkpoints":[{"chat_id":"@News"},{"chat_id":"news"}]}),
+        json!({"checkpoints":[{"chat_id":"@News"},{"chat_id":"t.me/s/news/42"}]}),
+        json!({"checkpoints":[{"chat_id":42,"account":"other"}]}),
+        json!({"checkpoints":[{"chat_id":42},{"chat_id":false}]}),
+        json!({"checkpoints":[{"chat_id":42},{"chat_id":8,"after_id":-1}]}),
+        json!({"checkpoints":[{"chat_id":42},{"chat_id":8,"after_id":"1"}]}),
+        json!({"checkpoints":[{"chat_id":42},{"chat_id":8,"topic_id":0}]}),
+        json!({"checkpoints":[{"chat_id":42}],"limit_per_chat":false}),
+        json!({"checkpoints":[{"chat_id":42}],"limit":0}),
+    ] {
+        assert!(
+            get_messages_after_batch_with_policy(&api, &args, &policy)
+                .await
+                .is_err()
+        );
+    }
+    assert!(api.0.calls().is_empty());
+    for _ in 0..20 {
+        api.0.reply("messages.getHistory", page(vec![]));
+    }
+    let args = json!({"checkpoints":&checkpoints[..20],"limit_per_chat":101,"limit":1});
+    let result = get_messages_after_batch_with_policy(&api, &args, &policy)
+        .await
+        .unwrap();
+    assert_eq!(result["results"].as_array().unwrap().len(), 20);
+    let calls = api.0.calls();
+    assert_eq!(calls.len(), 20);
+    for (index, (method, request)) in calls.iter().enumerate() {
+        assert_eq!(method, "messages.getHistory");
+        assert_eq!(request["limit"], 100);
+        assert_eq!(request["peer"]["user_id"], (index + 1).to_string());
+    }
+}
+
+#[tokio::test]
+async fn batch_history_keeps_success_rows_clean_and_isolates_denials_and_peer_errors() {
+    let api = BatchApi::default();
+    let mut note = message(11, true);
+    note["media"] = json!({"document":{"attributes":[{"_":"documentAttributeVideo","round_message":true,"duration":9}]}});
+    api.0
+        .reply("messages.getHistory", page(vec![message(12, false), note]));
+    api.0.reply(
+        "messages.getHistory",
+        json!({"fixture_failure":"private transport detail"}),
+    );
+    api.0.reply("messages.getHistory", page(vec![]));
+    let policy = AccessPolicy::parse(Some("42,44,45")).unwrap();
+    let args = json!({"checkpoints":[
+        {"chat_id":42,"after_id":10},{"chat_id":43,"after_id":11},
+        {"chat_id":44,"after_id":12},{"chat_id":45,"after_id":13}
+    ],"limit":2});
+    let response = get_messages_after_batch_with_policy(&api, &args, &policy)
+        .await
+        .unwrap();
+    assert_eq!(response["untrusted_content"], true);
+    assert!(!response.to_string().contains("private transport detail"));
+    let rows = response["results"].as_array().unwrap();
+    assert_eq!(rows.len(), 4);
+    for index in [0, 3] {
+        assert_eq!(rows[index]["status"], "ok");
+        assert!(rows[index].get("error").is_none());
+        assert!(rows[index].get("retryable").is_none());
+    }
+    assert_eq!(rows[0]["next_after_id"], 12);
+    assert_eq!(rows[0]["messages"][0]["id"], 11);
+    assert_eq!(rows[0]["messages"][0]["duration"], 9);
+    assert_eq!(rows[0]["has_more"], true);
+    assert_eq!(rows[3]["messages"], json!([]));
+    assert_eq!(rows[3]["next_after_id"], 13);
+    assert_eq!(rows[3]["has_more"], false);
+    for index in [1, 2] {
+        assert_eq!(rows[index]["status"], "failed");
+        assert_eq!(
+            rows[index]["next_after_id"],
+            args["checkpoints"][index]["after_id"]
+        );
+        assert!(rows[index]["error"].is_string());
+        assert_eq!(rows[index]["retryable"], index == 2);
+    }
+    assert_eq!(api.0.calls().len(), 3);
+}
+
+#[tokio::test]
+async fn batch_history_advances_scanned_topic_ids_and_defers_after_flood_wait() {
+    let api = BatchApi::default();
+    let mut allowed = message(11, false);
+    allowed["reply_to"] = json!({"forum_topic":true,"reply_to_msg_id":7});
+    let mut excluded = message(12, false);
+    excluded["reply_to"] = json!({"forum_topic":true,"reply_to_msg_id":8});
+    let mut wrong_peer = message(30, false);
+    wrong_peer["reply_to"] = allowed["reply_to"].clone();
+    wrong_peer["peer_id"]["user_id"] = json!("99");
+    api.0.reply(
+        "messages.getReplies",
+        page(vec![allowed, excluded, wrong_peer]),
+    );
+    api.0.reply(
+        "messages.getHistory",
+        json!({"fixture_failure":"Telegram RPC 420 FLOOD_WAIT (15)"}),
+    );
+    let args = json!({"checkpoints":[
+        {"chat_id":42,"topic_id":7,"after_id":10},{"chat_id":43,"after_id":8},{"chat_id":44,"after_id":9}
+    ]});
+    let result = get_messages_after_batch_with_policy(&api, &args, &AccessPolicy::default())
+        .await
+        .unwrap();
+    let rows = &result["results"];
+    assert_eq!(rows[0]["messages"].as_array().unwrap().len(), 1);
+    assert_eq!(rows[0]["messages"][0]["topic"], 7);
+    assert_eq!(rows[0]["next_after_id"], 12);
+    assert_eq!(rows[1]["status"], "failed");
+    assert_eq!(rows[1]["retry_after_seconds"], 15);
+    assert_eq!(rows[1]["next_after_id"], 8);
+    assert_eq!(rows[2]["status"], "deferred");
+    assert_eq!(rows[2]["next_after_id"], 9);
+    for index in [1, 2] {
+        assert_eq!(rows[index]["retryable"], true);
+        assert!(rows[index]["error"].is_string());
+        assert!(rows[index].get("has_more").is_none());
+    }
+    let calls = api.0.calls();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].0, "messages.getReplies");
+    assert_eq!(calls[0].1["msg_id"], 7);
+    assert_eq!(calls[0].1["limit"], 50);
+}
+
 #[tokio::test]
 async fn unread_export_refuses_unrelated_or_malformed_existing_files_before_rpc() {
     let (dir, state) = fixture();

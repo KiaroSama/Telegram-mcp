@@ -211,6 +211,114 @@ async fn invalid_chat_paging_is_refused_before_network() {
     assert!(m.methods().is_empty());
 }
 #[tokio::test]
+async fn dialog_snapshots_are_opt_in_text_free_and_match_the_dated_peer_top() {
+    let channel = json!({"_":"peerChannel","channel_id":"7"});
+    let group = json!({"_":"peerChat","chat_id":"7"});
+    let other = json!({"_":"peerChannel","channel_id":"9"});
+    let page = json!({"dialogs":[
+        {"peer":channel,"top_message":42}, {"peer":group,"top_message":42},
+        {"peer":other,"top_message":42}
+    ],"chats":[
+        {"_":"channel","id":"7","title":"News"}, {"_":"chat","id":"7","title":"Friends"},
+        {"_":"channel","id":"9","title":"Other"}
+    ],"messages":[
+        {"id":42,"peer_id":other,"message":"undated"},
+        {"id":42,"peer_id":group,"date":2,"message":"private body"},
+        {"id":41,"peer_id":channel,"date":3},
+        {"id":42,"peer_id":channel,"date":1,"out":false,"rich_message":{"blocks":["hidden"]}}
+    ]});
+    for name in ["get_chats", "list_chats"] {
+        let m = Mock::new();
+        for _ in 0..3 {
+            m.reply("messages.getDialogs", page.clone());
+        }
+        let legacy = run(&m, name, json!({})).await.unwrap();
+        assert!(legacy["results"][0].get("last_message").is_none());
+        assert_eq!(
+            run(&m, name, json!({"include_last_message":false}))
+                .await
+                .unwrap(),
+            legacy
+        );
+        let result = run(&m, name, json!({"include_last_message":true}))
+            .await
+            .unwrap();
+        let rows = &result["results"];
+        assert_eq!(
+            rows[0]["last_message"],
+            json!({"id":42,"date":"1970-01-01T00:00:01Z","out":false})
+        );
+        assert_eq!(
+            rows[1]["last_message"],
+            json!({"id":42,"date":"1970-01-01T00:00:02Z"})
+        );
+        assert!(rows[2].get("last_message").is_none());
+        assert_eq!(m.methods(), ["messages.getDialogs"; 3]);
+
+        let mut forum = page.clone();
+        forum["chats"][0]["forum"] = json!(true);
+        forum["messages"][3]["reply_to"] = json!({"forum_topic":true,"reply_to_msg_id":9});
+        for (scope, visible) in [("-1000000000007:9", true), ("-1000000000007:8", false)] {
+            m.reply("messages.getDialogs", forum.clone());
+            let policy = telegram_mcp::server::access::AccessPolicy::parse(Some(scope)).unwrap();
+            let response = telegram_mcp::tools::identity::dialog_list_with_policy(
+                &m,
+                name,
+                &json!({"include_last_message":true}),
+                &policy,
+            )
+            .await
+            .unwrap();
+            assert_eq!(
+                response["results"][0].get("last_message").is_some(),
+                visible
+            );
+        }
+        assert_eq!(m.methods(), ["messages.getDialogs"; 5]);
+    }
+}
+
+#[tokio::test]
+async fn get_chat_uses_rich_blocks_only_when_the_matching_top_has_no_plain_text() {
+    let peer = json!({"_":"peerChannel","channel_id":"7"});
+    for (plain, expected) in [("", "hello rich"), ("hello plain", "hello plain")] {
+        let m = Mock::new();
+        let page = json!({"dialogs":[{"peer":peer,"top_message":11}],"messages":[
+            {"id":11,"peer_id":{"_":"peerChannel","channel_id":"8"},"message":"wrong peer"},
+            {"id":11,"peer_id":peer,"date":1,"message":plain,"rich_message":{"blocks":[
+                {"_":"pageBlockParagraph","text":{"_":"textPlain","text":"hello rich"}}
+            ]}}
+        ]});
+        m.reply("messages.getPeerDialogs", page.clone());
+        let response = run(&m, "get_chat", json!({"chat_id":7})).await.unwrap();
+        assert_eq!(response["messages"], page["messages"]);
+        assert_eq!(response["last_message"]["text"], expected);
+        assert_eq!(m.methods(), ["messages.getPeerDialogs"]);
+    }
+}
+
+#[tokio::test]
+async fn public_search_keeps_channel_handles_and_omits_missing_group_handles() {
+    let m = Mock::new();
+    m.reply(
+        "contacts.search",
+        json!({"chats":[
+            {"_":"channel","id":"7","title":"News","username":"news"},
+            {"_":"channel","id":"8","title":"Local","megagroup":true,"username":null},
+            {"_":"chat","id":"9","title":"Friends"}
+        ]}),
+    );
+    let result = run(&m, "search_public_chats", json!({"query":"news"}))
+        .await
+        .unwrap();
+    let rows = result["results"].as_array().unwrap();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0]["username"], "news");
+    assert!(rows[1].get("username").is_none());
+    assert!(rows[2].get("username").is_none());
+}
+
+#[tokio::test]
 async fn chat_type_filter_excludes_users_and_basic_groups_from_channel_query() {
     let m = Mock::new();
     m.reply("messages.getDialogs", dialogs());

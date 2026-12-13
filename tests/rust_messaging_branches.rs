@@ -9,4 +9,5 @@ mod rust_messaging_branches {
     mod send;
     mod send_parity;
     mod support;
+    mod upstream_parity;
 }

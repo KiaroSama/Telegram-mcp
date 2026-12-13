@@ -199,6 +199,7 @@ pub const FREE_WRITES: &[&str] = &[
     "reorder_pinned_topics",
     "replace_custom_emoji",
     "report_anti_spam_false_positive",
+    "report_spam",
     "revoke_always_approval",
     "save_disappearing_media",
     "save_draft",

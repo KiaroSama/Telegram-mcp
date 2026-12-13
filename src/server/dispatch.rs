@@ -260,6 +260,17 @@ pub(super) async fn invoke_operation(
             &mcp.runtime.policy,
         )
         .await
+    } else if name == "get_messages_after" {
+        crate::tools::local::upstream_events::get_messages_after_scoped(api, args).await
+    } else if name == "get_messages_after_batch" {
+        crate::tools::local::upstream_events::get_messages_after_batch_with_policy(
+            api, args, policy,
+        )
+        .await
+    } else if matches!(name, "list_communities" | "get_community_chats") {
+        crate::tools::identity::community_read_with_policy(api, name, args, policy).await
+    } else if matches!(name, "get_chats" | "list_chats") {
+        crate::tools::identity::dialog_list_with_policy(api, name, args, policy).await
     } else if matches!(name, "wait_for_new_message" | "wait_for_settled_message") {
         crate::tools::local::wait_incoming_with_policy(api, &mcp.runtime.state, name, args, policy)
             .await

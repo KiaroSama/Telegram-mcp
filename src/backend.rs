@@ -1,6 +1,7 @@
 //! Native Telegram transport and mockable domain boundary.
 mod config;
 mod files;
+pub(crate) mod floodgate;
 mod peers;
 mod startup;
 mod updates;
@@ -118,6 +119,8 @@ impl tl::Deserializable for RawResponse {
 }
 struct Inner {
     client: Client,
+    floodgate: floodgate::Floodgate,
+    usernames: peers::UsernameCache,
     handle: SenderPoolFatHandle,
     session: Arc<PersistentSession>,
     state: Arc<State>,
@@ -231,6 +234,8 @@ impl Native {
         .map_err(crate::secret::custody_startup_error)?;
         let native = Self(Arc::new(Inner {
             client: client.clone(),
+            floodgate: floodgate::Floodgate::default(),
+            usernames: peers::UsernameCache::default(),
             handle,
             session,
             state: Arc::clone(&state),
@@ -366,6 +371,7 @@ impl Native {
         } else {
             0
         };
+        let permit = self.0.floodgate.admit(method)?;
         let result = if dc > 0 {
             self.authorize_dc(dc).await?;
             self.0.client.invoke_in_dc(dc, &request).await
@@ -395,13 +401,9 @@ impl Native {
             }
             result => result,
         };
+        permit.finish(&result);
         let bytes = result.map_err(|error| match error {
-            InvocationError::Rpc(rpc) => anyhow::anyhow!(
-                "Telegram RPC {} {}{}",
-                rpc.code,
-                rpc.name,
-                rpc.value.map(|n| format!(" ({n})")).unwrap_or_default()
-            ),
+            InvocationError::Rpc(rpc) => floodgate::rpc_error(rpc),
             error => {
                 // Static event per variant: raw error text may carry endpoints or payload detail.
                 log_transport_error(&error);

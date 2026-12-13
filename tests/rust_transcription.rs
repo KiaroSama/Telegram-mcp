@@ -64,6 +64,9 @@ impl Telegram for Api {
                 json!({"_":"messages.messages","messages":[{"_":"message","id":10,"peer_id":{"_":"peerUser","user_id":"7"},"media":{"_":"messageMediaDocument","document":self.document.lock().unwrap().clone()},"entities":[]}]}),
             ),
             "messages.transcribeAudio" => {
+                if let Some(error) = self.text.strip_prefix("fixture error: ") {
+                    bail!("{error}");
+                }
                 tokio::time::sleep(self.delay).await;
                 Ok(self.replies.lock().unwrap().pop_front().unwrap_or(json!({"_":"messages.transcribedAudio","pending":false,"text":self.text,"transcription_id":"9007199254740999"})))
             }
@@ -101,6 +104,41 @@ fn settings(values: &[(&str, &str)], args: &Value) -> Settings {
 fn args() -> Value {
     json!({"chat_id":7,"message_id":10})
 }
+#[tokio::test]
+async fn telegram_transcription_errors_preserve_names_and_waits_without_retrying() {
+    for (failure, expected) in [
+        (
+            "Telegram RPC 400 TRANSCRIPTION_FAILED",
+            "TRANSCRIPTION_FAILED",
+        ),
+        (
+            "Telegram RPC 403 PREMIUM_ACCOUNT_REQUIRED",
+            "PREMIUM_ACCOUNT_REQUIRED",
+        ),
+        ("Telegram RPC 420 FLOOD_WAIT (300)", "FLOOD_WAIT_300"),
+        ("FLOOD_WAIT_300", "FLOOD_WAIT_300"),
+        (
+            "private diagnostic /private/path",
+            "Telegram transcription failed",
+        ),
+    ] {
+        let api = Api::new(&format!("fixture error: {failure}"));
+        let message = transcribe::transcribe_with(&api, &settings(&[], &args()), &args())
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(message.contains(expected), "{message}");
+        assert!(!message.contains("private"));
+        if expected == "FLOOD_WAIT_300" {
+            assert!(message.contains("FloodWaitError"));
+            assert!(message.contains("300 seconds"));
+            assert!(message.contains("Do NOT retry immediately"));
+        }
+        assert_eq!(api.count("messages.transcribeAudio"), 1);
+        assert_eq!(api.downloads.load(Ordering::Relaxed), 0);
+    }
+}
+
 #[tokio::test]
 async fn default_engine_is_telegram_and_no_audio_is_downloaded() {
     let api = Api::new("hello");

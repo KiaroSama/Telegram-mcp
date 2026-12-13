@@ -1,8 +1,9 @@
+mod bulk;
+mod drafts;
 use super::helpers::*;
 use crate::{args, backend::Telegram};
 use anyhow::{Result, bail, ensure};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
 
 pub async fn call(api: &dyn Telegram, name: &str, a: &Value) -> Option<Result<Value>> {
     match name {
@@ -18,11 +19,11 @@ pub async fn call(api: &dyn Telegram, name: &str, a: &Value) -> Option<Result<Va
                 sent_ids(r)
             }
         })),
-        "delete_message" | "delete_messages_bulk" | "delete_chat_history" => {
-            Some(delete(api, name, a).await)
-        }
+        "delete_chat_history" => Some(delete_history(api, a).await),
+        "delete_message" | "delete_messages_bulk" => Some(bulk::delete(api, name, a).await),
+        "report_spam" => Some(bulk::report_spam(api, a).await),
         "forward_message" | "forward_messages" | "copy_message" => {
-            Some(forward(api, name, a).await.map(sent_ids))
+            Some(bulk::forward(api, name, a).await)
         }
         "save_draft"
         | "clear_draft"
@@ -407,165 +408,57 @@ async fn preserve_scheduled(
     }
     Ok(())
 }
-async fn wanted_peer(api: &dyn Telegram, p: &Value) -> Result<Value> {
-    Ok(match p["_"].as_str() {
-        Some("inputPeerChat") => json!({"_":"peerChat","chat_id":p["chat_id"]}),
-        Some("inputPeerChannel") => json!({"_":"peerChannel","channel_id":p["channel_id"]}),
-        Some("inputPeerUser") => json!({"_":"peerUser","user_id":p["user_id"]}),
-        Some("inputPeerSelf") => {
-            let users = api
-                .invoke("users.getUsers", json!({"id":[{"_":"inputUserSelf"}]}))
-                .await?;
-            json!({"_":"peerUser","user_id":users[0]["id"]})
-        }
-        _ => bail!("Could not bind deletion to the requested peer"),
-    })
-}
-fn same_peer(a: &Value, b: &Value) -> bool {
-    ["user_id", "chat_id", "channel_id"].iter().any(|key| {
-        a.get(*key).filter(|v| !v.is_null()).is_some_and(|v| {
-            v.to_string().trim_matches('"') == b[*key].to_string().trim_matches('"')
-        })
-    })
-}
-async fn delete(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
-    let revoke = args::boolean(a, "revoke", name == "delete_messages_bulk")?;
-    let message_ids = if name == "delete_chat_history" {
-        vec![]
-    } else if name == "delete_message" {
-        vec![id(a, "message_id")?]
-    } else {
-        ids(a, "message_ids")?
-    };
+async fn delete_history(api: &dyn Telegram, a: &Value) -> Result<Value> {
+    let revoke = args::boolean(a, "revoke", false)?;
     let p = args::peer(api, a, "chat_id").await?;
+    let max_id = args::integer(a, "max_id", 0)?;
     ensure!(
-        name == "delete_chat_history" || channel(&p).is_none() || revoke,
-        "A channel or supergroup has no private copy: revoke=false cannot delete messages there"
+        (0..=i32::MAX as i64).contains(&max_id),
+        "max_id must be a nonnegative message id"
     );
-    if name == "delete_chat_history" {
-        let max_id = args::integer(a, "max_id", 0)?;
-        ensure!(
-            (0..=i32::MAX as i64).contains(&max_id),
-            "max_id must be a nonnegative message id"
-        );
-        if let Some(channel) = channel(&p) {
-            let result = api
-                .invoke(
-                    "channels.deleteHistory",
-                    json!({"channel":channel,"max_id":max_id,"for_everyone":revoke}),
-                )
-                .await?;
-            return Ok(json!({"deleted":true,"passes":1,"result":result}));
-        }
-        let request = json!({"peer":p,"max_id":max_id,"revoke":revoke,"just_clear":true});
-        let started = std::time::Instant::now();
-        let mut previous = None;
-        for pass in 1..=20 {
-            let remaining = std::time::Duration::from_secs(60).saturating_sub(started.elapsed());
-            ensure!(
-                !remaining.is_zero(),
-                "History deletion reached its 60 second deadline; outcome is partial"
-            );
-            let result=tokio::time::timeout(remaining,api.invoke("messages.deleteHistory",request.clone())).await.map_err(|_|anyhow::anyhow!("History deletion timed out; outcome is unknown, inspect the chat before retrying"))??;
-            let offset = result["offset"].as_i64().unwrap_or(0);
-            if offset <= 0 {
-                return Ok(json!({"deleted":true,"passes":pass,"result":result}));
-            }
-            ensure!(
-                previous.is_none_or(|old| offset < old),
-                "History deletion is incomplete: Telegram stopped reporting progress; remaining offset {offset}"
-            );
-            previous = Some(offset);
-        }
-        bail!("History deletion reached its 20 pass ceiling; outcome is partial")
-    }
     if let Some(channel) = channel(&p) {
-        return api
+        let result = api
             .invoke(
-                "channels.deleteMessages",
-                json!({"channel":channel,"id":message_ids}),
+                "channels.deleteHistory",
+                json!({"channel":channel,"max_id":max_id,"for_everyone":revoke}),
             )
-            .await;
+            .await?;
+        return Ok(json!({"deleted":true,"passes":1,"result":result}));
     }
-    // Non-channel message ids are account-global; inspect every peer before deleting any.
-    let wanted = wanted_peer(api, &p).await?;
-    let result=api.invoke("messages.getMessages",json!({"id":message_ids.iter().map(|mid|json!({"_":"inputMessageID","id":mid})).collect::<Vec<_>>()})).await?;
-    let messages = result_messages(&result);
-    ensure!(
-        messages.iter().all(|m| same_peer(&m["peer_id"], &wanted)),
-        "Refusing to delete: one or more message ids belong to another conversation"
-    );
-    let found: BTreeSet<i64> = messages.iter().filter_map(|m| m["id"].as_i64()).collect();
-    let actual: Vec<i64> = message_ids
-        .into_iter()
-        .filter(|id| found.contains(id))
-        .collect();
-    if actual.is_empty() {
-        return Ok(json!({"deleted":[],"already_missing":true}));
-    }
-    api.invoke(
-        "messages.deleteMessages",
-        json!({"id":actual,"revoke":revoke}),
-    )
-    .await
-}
-async fn forward(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
-    let key = if name == "forward_messages" {
-        "message_ids"
-    } else {
-        "message_id"
-    };
-    let mut message_ids = ids(a, key)?;
-    let drop_author = name == "copy_message" || args::boolean(a, "drop_author", false)?;
-    let drop_captions = args::boolean(a, "drop_captions", false)?;
-    ensure!(
-        !drop_captions || drop_author,
-        "drop_captions requires drop_author=true or copy_message"
-    );
-    let when = schedule(a, "when")?;
-    let repeat = repeat(a)?;
-    let source = args::peer(api, a, "from_chat_id").await?;
-    let destination = args::peer(api, a, "to_chat_id").await?;
-    if !a[key].is_array() && name != "forward_messages" && args::boolean(a, "expand_album", true)? {
-        let original = fetch(api, &source, message_ids[0]).await?;
-        if original.get("grouped_id").is_some_and(|v| !v.is_null()) {
-            let around = api
-                .invoke(
-                    "messages.getHistory",
-                    history_request(source.clone(), 30, message_ids[0], -15),
-                )
-                .await?;
-            let mut expanded: BTreeSet<i64> = message_ids.into_iter().collect();
-            for message in result_messages(&around) {
-                if message["grouped_id"] == original["grouped_id"]
-                    && let Some(id) = message["id"].as_i64()
-                {
-                    expanded.insert(id);
-                }
-            }
-            message_ids = expanded.into_iter().collect();
+    let request = json!({"peer":p,"max_id":max_id,"revoke":revoke,"just_clear":true});
+    let started = std::time::Instant::now();
+    let mut previous = None;
+    for pass in 1..=20 {
+        let remaining = std::time::Duration::from_secs(60).saturating_sub(started.elapsed());
+        ensure!(
+            !remaining.is_zero(),
+            "History deletion reached its 60 second deadline; outcome is partial"
+        );
+        let result = tokio::time::timeout(
+            remaining,
+            api.invoke("messages.deleteHistory", request.clone()),
+        )
+        .await
+        .map_err(|_| {
+            anyhow::anyhow!(
+                "History deletion timed out; outcome is unknown, inspect the chat before retrying"
+            )
+        })??;
+        let offset = result["offset"].as_i64().unwrap_or(0);
+        if offset <= 0 {
+            return Ok(json!({"deleted":true,"passes":pass,"result":result}));
         }
+        ensure!(
+            previous.is_none_or(|old| offset < old),
+            "History deletion is incomplete: Telegram stopped reporting progress; remaining offset {offset}"
+        );
+        previous = Some(offset);
     }
-    let random_ids: Vec<Value> = message_ids.iter().map(|_| args::random_id()).collect();
-    let mut req = json!({"from_peer":source,"to_peer":destination,"id":message_ids,"random_id":random_ids,"drop_author":drop_author,"drop_media_captions":drop_captions,"silent":args::boolean(a,"silent",false)?});
-    if let Some(topic) = topic_root(a)? {
-        req["top_msg_id"] = json!(topic);
-    }
-    if let Some(identity) = a.get("send_as").filter(|v| !v.is_null()) {
-        // MCP dispatch hands us the reference that recipient preflight fingerprinted.
-        req["send_as"] = api.resolve_peer(identity).await?;
-    }
-    if let Some(when) = when {
-        req["schedule_date"] = json!(when);
-    }
-    if let Some(repeat) = repeat {
-        req["schedule_repeat_period"] = json!(repeat);
-    }
-    api.invoke("messages.forwardMessages", req).await
+    bail!("History deletion reached its 20 pass ceiling; outcome is partial")
 }
 async fn queue(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
     if name == "get_drafts" {
-        return api.invoke("messages.getAllDrafts", json!({})).await;
+        return drafts::read(api, a).await;
     }
     let p = args::peer(api, a, "chat_id").await?;
     match name {

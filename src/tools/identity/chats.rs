@@ -2,6 +2,7 @@ mod search;
 
 use super::base::*;
 use crate::backend::Telegram;
+use crate::server::access::{AccessPolicy, marked_peer};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
@@ -153,20 +154,40 @@ fn in_folder(f: &Value, e: &Value, d: &Value, p: &Value) -> bool {
             && d["unread_mark"] != true)
 }
 
+fn dialog_top<'a>(page: &'a Value, dialog: &Value) -> Option<&'a Value> {
+    let peer = marked_peer(&dialog["peer"])?;
+    let top = int_value(&dialog["top_message"], "top_message").ok()?;
+    page["messages"].as_array()?.iter().find(|message| {
+        kind(message) != "messageEmpty"
+            && int_value(&message["id"], "message id").ok() == Some(top)
+            && marked_peer(&message["peer_id"]).as_ref() == Some(&peer)
+    })
+}
+
+fn snapshot(page: &Value, dialog: &Value, entity: &Value, policy: &AccessPolicy) -> Option<Value> {
+    let message = dialog_top(page, dialog)?;
+    let chat = marked_peer(&dialog["peer"])?;
+    let topic =
+        crate::tools::local::upstream_events::message_topic_id(message, entity["forum"] == true);
+    if !policy.allows_message_event(&chat, None, topic) {
+        return None;
+    }
+    let timestamp = int_value(&message["date"], "date").ok()?;
+    let date = crate::time::format_utc_z_secs(timestamp)?;
+    let mut snapshot = json!({"id":message["id"],"date":date});
+    if let Some(out) = message["out"].as_bool() {
+        snapshot["out"] = json!(out);
+    }
+    Some(snapshot)
+}
+
 fn advance_dialogs(request: &mut Value, result: &Value, ds: &[Value]) -> Result<()> {
     let previous = (request["offset_peer"].clone(), request["offset_id"].clone());
     let last = ds.last().context("Missing dialog cursor")?;
     let e = matching_entity(result, &last["peer"]).context("Missing dialog cursor entity")?;
     request["offset_peer"] = input_from_entity(e)?;
     request["offset_id"] = last["top_message"].clone();
-    request["offset_date"] = result
-        .get("messages")
-        .and_then(Value::as_array)
-        .and_then(|xs| {
-            xs.iter().find(|m| {
-                m["id"] == last["top_message"] && peer_key(&m["peer_id"]) == peer_key(&last["peer"])
-            })
-        })
+    request["offset_date"] = dialog_top(result, last)
         .and_then(|m| m.get("date"))
         .cloned()
         .unwrap_or(json!(0));
@@ -178,111 +199,147 @@ fn advance_dialogs(request: &mut Value, result: &Value, ds: &[Value]) -> Result<
     Ok(())
 }
 
+pub async fn dialog_list_with_policy(
+    api: &dyn Telegram,
+    name: &str,
+    a: &Value,
+    policy: &AccessPolicy,
+) -> Result<Value> {
+    let include_last = boolean(a, "include_last_message", false)?;
+    let page = int(a, "page", 1)?;
+    ensure!(page > 0, "page must be positive");
+    let size = limit(
+        a,
+        if name == "get_chats" {
+            "page_size"
+        } else {
+            "limit"
+        },
+        20,
+        200,
+    )?;
+    let offset = if name == "get_chats" {
+        (page - 1)
+            .checked_mul(size)
+            .context("page offset overflow")?
+    } else {
+        0
+    };
+    ensure!(
+        offset < 100_000,
+        "Paging past 100000 records is not supported; use search instead"
+    );
+    // Traverse in fixed chunks; a large page never requests an unbounded server response.
+    let mut request = json!({"offset_date":0,"offset_id":0,"offset_peer":{"_":"inputPeerEmpty"},"limit":100,"hash":0});
+    let archived = a
+        .get("archived")
+        .filter(|v| !v.is_null())
+        .map(|v| v.as_bool().context("archived must be boolean"))
+        .transpose()?;
+    if let Some(archive) = archived {
+        request["folder_id"] = json!(if archive { 1 } else { 0 });
+    }
+    let mut consumed = 0_i64;
+    let mut rows = Vec::new();
+    let mut has_more = false;
+    for _ in 0..1002 {
+        request["limit"] = json!((offset + size - consumed).min(100));
+        let result = api.invoke("messages.getDialogs", request.clone()).await?;
+        let ds = result
+            .get("dialogs")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        has_more = ds.len() as i64 >= int(&request, "limit", 100)?;
+        for d in &ds {
+            let before = rows.len();
+            if consumed >= offset
+                && let Some(e) = matching_entity(&result, &d["peer"])
+            {
+                let k = chat_kind(e);
+                let wanted = string(a, "chat_type", "")?;
+                let type_ok = wanted.is_empty()
+                    || wanted == k
+                    || (wanted == "group" && k == "supergroup")
+                    || (wanted == "user" && k == "bot");
+                let unread = int(d, "unread_count", 0)? > 0 || d["unread_mark"] == true;
+                if type_ok
+                    && (!boolean(a, "unread_only", false)? || unread)
+                    && (!boolean(a, "unmuted_only", false)? || !muted(d))
+                    && archived.is_none_or(|archive| (d["folder_id"] == 1) == archive)
+                {
+                    let mut row = summary(e, d, &d["peer"])?;
+                    if include_last && let Some(last) = snapshot(&result, d, e, policy) {
+                        row["last_message"] = last;
+                    }
+                    if boolean(a, "with_about", false)? {
+                        let about = full(api, &input_from_entity(e)?).await;
+                        row["about"] = about
+                            .as_ref()
+                            .ok()
+                            .and_then(|r| {
+                                r["full_chat"]
+                                    .get("about")
+                                    .or_else(|| r["full_user"].get("about"))
+                            })
+                            .cloned()
+                            .unwrap_or(json!("<error fetching description>"));
+                    }
+                    rows.push(row);
+                }
+            }
+            if name == "get_chats" || rows.len() > before {
+                consumed += 1;
+            }
+            if consumed >= offset + size {
+                break;
+            }
+        }
+        if consumed >= offset + size || ds.is_empty() || !has_more {
+            break;
+        }
+        advance_dialogs(&mut request, &result, &ds)?;
+    }
+    Ok(
+        json!({"results":rows,"metadata":{"page":page,"page_size":size,"fetched":(consumed-offset).max(0),"has_more":has_more},"untrusted_content":true}),
+    )
+}
+
 pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
     match name {
         "get_chats" | "list_chats" => {
-            let page = int(a, "page", 1)?;
-            ensure!(page > 0, "page must be positive");
-            let size = limit(
-                a,
-                if name == "get_chats" {
-                    "page_size"
-                } else {
-                    "limit"
-                },
-                20,
-                200,
-            )?;
-            let offset = if name == "get_chats" {
-                (page - 1)
-                    .checked_mul(size)
-                    .context("page offset overflow")?
-            } else {
-                0
-            };
-            ensure!(
-                offset < 100_000,
-                "Paging past 100000 records is not supported; use search instead"
-            );
-            // Traverse in fixed chunks; a large page never requests an unbounded server response.
-            let mut request = json!({"offset_date":0,"offset_id":0,"offset_peer":{"_":"inputPeerEmpty"},"limit":100,"hash":0});
-            let archived = a
-                .get("archived")
-                .filter(|v| !v.is_null())
-                .map(|v| v.as_bool().context("archived must be boolean"))
-                .transpose()?;
-            if let Some(archive) = archived {
-                request["folder_id"] = json!(if archive { 1 } else { 0 });
-            }
-            let mut consumed = 0_i64;
-            let mut rows = Vec::new();
-            let mut has_more = false;
-            for _ in 0..1002 {
-                request["limit"] = json!((offset + size - consumed).min(100));
-                let result = api.invoke("messages.getDialogs", request.clone()).await?;
-                let ds = result
-                    .get("dialogs")
-                    .and_then(Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-                has_more = ds.len() as i64 >= int(&request, "limit", 100)?;
-                for d in &ds {
-                    let before = rows.len();
-                    if consumed >= offset
-                        && let Some(e) = matching_entity(&result, &d["peer"])
-                    {
-                        let k = chat_kind(e);
-                        let wanted = string(a, "chat_type", "")?;
-                        let type_ok = wanted.is_empty()
-                            || wanted == k
-                            || (wanted == "group" && k == "supergroup")
-                            || (wanted == "user" && k == "bot");
-                        let unread = int(d, "unread_count", 0)? > 0 || d["unread_mark"] == true;
-                        if type_ok
-                            && (!boolean(a, "unread_only", false)? || unread)
-                            && (!boolean(a, "unmuted_only", false)? || !muted(d))
-                            && archived.is_none_or(|archive| (d["folder_id"] == 1) == archive)
-                        {
-                            let mut row = summary(e, d, &d["peer"])?;
-                            if boolean(a, "with_about", false)? {
-                                let about = full(api, &input_from_entity(e)?).await;
-                                row["about"] = about
-                                    .as_ref()
-                                    .ok()
-                                    .and_then(|r| {
-                                        r["full_chat"]
-                                            .get("about")
-                                            .or_else(|| r["full_user"].get("about"))
-                                    })
-                                    .cloned()
-                                    .unwrap_or(json!("<error fetching description>"));
-                            }
-                            rows.push(row);
-                        }
-                    }
-                    if name == "get_chats" || rows.len() > before {
-                        consumed += 1;
-                    }
-                    if consumed >= offset + size {
-                        break;
-                    }
-                }
-                if consumed >= offset + size || ds.is_empty() || !has_more {
-                    break;
-                }
-                advance_dialogs(&mut request, &result, &ds)?;
-            }
-            Ok(
-                json!({"results":rows,"metadata":{"page":page,"page_size":size,"fetched":(consumed-offset).max(0),"has_more":has_more},"untrusted_content":true}),
-            )
+            dialog_list_with_policy(api, name, a, &AccessPolicy::from_environment()?).await
         }
         "get_chat" => {
             let p = peer(api, a, "chat_id").await?;
-            api.invoke(
-                "messages.getPeerDialogs",
-                json!({"peers":[{"_":"inputDialogPeer","peer":p}]}),
-            )
-            .await
+            let mut page = api
+                .invoke(
+                    "messages.getPeerDialogs",
+                    json!({"peers":[{"_":"inputDialogPeer","peer":p}]}),
+                )
+                .await?;
+            if let Some(id) = marked_peer(&p).or_else(|| api.pinned_identity(&p))
+                && let Some(dialog) = page["dialogs"].as_array().and_then(|dialogs| {
+                    dialogs
+                        .iter()
+                        .find(|d| marked_peer(&d["peer"]).as_ref() == Some(&id))
+                })
+                && let Some(message) = dialog_top(&page, dialog)
+            {
+                let text = message["message"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .map_or_else(
+                        || {
+                            crate::tools::messaging::rich_quote::plain_text(
+                                &message["rich_message"],
+                            )
+                        },
+                        str::to_owned,
+                    );
+                page["last_message"] = json!({"text":crate::sanitize::sanitize_user_content(Some(&text),crate::text_fidelity::READ_MESSAGE_MAX_CHARS)});
+            }
+            Ok(page)
         }
         "get_full_chat" => {
             let p = peer(api, a, "chat_id").await?;
@@ -290,9 +347,12 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         }
         "lookup_peer" => search::lookup(api, a).await,
         "resolve_username" => {
-            let raw = crate::permalinks::strip_username_prefix(text(a, "username")?, None);
+            let selector = crate::server::access::peer_selector(req(a, "username")?)?;
+            let username = selector.as_str().context("username must be a string")?;
+            let raw = crate::permalinks::strip_username_prefix(username, None);
             ensure!(!raw.is_empty(), "username must not be empty");
-            let p = api.resolve_peer(req(a, "username")?).await?;
+            ensure!(!raw.starts_with('+'), "Private invites are not usernames");
+            let p = api.resolve_peer(&selector).await?;
             let expected = crate::server::access::marked_peer(&p)
                 .or_else(|| api.pinned_identity(&p))
                 .context("Username target has no stable Telegram identity")?;

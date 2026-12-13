@@ -10,7 +10,9 @@
       "server::tests::ghost_scope::chat_ghost_controls_bind_the_selected_account_and_refuse_unknown_names",
       "server::tests::ghost_scope::chat_ghost_controls_require_an_explicit_account",
       "rust_mcp_transport::rust_mcp_transport::stdio::stdio_reports_application_identity_in_initialize_and_discovery",
-      "rust_mcp_transport::rust_mcp_transport::http::stdio_bridge_preserves_owner_instructions_in_initialize_and_discovery"
+      "rust_mcp_transport::rust_mcp_transport::http::stdio_bridge_preserves_owner_instructions_in_initialize_and_discovery",
+      "selector_none_exposes_only_explicitly_named_tools",
+      "draft_batch_and_public_post_schemas_enforce_bounds_before_dispatch"
     ],
     "protocol_codec": [
       "history_request_bytes_match_grammers",
@@ -23,7 +25,13 @@
       "unchanged_edit_is_reported_without_retry",
       "general_history_validates_the_forum_and_filters_the_chat_history",
       "message_reads_only_link_channel_messages_when_usernames_overlap",
-      "permalinks::tests::marked_channel_permalinks_reverse_bot_api_id_arithmetic"
+      "permalinks::tests::marked_channel_permalinks_reverse_bot_api_id_arithmetic",
+      "get_drafts_projects_account_wide_drafts_with_fidelity_and_skips_empty",
+      "get_drafts_reads_single_chat_and_forum_topic_drafts_and_rejects_orphan_topic",
+      "bulk_delete_batches_private_preflight_and_reports_unconfirmed_channel_progress",
+      "large_forward_keeps_album_siblings_and_matches_only_request_nonces",
+      "public_posts_checks_quota_and_refuses_paid_or_premium_searches",
+      "spam_reports_require_explicit_peer_eligibility_and_confirmation"
     ],
     "media_transfer": [
       "explicit_voice_kind_rejects_mp3",
@@ -34,7 +42,10 @@
       "admin_permissions::admin_patch_preserves_unmentioned_rights_and_title",
       "contacts_privacy::privacy_unknown_later_rule_prevents_all_mutations",
       "common_chats::common_chat_allowlist_uses_whole_canonical_id_in_both_formats",
-      "gifts::peer_gifts_refuses_basic_chats_and_topic_only_access_before_payment_rpc"
+      "gifts::peer_gifts_refuses_basic_chats_and_topic_only_access_before_payment_rpc",
+      "draft_reads_require_an_allowed_chat_and_the_permitted_forum_topic",
+      "read_status_restrictions_use_marked_peers_and_intersect_chat_scope",
+      "community_summaries_filter_joined_rows_without_changing_the_legacy_list"
     ],
     "account_state": [
       "identical_authorization_cannot_be_active_under_two_labels_and_lease_releases_on_drop",
@@ -79,7 +90,9 @@
       "secret::migration::snapshot::recovery::tests::cleanup_removes_only_unpublished_readonly_recovery_files",
       "rust_secret_custody::history_retention_preserves_leap_second_order_across_reopen",
       "secret::runtime::calls::upgrade_tests::read_cutoffs_keep_legacy_leap_seconds_after_the_previous_second",
-      "rust_secret_custody::history_search_orders_normalized_dates_before_applying_the_limit"
+      "rust_secret_custody::history_search_orders_normalized_dates_before_applying_the_limit",
+      "non_auth_update_stream_error_stops_updates_without_retiring_authorized_pool",
+      "long_wait_blocks_only_its_account_and_method_until_one_probe_succeeds"
     ],
     "filesystem_boundaries": [
       "symlink_escape_for_existing_and_new_files_is_rejected",
@@ -126,7 +139,8 @@
       "server::http::drain_tests::http_shutdown_allows_finite_work_and_forces_expiry",
       "rust_mcp_transport::rust_mcp_transport::http::sigterm_clears_http_and_tls_discovery_and_allows_restart",
       "rust_mcp_transport::rust_mcp_transport::stdio::sigterm_exits_cleanly_with_an_open_stdio_connection",
-      "rust_mcp_transport::rust_mcp_transport::stdio::sigint_exits_with_open_stdin_and_redirected_stdout"
+      "rust_mcp_transport::rust_mcp_transport::stdio::sigint_exits_with_open_stdin_and_redirected_stdout",
+      "batch_history_keeps_success_rows_clean_and_isolates_denials_and_peer_errors"
     ],
     "visual_rendering": [
       "png_round_trip_preserves_pixels",

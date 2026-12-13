@@ -135,6 +135,18 @@ fn sources(blocks: &[Value]) -> Vec<Source> {
     walk(&mut out, blocks, None);
     out
 }
+
+pub(crate) fn plain_text(rich_message: &Value) -> String {
+    let Some(blocks) = rich_message["blocks"].as_array() else {
+        return String::new();
+    };
+    sources(blocks)
+        .into_iter()
+        .map(|source| source.text)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub fn select(rich: &Value, a: &Value) -> Result<(Vec<Value>, usize)> {
     let wanted = a["quote_text"]
         .as_str()
@@ -231,13 +243,13 @@ pub(super) fn view(response: &Value, peer: &Value, mid: i64) -> Result<Value> {
                     Some("textPhone") => node["phone"].as_str().map(|s| format!("tel:{s}")),
                     _ => None,
                 };
-                if let Some(link) = link.filter(|s| {
-                    !s.chars().any(char::is_control)
-                        && url::Url::parse(s).is_ok_and(|u| {
-                            matches!(u.scheme(), "http" | "https" | "mailto" | "tel")
-                        })
-                }) {
-                    links.insert(link);
+                if let Some(raw) = link.filter(|s| !s.chars().any(char::is_control)) {
+                    let link = crate::text_fidelity::display_name(Some(&raw), 2048);
+                    if url::Url::parse(&link)
+                        .is_ok_and(|u| matches!(u.scheme(), "http" | "https" | "mailto" | "tel"))
+                    {
+                        links.insert(link);
+                    }
                 }
                 for (key, kind, table) in [
                     ("photo_id", "photo", "photos"),
@@ -245,6 +257,9 @@ pub(super) fn view(response: &Value, peer: &Value, mid: i64) -> Result<Value> {
                     ("video_id", "document", "documents"),
                     ("audio_id", "document", "documents"),
                 ] {
+                    if key == "document_id" && node["_"] != "pageBlockDocument" {
+                        continue;
+                    }
                     if let Some(id) = obj.get(key).filter(|v| !v.is_null()) {
                         let available = rich[table]
                             .as_array()

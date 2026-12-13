@@ -53,6 +53,53 @@ fn common_chat_gift_and_message_parity_schemas_publish_dispatchable_defaults() {
 }
 
 #[test]
+fn draft_batch_and_public_post_schemas_enforce_bounds_before_dispatch() {
+    let tools = catalogue().unwrap();
+    let validate = |name: &str, mut args: Value| {
+        let tool = tools.iter().find(|t| t.name.as_ref() == name).unwrap();
+        validate_arguments(&mut args, &tool.input_schema).map(|()| args)
+    };
+    let batch = "get_messages_after_batch";
+    let args = validate(batch, json!({"checkpoints":[{"chat_id":"me"}],"limit":500})).unwrap();
+    assert_eq!(args["limit"], 500);
+    assert!(args.get("limit_per_chat").is_none());
+    for rows in [
+        json!([]),
+        json!([{}]),
+        json!([{"chat_id":7,"unexpected":true}]),
+        json!([{"chat_id":7,"topic_id":0}]),
+        json!([{"chat_id":7,"after_id":-1}]),
+        json!(vec![json!({"chat_id":7}); 21]),
+    ] {
+        assert!(validate(batch, json!({"checkpoints":rows})).is_err());
+    }
+    assert!(validate("get_drafts", json!({})).unwrap()["topic_id"].is_null());
+    for topic in [0, 2147483648_i64] {
+        assert!(validate("get_drafts", json!({"chat_id":7,"topic_id":topic})).is_err());
+    }
+    assert!(validate("search_public_posts", json!({"query":""})).is_err());
+    for count in [0, 100, 1000, 1001] {
+        let ids = vec![1; count];
+        assert_eq!(
+            validate(
+                "delete_messages_bulk",
+                json!({"chat_id":7,"message_ids":ids})
+            )
+            .is_ok(),
+            (1..=1000).contains(&count)
+        );
+        assert_eq!(
+            validate(
+                "forward_messages",
+                json!({"from_chat_id":7,"to_chat_id":8,"message_ids":ids})
+            )
+            .is_ok(),
+            (1..=1000).contains(&count)
+        );
+    }
+}
+
+#[test]
 fn gift_result_projection_preserves_opaque_offsets_and_sanitizes_titles() {
     let temp = tempfile::tempdir().unwrap();
     let state = Arc::new(State::at(temp.path().join("state"), vec![]).unwrap());
@@ -68,13 +115,13 @@ fn gift_result_projection_preserves_opaque_offsets_and_sanitizes_titles() {
 fn all_catalogue_tools_have_native_implementations() {
     let tools = catalogue().unwrap();
     let actual: std::collections::BTreeSet<_> = tools.iter().map(|t| t.name.to_string()).collect();
-    assert_eq!(actual.len(), 392);
-    assert_eq!(actual.len() - crate::tools::secret::TOOL_NAMES.len(), 357);
+    assert_eq!(actual.len(), 396);
+    assert_eq!(actual.len() - crate::tools::secret::TOOL_NAMES.len(), 361);
     assert_eq!(actual.len(), tools.len());
     assert!(actual.contains("send_message"));
     assert!(actual.contains("get_history"));
     assert!(actual.contains("get_poll_results"));
-    // All 34 secret-chat tools are now integrated natively alongside cloud tools.
+    // The same catalogue serves cloud and secret chats.
     for secret_tool in [
         "create_secret_chat",
         "send_secret_message",
@@ -219,8 +266,33 @@ fn redaction_removes_internal_credentials_recursively() {
 }
 
 #[test]
+fn selector_none_exposes_only_explicitly_named_tools() {
+    let tools = super::catalogue::catalogue_for_mode(" NONE+ send_message ,GET_ME,send_message ")
+        .unwrap();
+    let names: Vec<&str> = tools.iter().map(|tool| tool.name.as_ref()).collect();
+    assert_eq!(names, ["get_me", "send_message"]);
+    let write = super::catalogue::catalogue_for_mode("none+save_draft").unwrap();
+    assert_eq!(write.len(), 1);
+    assert_eq!(write[0].name, "save_draft");
+    assert_eq!(write[0].annotations.as_ref().unwrap().read_only_hint, Some(false));
+}
+
+#[test]
+fn selector_none_requires_a_valid_allowlist_without_exclusions() {
+    for mode in [
+        "none", "none-get_me", "none+", "none+ , ", "none+,get_me", "none+get_me,",
+        "none+get_me,,send_message", "none+unknown", "none+get_me,unknown",
+        "none+get_me-send_message", "none+get_me-get_me", "none+get_me+send_message",
+        "none++get_me", "none+get-me", "all+get_me",
+    ] {
+        assert!(super::catalogue::catalogue_for_mode(mode).is_err(), "{mode}");
+    }
+}
+
+#[test]
 fn selector_read_only_uses_annotation_values() {
     let tools = super::catalogue::catalogue_for_mode("read-only").unwrap();
+    assert_eq!(tools.len(), 151);
     assert!(tools.iter().any(|t| t.name == "get_history"));
     assert!(
         tools

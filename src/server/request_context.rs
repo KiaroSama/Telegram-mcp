@@ -83,6 +83,47 @@ fn is_recognized_error_key(key: &str) -> bool {
         && key.bytes().any(|b| b.is_ascii_uppercase())
 }
 
+fn rate_limit_message(error: &anyhow::Error) -> Option<String> {
+    let seconds = crate::backend::floodgate::retry_after_seconds(error)?;
+    if crate::backend::floodgate::is_deferred(error) {
+        return Some(error.root_cause().to_string());
+    }
+    if seconds == 0 {
+        return Some("FloodWaitError (FLOOD_WAIT). Do NOT retry immediately.".into());
+    }
+    Some(format!(
+        "FloodWaitError (FLOOD_WAIT_{seconds}): Telegram requires waiting {seconds} seconds. Do NOT retry immediately."
+    ))
+}
+
+pub(crate) fn transcription_error(error: anyhow::Error) -> anyhow::Error {
+    let detail = rate_limit_message(&error).or_else(|| {
+        if let Some(grammers_mtsender::InvocationError::Rpc(rpc)) =
+            error.downcast_ref::<grammers_mtsender::InvocationError>()
+            && is_recognized_error_key(&rpc.name)
+        {
+            return Some(format!("Telegram returned {}", rpc.name));
+        }
+        error.chain().find_map(|cause| {
+            let text = cause.to_string();
+            let name = if let Some(rest) = text.strip_prefix("Telegram RPC ") {
+                let (code, name) = rest.split_once(' ')?;
+                code.parse::<u16>().ok()?;
+                name.split_ascii_whitespace().next()?
+            } else if matches!(
+                text.as_str(),
+                "TRANSCRIPTION_FAILED" | "PREMIUM_ACCOUNT_REQUIRED"
+            ) {
+                text.as_str()
+            } else {
+                return None;
+            };
+            is_recognized_error_key(name).then(|| format!("Telegram returned {name}"))
+        })
+    });
+    error.context(detail.unwrap_or_else(|| "Telegram transcription failed".into()))
+}
+
 fn sanitize_refusal_message(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.chars().count() > MAX_REFUSAL_TEXT_CHARS {
@@ -171,6 +212,21 @@ impl RefusalOverrides {
             return custom.clone();
         }
         fallback.to_owned()
+    }
+
+    pub(super) fn render_error(&self, error: &anyhow::Error) -> String {
+        let original = error.to_string();
+        let rendered = self.render_error_text(&original);
+        if let Some(wait) = rate_limit_message(error) {
+            if rendered == original {
+                return wait;
+            }
+            return format!("{rendered} {wait}");
+        }
+        if rendered != original && original.starts_with("Telegram returned ") {
+            return format!("{rendered} {original}");
+        }
+        rendered
     }
 
     pub fn render_error_text(&self, error_text: &str) -> String {

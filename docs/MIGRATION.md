@@ -17,7 +17,7 @@ The native secret-chat integration for `v3.1.0` has since merged into `main`.
   exact commit. Build success alone does not establish runtime behavior.
 - Review upstream changes and dependency documentation.
 - Use the [locked `grammers-secret-chat` backend](../Cargo.lock) for native MTProto 2.0 secret chats, without the legacy
-  Python runtime. The native server exposes 392 tools: 357 ordinary tools and all
+  Python runtime. The native server exposes 396 tools: 361 cloud tools and all
   35 [secret-chat tools](COMMANDS.md#secret-chat-tools), including `accept_secret_chat`
   and automatic incoming `ChatRequested` acceptance.
 

@@ -1,17 +1,18 @@
 //! Resumable message streams and unread exports from current upstream.
-use crate::server::access::{AccessPolicy, marked_peer};
+use crate::server::access::{AccessPolicy, marked_peer, peer_selector};
 use crate::{
     args,
     backend::Telegram,
     state::{EventQuery, State},
 };
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 pub const TOOL_NAMES: &[&str] = &[
     "wait_for_events",
     "get_messages_after",
+    "get_messages_after_batch",
     "export_unread_messages",
 ];
 
@@ -19,6 +20,7 @@ pub async fn call(api: &dyn Telegram, name: &str, input: &Value) -> Option<Resul
     match name {
         "wait_for_events" => Some(wait_for_events(api, input).await),
         "get_messages_after" => Some(get_messages_after(api, input).await),
+        "get_messages_after_batch" => Some(get_messages_after_batch(api, input).await),
         "export_unread_messages" => Some(
             async {
                 let state = State::global()?;
@@ -99,8 +101,7 @@ pub(crate) fn integer_id(value: &Value) -> Result<i64> {
         .context("Telegram message id must be an integer")
 }
 
-pub async fn get_messages_after(api: &dyn Telegram, input: &Value) -> Result<Value> {
-    let limit = args::limit(input, "limit", 50, 100)?;
+fn history_ids(input: &Value) -> Result<(Option<i64>, Option<i64>)> {
     let after = input
         .get("after_id")
         .filter(|value| !value.is_null())
@@ -117,13 +118,37 @@ pub async fn get_messages_after(api: &dyn Telegram, input: &Value) -> Result<Val
     if topic.is_some_and(|id| id < 1 || id > i32::MAX as i64) {
         bail!("topic_id must be a positive Telegram message id");
     }
+    Ok((after, topic))
+}
+
+pub async fn get_messages_after(api: &dyn Telegram, input: &Value) -> Result<Value> {
     AccessPolicy::from_environment()?
         .check("get_messages_after", input, api)
         .await?;
-    let peer = api.resolve_peer(args::required(input, "chat_id")?).await?;
-    let chat_id = marked_peer(&peer).context("The selected chat has no marked identity")?;
+    get_messages_after_scoped(api, input).await
+}
+
+pub(crate) async fn get_messages_after_scoped(api: &dyn Telegram, input: &Value) -> Result<Value> {
+    let limit = args::limit(input, "limit", 50, 100)?;
+    let (after, topic) = history_ids(input)?;
+    let selector = peer_selector(args::required(input, "chat_id")?)?;
+    let peer = api.resolve_peer(&selector).await?;
+    history_page(api, &peer, after, topic, limit, true).await
+}
+
+async fn history_page(
+    api: &dyn Telegram,
+    peer: &Value,
+    after: Option<i64>,
+    topic: Option<i64>,
+    limit: i64,
+    include_titles: bool,
+) -> Result<Value> {
+    let chat_id = marked_peer(peer).context("The selected chat has no marked identity")?;
     if after == Some(i32::MAX as i64) {
-        return Ok(json!({"chat_id":chat_id,"messages":[],"has_more":false,"next_after_id":after}));
+        return Ok(
+            json!({"chat_id":chat_id,"messages":[],"has_more":false,"next_after_id":after,"untrusted_content":true}),
+        );
     }
     let offset = after.map(|id| id + 1).unwrap_or(0);
     let add_offset = if after.is_some() { -limit } else { 0 };
@@ -137,22 +162,22 @@ pub async fn get_messages_after(api: &dyn Telegram, input: &Value) -> Result<Val
     let result = api.invoke(method, request).await?;
     let fetched = result["messages"]
         .as_array()
-        .context("Telegram did not return a message page")?
-        .clone();
-    let next = fetched
-        .iter()
-        .filter_map(|message| integer_id(&message["id"]).ok())
-        .max()
-        .or(after);
-    let mut messages = fetched
-        .iter()
+        .context("Telegram did not return a message page")?;
+    // Advance past filtered topics but never borrow another peer's cursor.
+    let scanned = fetched.iter().filter_map(|message| {
+        let id = integer_id(&message["id"]).ok()?;
+        let matches_peer = marked_peer(&message["peer_id"]).as_ref() == Some(&chat_id)
+            || (message["_"] == "messageEmpty" && message["peer_id"].is_null());
+        (matches_peer && id > after.unwrap_or(0) && id <= i64::from(i32::MAX))
+            .then_some((id, message))
+    });
+    let next = scanned.clone().map(|(id, _)| id).chain(after).max();
+    let mut messages = scanned
+        .map(|(_, message)| message)
         .filter(|message| message["_"] != "messageEmpty")
-        .filter(|message| {
-            after.is_none_or(|id| integer_id(&message["id"]).is_ok_and(|candidate| candidate > id))
-        })
         .filter(|message| topic.is_none_or(|topic| message_topic_id(message, true) == Some(topic)))
         .map(|message| {
-            let mut record = message_record(message, &result, &peer, true);
+            let mut record = message_record(message, &result, peer, true);
             if let Some(topic) = topic {
                 record["topic"] = json!(topic);
             }
@@ -160,8 +185,8 @@ pub async fn get_messages_after(api: &dyn Telegram, input: &Value) -> Result<Val
         })
         .collect::<Vec<_>>();
     messages.sort_by_key(|message| integer_id(&message["id"]).unwrap_or(0));
-    let mut payload = json!({"chat_id":chat_id,"chat_type":chat_kind(&peer,&result),"messages":messages,"has_more":fetched.len() as i64>=limit,"next_after_id":next,"topic_id":topic,"untrusted_content":true});
-    if is_forum(&peer, &result) {
+    let mut payload = json!({"chat_id":chat_id,"chat_type":chat_kind(peer,&result),"messages":messages,"has_more":fetched.len() as i64>=limit,"next_after_id":next,"topic_id":topic,"untrusted_content":true});
+    if include_titles && is_forum(peer, &result) {
         let topics = messages
             .iter()
             .filter_map(|record| record["topic"].as_i64())
@@ -202,6 +227,148 @@ pub async fn get_messages_after(api: &dyn Telegram, input: &Value) -> Result<Val
         }
     }
     Ok(payload)
+}
+
+pub async fn get_messages_after_batch(api: &dyn Telegram, input: &Value) -> Result<Value> {
+    get_messages_after_batch_with_policy(api, input, &AccessPolicy::from_environment()?).await
+}
+
+struct Checkpoint<'a> {
+    input: &'a Value,
+    selector: Value,
+    after: Option<i64>,
+    topic: Option<i64>,
+}
+
+fn checkpoints(input: &Value) -> Result<Vec<Checkpoint<'_>>> {
+    let items = args::required(input, "checkpoints")?
+        .as_array()
+        .context("checkpoints must be an array")?;
+    ensure!(
+        (1..=20).contains(&items.len()),
+        "Supply 1 to 20 checkpoints"
+    );
+    let mut seen = HashSet::new();
+    let mut checkpoints = Vec::with_capacity(items.len());
+    for item in items {
+        let fields = item
+            .as_object()
+            .context("Each checkpoint must be an object")?;
+        ensure!(
+            fields
+                .keys()
+                .all(|key| matches!(key.as_str(), "chat_id" | "after_id" | "topic_id")),
+            "Unknown checkpoint field"
+        );
+        let chat = args::required(item, "chat_id")?;
+        ensure!(
+            chat.is_i64() || chat.is_string(),
+            "chat_id must be an integer or string"
+        );
+        let selector = peer_selector(chat)?;
+        let key = crate::state::normalize_key(&selector);
+        ensure!(!key.is_empty(), "chat_id cannot be blank");
+        let key = key.parse::<i64>().map_or(key, |id| id.to_string());
+        ensure!(seen.insert(key), "Checkpoints must have unique chats");
+        for field in ["after_id", "topic_id"] {
+            ensure!(
+                item.get(field).is_none_or(Value::is_i64),
+                "{field} must be an integer"
+            );
+        }
+        let (after, topic) = history_ids(item)?;
+        checkpoints.push(Checkpoint {
+            input: item,
+            selector,
+            after,
+            topic,
+        });
+    }
+    Ok(checkpoints)
+}
+
+pub async fn get_messages_after_batch_with_policy(
+    api: &dyn Telegram,
+    input: &Value,
+    policy: &AccessPolicy,
+) -> Result<Value> {
+    let limit = input
+        .get("limit_per_chat")
+        .or_else(|| input.get("limit"))
+        .map(|value| {
+            value
+                .as_i64()
+                .filter(|n| *n > 0)
+                .context("limit_per_chat must be a positive integer")
+        })
+        .transpose()?
+        .unwrap_or(50)
+        .min(100);
+    let checkpoints = checkpoints(input)?;
+    let mut results = Vec::with_capacity(checkpoints.len());
+    let mut stopped = false;
+    for Checkpoint {
+        input,
+        selector,
+        after,
+        topic,
+    } in checkpoints
+    {
+        let mut row = json!({"chat_id":input["chat_id"],"messages":[],"next_after_id":after});
+        if let Some(topic) = topic {
+            row["topic_id"] = json!(topic);
+        }
+        if stopped {
+            row["status"] = json!("deferred");
+            row["error"] = json!("Not attempted because an earlier peer was rate limited.");
+            row["retryable"] = json!(true);
+            results.push(row);
+            continue;
+        }
+        let scoped = policy.scoped("get_messages_after", input, api).await;
+        let mut retryable = scoped.is_ok();
+        let result = async {
+            let scoped = scoped?;
+            let peer = api.resolve_peer(&selector).await?;
+            let marked = marked_peer(&peer).context("The selected chat has no marked identity")?;
+            if !scoped.allows_message_event(&marked, None, topic) {
+                retryable = false;
+                bail!("Chat is outside the permitted scope");
+            }
+            // Batch rows need no topic titles. Keep each read to one history page.
+            let mut page = history_page(api, &peer, after, topic, limit, false).await?;
+            scoped.filter(&mut page)?;
+            Ok(page)
+        }
+        .await;
+        match result {
+            Ok(mut page) => {
+                row["status"] = json!("ok");
+                row["messages"] = page["messages"].take();
+                row["next_after_id"] = page["next_after_id"].take();
+                row["has_more"] = page["has_more"].take();
+            }
+            Err(error) => {
+                let wait = crate::backend::floodgate::retry_after_seconds(&error);
+                let deferred = crate::backend::floodgate::is_deferred(&error);
+                stopped = wait.is_some() || deferred;
+                row["status"] = json!(if deferred { "deferred" } else { "failed" });
+                row["retryable"] = json!(retryable || stopped);
+                row["error"] = json!(if stopped {
+                    "History reads are rate limited. Retry later."
+                } else if retryable {
+                    "Could not read this chat's history."
+                } else {
+                    "Chat or topic access could not be verified."
+                });
+                if let Some(seconds) = wait.filter(|seconds| *seconds > 0) {
+                    row["retry_after_seconds"] = json!(seconds);
+                }
+            }
+        }
+        results.push(row);
+    }
+    Ok(json!({"results":results,"untrusted_content":true}))
 }
 
 fn is_forum(peer: &Value, result: &Value) -> bool {
@@ -313,11 +480,11 @@ pub(crate) fn message_record(message: &Value, result: &Value, peer: &Value, medi
         !out && (chat_kind(peer, result) == "private"
             || message["mentioned"].as_bool().unwrap_or(false))
     );
-    if !media {
-        record
-            .as_object_mut()
-            .expect("Message object validated")
-            .remove("media");
+    if let Some(duration) = crate::tools::messaging::helpers::note_duration(message) {
+        record["duration"] = json!(duration);
+    }
+    if !media && let Some(fields) = record.as_object_mut() {
+        fields.remove("media");
     }
     record
 }

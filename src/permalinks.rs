@@ -279,6 +279,86 @@ pub fn is_recognized_link_host(host: &str, domain: Option<&str>) -> bool {
     parsed_host == DEFAULT_DOMAIN || parsed_host == active
 }
 
+/// Resolve only public selectors. Match the raw path so URL normalization cannot
+/// turn an invite, dot segment or escaped slash into a username.
+pub fn normalize_public_username(raw: &str, domain: Option<&str>) -> Option<String> {
+    let raw = raw.trim();
+    let name = if raw.contains('/') {
+        let link = raw.split(['?', '#']).next()?;
+        let rest = match link.split_once("://") {
+            Some((scheme, rest))
+                if scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http") =>
+            {
+                rest
+            }
+            Some(_) => return None,
+            None => link,
+        };
+        let (host, path) = rest.split_once('/')?;
+        let host = host.to_ascii_lowercase();
+        if !matches!(
+            host.as_str(),
+            "t.me" | "telegram.me" | "www.t.me" | "www.telegram.me"
+        ) && host != resolve_domain(domain).ok()?
+        {
+            return None;
+        }
+        let path = path.strip_suffix('/').unwrap_or(path);
+        let preview = path.strip_prefix("s/");
+        let mut segments = preview.unwrap_or(path).split('/');
+        let name = segments.next()?;
+        if preview.is_none()
+            && matches!(
+                name.to_ascii_lowercase().as_str(),
+                "addemoji"
+                    | "addlist"
+                    | "addstickers"
+                    | "addstyle"
+                    | "addtheme"
+                    | "auction"
+                    | "bg"
+                    | "boost"
+                    | "c"
+                    | "call"
+                    | "confirmphone"
+                    | "contact"
+                    | "giftcode"
+                    | "invoice"
+                    | "iv"
+                    | "joinchat"
+                    | "login"
+                    | "m"
+                    | "newbot"
+                    | "nft"
+                    | "oauth"
+                    | "proxy"
+                    | "s"
+                    | "setlanguage"
+                    | "share"
+                    | "socks"
+            )
+        {
+            return None;
+        }
+        if let Some(post) = segments.next()
+            && (!post.bytes().all(|byte| byte.is_ascii_digit())
+                || post.parse::<i32>().ok()? <= 0
+                || segments.next().is_some())
+        {
+            return None;
+        }
+        name
+    } else {
+        raw.strip_prefix('@').unwrap_or(raw)
+    };
+    ((3..=32).contains(&name.len())
+        && !name.as_bytes()[0].is_ascii_digit()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
+    .then(|| name.to_owned())
+}
+
 /// Strips a recognized built-in (`t.me`) or configured-domain prefix or leading
 /// `@` from a username input, validating the host boundary exactly.
 pub fn strip_username_prefix(raw: &str, domain: Option<&str>) -> String {
@@ -461,6 +541,97 @@ mod tests {
             is_channel_or_supergroup: false,
         };
         assert_eq!(message_permalink(dm_target, Some("t.me")), None);
+    }
+
+    #[test]
+    fn public_username_accepts_posts_previews_and_configured_hosts() {
+        for input in [
+            " Ada ",
+            "@Ada",
+            "https://t.me/Ada/123?single",
+            "t.me/s/Ada",
+            "HTTPS://WWW.TELEGRAM.ME/s/Ada/42/?single#x",
+            "http://T.ME/Ada/",
+            "telegram.me/Ada#x",
+            "www.t.me/Ada?start=1",
+            "tg.example/s/Ada/1",
+        ] {
+            assert_eq!(
+                normalize_public_username(input, Some("tg.example")).as_deref(),
+                Some("Ada"),
+                "{input}"
+            );
+        }
+        assert_eq!(
+            normalize_public_username("t.me/s/share/123", None).as_deref(),
+            Some("share")
+        );
+    }
+
+    #[test]
+    fn public_username_rejects_private_routes_and_malformed_links() {
+        for route in [
+            "+abc",
+            "JoinChat/abc",
+            "c/42/1",
+            "addlist/1",
+            "addstickers/1",
+            "addemoji/1",
+            "addtheme/1",
+            "bg/1",
+            "iv",
+            "proxy",
+            "socks",
+            "share",
+            "login/1",
+            "nft/1",
+            "giftcode/1",
+            "boost/1",
+            "m/1",
+            "oauth",
+            "invoice",
+            "s/",
+            "S/Ada",
+            "Ada//",
+            "Ada/12/13",
+            "Ada/0",
+            "Ada/-1",
+            "Ada/١٢٣",
+            "Ada/..",
+            "Ada/%32",
+            "Ada/abc",
+            "12345",
+            "@Ada",
+            "Ada%2f123",
+        ] {
+            for host in ["t.me", "telegram.me", "tg.example"] {
+                let input = format!("https://{host}/{route}");
+                assert_eq!(
+                    normalize_public_username(&input, Some("tg.example")),
+                    None,
+                    "{input}"
+                );
+            }
+        }
+        for input in [
+            "",
+            "@@Ada",
+            "https://evil.example/Ada",
+            "https://t.me.evil.example/Ada",
+            "https://t.me@evil.example/Ada",
+            "https://evil@t.me/Ada",
+            "t.me:443/Ada",
+            "ftp://t.me/Ada",
+            "https://t.me/../Ada",
+            "t.me/A da",
+            "t.me/Ada\\123",
+        ] {
+            assert_eq!(
+                normalize_public_username(input, Some("t.me")),
+                None,
+                "{input}"
+            );
+        }
     }
 
     #[test]

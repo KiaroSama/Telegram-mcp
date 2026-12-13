@@ -14,7 +14,7 @@ struct Record {
 }
 static CURSORS: LazyLock<Mutex<VecDeque<Record>>> = LazyLock::new(Default::default);
 
-fn save(scope: &Value, offset: &Value) -> Result<String> {
+pub(super) fn save(scope: &Value, offset: &Value) -> Result<String> {
     let mut store = CURSORS
         .lock()
         .map_err(|_| anyhow::anyhow!("Search cursor store unavailable"))?;
@@ -32,7 +32,7 @@ fn save(scope: &Value, offset: &Value) -> Result<String> {
     });
     Ok(token)
 }
-fn load(token: &Value, scope: &Value) -> Result<Value> {
+pub(super) fn load(token: &Value, scope: &Value) -> Result<Value> {
     let token = token
         .as_str()
         .filter(|s| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -46,7 +46,7 @@ fn load(token: &Value, scope: &Value) -> Result<Value> {
         .map(|r| r.offset.clone())
         .context("Unknown, expired or wrong-scope search cursor")
 }
-fn public(value: &mut Value) {
+pub(super) fn public(value: &mut Value) {
     match value {
         Value::Object(m) => {
             m.remove("access_hash");
@@ -61,7 +61,7 @@ fn public(value: &mut Value) {
 fn decimal(v: &Value) -> Option<i64> {
     v.as_i64().or_else(|| v.as_str()?.parse().ok())
 }
-async fn next_peer(api: &dyn Telegram, response: &Value, peer: &Value) -> Result<Value> {
+pub(super) async fn next_peer(api: &dyn Telegram, response: &Value, peer: &Value) -> Result<Value> {
     let (key, table, kind, constructor) = match peer["_"].as_str() {
         Some("peerUser") => ("user_id", "users", "user", "inputPeerUser"),
         Some("peerChannel") => ("channel_id", "chats", "channel", "inputPeerChannel"),

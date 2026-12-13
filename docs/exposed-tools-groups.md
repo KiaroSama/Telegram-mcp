@@ -1,6 +1,6 @@
 # Native tool exposure and chat restrictions
 
-The server validates all 392 native tools before exposing them: 357 cloud tools
+The server validates all 396 native tools before exposing them: 361 cloud tools
 and 35 secret-chat tools. Startup fails if a configured tool name is unknown or a
 catalogue entry has no native route.
 
@@ -10,8 +10,9 @@ catalogue entry has no native route.
 
 | Value | Result |
 | --- | --- |
-| `all` | All 392 native tools, including secret-chat tools |
-| `read-only` | Only tools annotated as read-only |
+| `all` | All 396 native tools, including secret-chat tools |
+| `none+get_me,get_drafts` | Only the named tools. `none` requires at least one name and accepts no exclusions. |
+| `read-only` | The 151 tools annotated as read-only |
 | `read-only+send_message,reply_to_message` | Read-only tools plus the explicitly named additions |
 | `all-delete_message,clear_secret_history` | All tools except the named exclusions |
 | `read-only+send_message-list_secret_chats` | Read-only base, explicit additions, then exclusions |
@@ -57,6 +58,13 @@ restriction. Unsupported operations fail explicitly rather than treating topic a
 as access to the entire chat. Source and destination peers are checked for relays.
 Account-wide searches and exports that cannot safely enforce the allowlist are refused.
 Returned chat/dialog collections are filtered, and filtered output is identified.
+With an allowlist, `get_drafts` requires `chat_id` and, for a topic-restricted chat,
+an allowed `topic_id`. `get_messages_after_batch` checks each checkpoint separately.
+
+`TELEGRAM_READ_STATUS_CHAT_IDS` further limits `mark_as_read`, `mark_topic_as_read`,
+`mark_chat_unread` and `mark_poll_votes_read` to a comma-separated list of marked
+numeric chat IDs. If set, an empty or malformed list blocks these changes without
+blocking ordinary reads. Leaving it unset adds no restriction.
 
 The allowlist is adapted from the current upstream topic-policy work while preserving
 this fork's stricter refusal behavior. It is an application access boundary, not a

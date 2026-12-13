@@ -14,7 +14,7 @@
 [![Command and migration documentation](https://img.shields.io/badge/docs-commands%20%7C%20migration-0284c7?style=flat-square)](docs/COMMANDS.md)
 [![Repository size](https://img.shields.io/github/repo-size/KiaroSama/Telegram-mcp?style=flat-square&color=ca8a04&label=size)](#development)
 [![grammers 0.12 on Telegram layer 234](https://img.shields.io/badge/grammers-0.12%20%7C%20layer%20234-15803d?style=flat-square)](docs/MIGRATION.md)
-[![392 native MCP tools](https://img.shields.io/badge/tools-392%20native-7c3aed?style=flat-square)](docs/api-coverage.md)
+[![396 native MCP tools](https://img.shields.io/badge/tools-396%20native-7c3aed?style=flat-square)](docs/api-coverage.md)
 
 [![MCP Badge](https://badge.mcpx.dev)](https://modelcontextprotocol.io)
 [![M8ven Score](https://m8ven.ai/badge/mcp/kiarosama/telegram-mcp)](https://m8ven.ai/mcp/kiarosama/telegram-mcp)
@@ -30,7 +30,7 @@ Telegram MCP reads and searches chats, sends messages, handles media, and manage
 
 The tag badge updates automatically from [GitHub tags](https://github.com/KiaroSama/Telegram-mcp/tags). [GitHub Releases](https://github.com/KiaroSama/Telegram-mcp/releases) hosts the signed archives, each with a `.sha256` checksum and a `.sig` signature. Each release also includes `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem`, and `publisher-key.pem`. GitHub records build provenance attestations for the archives and signed checksum files. See the [installation guide](docs/INSTALL.md#build-or-obtain-a-native-artifact) for verification instructions.
 
-The 3.7.0 candidate expands Telegram Operator's skills-only client routes and reconciles dependency updates. It is not a published release. The published 3.6.2 release fixes retained-message ordering around leap seconds and preserves cached emoji fingerprints during incomplete scans. It also corrects MCP identity reporting and handles SIGINT and SIGTERM on Unix.
+The 3.7.0 candidate implements the [selected chigwell changes through v3.5.18](docs/api-coverage.md#upstream-sync) in Rust, including `report_spam` for eligible chats. `get_drafts` now reads Saved Messages, individual chats and forum topics, preserving the original text and entity offsets. This version also updates dependencies and adds [Telegram Operator installation routes](docs/operator-plugin.md) for 22 hosts.
 
 ## Install
 
@@ -116,7 +116,7 @@ On Windows, the launchers write `logs/start-mcp_YYYY-MM-DD_HH-mm-ss_UTC.log` and
 
 ## Tools and access
 
-The server has 392 native tools: 357 cloud tools, including `list_peer_gifts` and standalone `transcribe_audio`, and 35 secret-chat tools. See the [command catalogue](docs/COMMANDS.md) and [API coverage](docs/api-coverage.md). Use [exposure filters](docs/exposed-tools-groups.md) to choose which tools a client can call. Telegram permissions, Premium requirements and server limits still apply.
+The server has 396 native tools: 361 cloud tools, including `list_peer_gifts` and standalone `transcribe_audio`, and 35 secret-chat tools. See the [command catalogue](docs/COMMANDS.md) and [API coverage](docs/api-coverage.md). Use [exposure filters](docs/exposed-tools-groups.md) to choose which tools a client can call. Telegram permissions, Premium requirements and server limits still apply.
 
 `view_video` returns sampled frames with an optional local Whisper transcript. The stdio bridge reconnects after owner restart or session expiry. If the owner may have executed a mutation but its reply was lost, inspect the result before retrying.
 

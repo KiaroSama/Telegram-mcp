@@ -275,6 +275,28 @@ pub fn sanitize_value(value: Value) -> Value {
 /// Recursively sanitizes a JSON value with configurable trusted keys, single-line
 /// keys, length cap, and optional seal redaction.
 pub fn sanitize_value_with_options(value: Value, options: &SanitizeValueOptions<'_>) -> Value {
+    sanitize_with_body_limit(value, options, options.max_length)
+}
+
+// The same keys on native content blocks and transport records are opaque metadata.
+pub(crate) fn project_media_fields(fields: &mut Map<String, Value>) {
+    let (key, limit) = match fields.get("_").and_then(Value::as_str) {
+        Some("textUrl" | "pageBlockEmbed" | "pageBlockEmbedPost") => ("url", 2048),
+        Some("document" | "webDocument" | "webDocumentNoProxy") => {
+            ("mime_type", DEFAULT_MAX_NAME_CHARS)
+        }
+        _ => return,
+    };
+    if let Some(Value::String(raw)) = fields.get_mut(key) {
+        *raw = crate::text_fidelity::display_name(Some(raw), limit);
+    }
+}
+
+pub(crate) fn sanitize_with_body_limit(
+    value: Value,
+    options: &SanitizeValueOptions<'_>,
+    body_limit: usize,
+) -> Value {
     match value {
         Value::String(s) => Value::String(sanitize_user_content_with_redactor(
             Some(&s),
@@ -284,32 +306,48 @@ pub fn sanitize_value_with_options(value: Value, options: &SanitizeValueOptions<
         Value::Array(items) => Value::Array(
             items
                 .into_iter()
-                .map(|item| sanitize_value_with_options(item, options))
+                .map(|item| sanitize_with_body_limit(item, options, body_limit))
                 .collect(),
         ),
         Value::Object(mut map) => {
-            let projected = [
-                ("message", "entities"),
-                ("text", "entities"),
-                ("quote_text", "quote_entities"),
-            ]
-            .into_iter()
-            .find(|(text, spans)| {
-                map.get(*text).is_some_and(Value::is_string)
-                    && map.get(*spans).is_some_and(Value::is_array)
-            });
-            if let Some((text, spans)) = projected {
-                project_entity_fields(
-                    &mut map,
-                    text,
-                    spans,
-                    ProjectionOptions::sanitized(options.max_length),
-                    options.redactor,
-                );
+            project_media_fields(&mut map);
+            let primary = if map.get("message").is_some_and(Value::is_string) {
+                "message"
+            } else {
+                "text"
+            };
+            // Draft offsets refer to the original UTF-16 text, not its display projection.
+            let draft = primary == "message"
+                && options.redactor.is_none()
+                && map.get("text_fidelity").is_some_and(Value::is_string)
+                && map.get("entities").is_some_and(Value::is_array)
+                && map.get("has_media").is_some_and(Value::is_boolean)
+                && map.contains_key("chat_id");
+            for (text, spans) in [(primary, "entities"), ("quote_text", "quote_entities")] {
+                if draft && text == primary {
+                    continue;
+                }
+                if map.get(spans).is_some_and(Value::is_array) {
+                    project_entity_fields(
+                        &mut map,
+                        text,
+                        spans,
+                        ProjectionOptions::sanitized(body_limit),
+                        options.redactor,
+                    );
+                }
             }
+            let paired = map.get("entities").is_some_and(Value::is_array);
+            let quote_paired = map.get("quote_entities").is_some_and(Value::is_array);
             let mut out = Map::with_capacity(map.len());
             for (key, val) in map {
-                let sanitized = if projected.is_some_and(|(text, _)| text == key) {
+                let sanitized = if (draft
+                    && (matches!(key.as_str(), "text_fidelity" | "entities")
+                        || (key == "message" && val == "")))
+                    || (val.is_string()
+                        && ((key == primary && paired && !draft)
+                            || (key == "quote_text" && quote_paired)))
+                {
                     val
                 } else if options.trusted_keys.contains(&key.as_str()) {
                     sanitize_trusted_field(val, options)
@@ -320,10 +358,18 @@ pub fn sanitize_value_with_options(value: Value, options: &SanitizeValueOptions<
                             options.max_length.min(DEFAULT_MAX_NAME_CHARS),
                             options.redactor,
                         )),
-                        other => sanitize_value_with_options(other, options),
+                        other => sanitize_with_body_limit(other, options, body_limit),
                     }
+                } else if matches!(key.as_str(), "message" | "text" | "quote_text")
+                    && val.is_string()
+                {
+                    Value::String(sanitize_user_content_with_redactor(
+                        val.as_str(),
+                        body_limit,
+                        options.redactor,
+                    ))
                 } else {
-                    sanitize_value_with_options(val, options)
+                    sanitize_with_body_limit(val, options, body_limit)
                 };
                 out.insert(key, sanitized);
             }

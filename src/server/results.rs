@@ -3,9 +3,9 @@
 //! schema support, and `audience: ["user"]` content block helpers.
 use crate::{
     safeguard::Safeguard,
-    sanitize::{SanitizeValueOptions, sanitize_value_with_options},
+    sanitize::{SanitizeValueOptions, sanitize_with_body_limit},
     state::State,
-    text_fidelity::DEFAULT_MAX_TEXT_CHARS,
+    text_fidelity::{DEFAULT_MAX_TEXT_CHARS, READ_MESSAGE_MAX_CHARS},
 };
 use rmcp::model::{Annotations, CallToolResult, ContentBlock, Role, TextContent, Tool};
 use serde_json::{Value, json};
@@ -27,7 +27,6 @@ const TRUSTED_METADATA_KEYS: &[&str] = &[
     "topic_id",
     "account",
     "account_generation",
-    "label",
     "status",
     "state",
     "reason",
@@ -81,6 +80,17 @@ const SINGLE_LINE_UNTRUSTED_KEYS: &[&str] = &[
     "title",
     "username",
     "author",
+    "sender",
+    "chat_name",
+    "channel_username",
+    "file_name",
+    "filename",
+    "alt",
+    "emoticon",
+    "emoji",
+    "label",
+    "link_label",
+    "media_label",
 ];
 
 /// Build a text content block annotated with `audience: ["user"]`.
@@ -110,7 +120,7 @@ pub fn project_tool_result(
         single_line_keys: SINGLE_LINE_UNTRUSTED_KEYS,
         redactor: None,
     };
-    let sanitized = sanitize_value_with_options(redacted, &options);
+    let sanitized = sanitize_with_body_limit(redacted, &options, READ_MESSAGE_MAX_CHARS);
     // Re-apply seal redaction after projection so normalization cannot reconstruct a seal.
     guard.redact_tool_result(account, &sanitized)
 }

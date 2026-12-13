@@ -74,6 +74,60 @@ pub fn ids(a: &Value, key: &str) -> Result<Vec<i64>> {
         .map(|value| id(&json!({key:value}), key))
         .collect()
 }
+
+pub(super) fn bulk_ids(a: &Value) -> Result<Vec<i64>> {
+    let raw = a["message_ids"]
+        .as_array()
+        .context("message_ids must be an array")?;
+    ensure!(
+        (1..=1000).contains(&raw.len()),
+        "message_ids must contain 1 to 1000 message ids"
+    );
+    raw.iter()
+        .map(|value| id(&json!({"message_id":value}), "message_id"))
+        .collect()
+}
+
+pub(crate) fn note_duration(message: &Value) -> Option<u32> {
+    message["media"]["document"]["attributes"]
+        .as_array()?
+        .iter()
+        .find_map(|attr| {
+            let note = (attr["_"] == "documentAttributeAudio" && attr["voice"] == true)
+                || (attr["_"] == "documentAttributeVideo" && attr["round_message"] == true);
+            if !note {
+                return None;
+            }
+            let duration = &attr["duration"];
+            if let Some(text) = duration.as_str() {
+                return text.parse().ok();
+            }
+            let seconds = duration.as_f64()?;
+            (0.0..=f64::from(u32::MAX))
+                .contains(&seconds)
+                .then_some(seconds as u32)
+        })
+}
+
+pub(super) async fn message_batch(
+    api: &dyn Telegram,
+    peer: &Value,
+    batch: &[i64],
+) -> Result<Value> {
+    ensure!(
+        (1..=100).contains(&batch.len()),
+        "Invalid message batch size"
+    );
+    let mut request = json!({"id":batch.iter().map(|id| json!({"_":"inputMessageID","id":id})).collect::<Vec<_>>()});
+    let method = if let Some(channel) = channel(peer) {
+        request["channel"] = channel;
+        "channels.getMessages"
+    } else {
+        "messages.getMessages"
+    };
+    api.invoke(method, request).await
+}
+
 pub fn channel(peer: &Value) -> Option<Value> {
     (peer["_"].as_str() == Some("inputPeerChannel")).then(|| json!({"_":"inputChannel","channel_id":peer["channel_id"],"access_hash":peer["access_hash"]}))
 }
@@ -106,15 +160,8 @@ pub(super) async fn fetch_context(
     peer: &Value,
     message_id: i64,
 ) -> Result<(Value, Vec<String>, Option<String>)> {
-    let mut request = json!({"id":[{"_":"inputMessageID","id":message_id}]});
-    let method = if let Some(channel) = channel(peer) {
-        request["channel"] = channel;
-        "channels.getMessages"
-    } else {
-        "messages.getMessages"
-    };
     let expected = requested_peer(api, peer).await?;
-    let response = api.invoke(method, request).await?;
+    let response = message_batch(api, peer, &[message_id]).await?;
     let key = if expected.get("user_id").is_some() {
         "user_id"
     } else if expected.get("channel_id").is_some() {

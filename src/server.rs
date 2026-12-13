@@ -641,8 +641,7 @@ impl ServerHandler for Mcp {
             Ok(value) => results::build_call_tool_result(descriptor, value),
             Err(error) => {
                 tracing::warn!("Tool invocation failed");
-                let message =
-                    RefusalOverrides::from_environment().render_error_text(&error.to_string());
+                let message = RefusalOverrides::from_environment().render_error(&error);
                 results::project_tool_error(&self.runtime.guard, message)
             }
         };

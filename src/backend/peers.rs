@@ -75,6 +75,80 @@ fn peer_infos(value: &Value) -> Vec<PeerInfo> {
         .collect()
 }
 
+/// A cached reference is a hint, never proof that a username still belongs to it.
+#[derive(Default)]
+pub(super) struct UsernameCache(std::sync::Mutex<std::collections::HashMap<String, Value>>);
+
+enum Lookup<'a> {
+    Cached(Value),
+    Resolve(floodgate::Permit<'a>),
+}
+
+impl UsernameCache {
+    fn remember(&self, username: &str, peer: &Value) {
+        if let Ok(mut cache) = self.0.lock() {
+            if cache.len() >= 128 {
+                cache.clear();
+            }
+            cache.insert(username.to_ascii_lowercase(), peer.clone());
+        }
+    }
+
+    async fn lookup<'a>(
+        &self,
+        api: &dyn Telegram,
+        gate: &'a floodgate::Floodgate,
+        username: &str,
+    ) -> Result<Lookup<'a>> {
+        let cached = self
+            .0
+            .lock()
+            .ok()
+            .and_then(|cache| cache.get(&username.to_ascii_lowercase()).cloned());
+        if let Some(peer) = cached {
+            let (method, input, field) =
+                if let Some(channel) = crate::tools::messaging::helpers::channel(&peer) {
+                    ("channels.getChannels", channel, Some("chats"))
+                } else {
+                    (
+                        "users.getUsers",
+                        crate::tools::messaging::helpers::input_user(&peer)?,
+                        None,
+                    )
+                };
+            let response = match api.invoke(method, json!({"id":[input]})).await {
+                Ok(response) => response,
+                Err(error) if floodgate::retry_after_seconds(&error).is_some() => {
+                    return Err(error);
+                }
+                Err(_) => return Ok(Lookup::Resolve(gate.admit(floodgate::RESOLVE)?)),
+            };
+            let rows = field.map_or(&response, |key| &response[key]);
+            let matches = |value: &Value| {
+                value
+                    .as_str()
+                    .is_some_and(|s| s.eq_ignore_ascii_case(username))
+            };
+            if let Some(id) = crate::server::access::marked_peer(&peer)
+                && rows.as_array().is_some_and(|rows| {
+                    rows.iter().any(|row| {
+                        crate::server::access::row_identity(row).as_ref() == Some(&id)
+                            && (matches(&row["username"])
+                                || row["usernames"].as_array().is_some_and(|names| {
+                                    names.iter().any(|name| {
+                                        name["active"] == true && matches(&name["username"])
+                                    })
+                                }))
+                    })
+                })
+            {
+                return Ok(Lookup::Cached(peer));
+            }
+        }
+        Ok(Lookup::Resolve(gate.admit(floodgate::RESOLVE)?))
+    }
+}
+
 fn title_fallback_allowed(text: &str, username: &str, error: &InvocationError) -> bool {
     !text.starts_with('@')
         && text == username
@@ -141,6 +215,7 @@ impl Native {
             return Ok(json!({"_":"inputPeerSelf"}));
         }
         if !text.starts_with('@')
+            && !text.contains('/')
             && let Some(alias) = self.0.state.alias_lookup(&self.0.label, text)?
         {
             let target = &alias["peer"];
@@ -183,11 +258,26 @@ impl Native {
                 "Peer access reference was not found in the bounded dialog search; use its username"
             );
         }
-        let username = crate::permalinks::strip_username_prefix(text, None);
-        anyhow::ensure!(
-            !username.is_empty() && username.chars().count() <= 255,
-            "Invalid Telegram username or dialog title"
-        );
+        let username = match crate::permalinks::normalize_public_username(text, None) {
+            Some(name) => name,
+            None if !text.contains('/')
+                && !text.starts_with(['@', '+'])
+                && !text.is_empty()
+                && text.chars().count() <= 255 =>
+            {
+                text.to_owned()
+            }
+            None => bail!("Invalid Telegram username or dialog title"),
+        };
+        let permit = match self
+            .0
+            .usernames
+            .lookup(self, &self.0.floodgate, &username)
+            .await?
+        {
+            Lookup::Cached(peer) => return Ok(peer),
+            Lookup::Resolve(permit) => permit,
+        };
         let result = self
             .0
             .client
@@ -196,6 +286,8 @@ impl Native {
                 referer: None,
             })
             .await;
+        permit.finish(&result);
+        let by_username = result.is_ok();
         let peer = match result {
             Ok(tl::enums::contacts::ResolvedPeer::Peer(resolved)) => {
                 let id = PeerId::from(resolved.peer);
@@ -253,7 +345,16 @@ impl Native {
             .await
             .map_err(|_| anyhow::anyhow!("Peer reference storage failed"))?;
         let raw: tl::enums::InputPeer = reference.into();
-        Schema::global().decode("InputPeer", &raw.to_bytes())
+        let input = Schema::global().decode("InputPeer", &raw.to_bytes())?;
+        if by_username
+            && matches!(
+                input["_"].as_str(),
+                Some("inputPeerUser" | "inputPeerChannel")
+            )
+        {
+            self.0.usernames.remember(&username, &input);
+        }
+        Ok(input)
     }
 }
 
@@ -283,6 +384,38 @@ mod dialog_title_tests {
             value: None,
             caused_by: None,
         })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cached_username_checks_current_owner_without_charging_resolve_budget() {
+        struct Cached(&'static str);
+        #[async_trait]
+        impl Telegram for Cached {
+            async fn invoke(&self, method: &str, params: Value) -> Result<Value> {
+                assert_eq!(method, "channels.getChannels");
+                assert_eq!(params["id"][0]["channel_id"], "7");
+                Ok(json!({"chats":[{"_":"channel","id":"7","username":self.0}]}))
+            }
+            async fn resolve_peer(&self, _: &Value) -> Result<Value> {
+                bail!("No recursive username lookup")
+            }
+        }
+        let peer = json!({"_":"inputPeerChannel","channel_id":"7","access_hash":"9"});
+        let cache = UsernameCache::default();
+        let gate = floodgate::Floodgate::default();
+        cache.remember("Ada", &peer);
+        for _ in 0..20 {
+            gate.admit(floodgate::RESOLVE).unwrap().finish(&Ok(()));
+        }
+        let cached = cache.lookup(&Cached("ADA"), &gate, "ada").await.unwrap();
+        assert!(matches!(cached, Lookup::Cached(value) if value == peer));
+        assert!(cache.lookup(&Cached("other"), &gate, "Ada").await.is_err());
+        assert!(
+            cache
+                .lookup(&Cached("ADA"), &gate, "uncached")
+                .await
+                .is_err()
+        );
     }
 
     #[test]

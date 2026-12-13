@@ -1,6 +1,6 @@
 # Native API coverage
 
-The native catalogue has 392 tools: 357 cloud tools and 35 secret-chat tools.
+The native catalogue has 396 tools: 361 cloud tools and 35 secret-chat tools.
 Before startup, the server checks that every advertised tool has a native dispatch
 route. The Rust tests exercise requests, responses and failures. The route check
 alone does not establish parity.
@@ -9,9 +9,9 @@ alone does not establish parity.
 | --- | --- |
 | `advanced` | 94 |
 | `documents and upload preparation` | 2 |
-| `identity` | 150 |
-| `local` | 24 |
-| `messaging` | 79 |
+| `identity` | 151 |
+| `local` | 25 |
+| `messaging` | 81 |
 | `visual` | 8 |
 | [Secret chats](COMMANDS.md#secret-chat-tools) | 35 |
 
@@ -19,6 +19,10 @@ See [COMMANDS.md](COMMANDS.md) for exact tool names and the runtime schema for c
 arguments/defaults. Telegram API layer 234 is pinned with grammers 0.12.0. Where grammers lacks a high-level helper, the native adapters validate raw
 requests against the TL schema. The pinned grammers sender
 requests missed updates on the existing account pool after a home-DC disconnect.
+If a non-retryable channel or decoding error stops the update stream, ordinary RPCs
+can still use the connection. Updates resume on the next connection. Session and
+transport failures still retire the pool. Warnings identify the error kind, RPC code
+and recognized RPC name without logging message text.
 `transcribe_audio` uses an allowed local file and returns Whisper segment times in
 seconds. It has no hosted-engine or Telegram fallback.
 
@@ -81,11 +85,11 @@ claim those checks ran.
 
 ## Upstream sync
 
-### Upstream sync (2026-12-12, v3.7.0 candidate)
+### Upstream sync (2026-12-13, v3.7.0 candidate)
 
 - Keep [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) on Layer 234 and [Grammers Secret Chat v0.8.1 `c799051bbd40`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/c799051bbd40ab1e34c660cc580de5ad9733ca61). Both revisions were unchanged.
-- The chigwell comparison was frozen at [v3.5.15 `fee00dd07edc`](https://github.com/chigwell/telegram-mcp/commit/fee00dd07edc79877a2413b1a5c8109e7ede9ed5) and includes 167 PRs after #450. The review identified differences in event snapshots and batch checkpoints, explicit tool allowlists, public-post search and quota checks, message lookup, public links and community reads. It did not establish full behavior parity or add native ports.
-- The separate follow-up through [v3.5.18 `af3bb4ade921`](https://github.com/chigwell/telegram-mcp/compare/fee00dd07edc79877a2413b1a5c8109e7ede9ed5...af3bb4ade921c5a89c3887ce72981054af79e8fd) adds seven commits. [#623](https://github.com/chigwell/telegram-mcp/pull/623) changes successful batch rows; [#615](https://github.com/chigwell/telegram-mcp/pull/615) changes an upstream webhook route with no native counterpart. [#624](https://github.com/chigwell/telegram-mcp/pull/624) adds an eligible-chat spam report, distinct from native anti-spam false-positive reporting. None of these changes is implemented here.
+- The native adapters implement the 14 selected units (U01 through U14) from chigwell through [v3.5.18 `af3bb4ade921`](https://github.com/chigwell/telegram-mcp/commit/af3bb4ade921c5a89c3887ce72981054af79e8fd). They cover exposure and read-status controls, public links, message lookup and formatting, chat snapshots, communities, public-post quotas, transcription errors, rate limits and bulk writes. [#623](https://github.com/chigwell/telegram-mcp/pull/623) keeps deferred errors out of successful batch reads. [#624](https://github.com/chigwell/telegram-mcp/pull/624) adds `report_spam` for eligible chats, separate from reporting a false positive.
+- [#615](https://github.com/chigwell/telegram-mcp/pull/615) concerns a webhook route with no native counterpart. The later [v3.5.19 `227af9d66c24`](https://github.com/chigwell/telegram-mcp/releases/tag/v3.5.19) adds the account's own reactions to engagement results ([#625](https://github.com/chigwell/telegram-mcp/pull/625)), outside this comparison.
 
 ### Upstream sync (2026-12-05, v3.6.2)
 

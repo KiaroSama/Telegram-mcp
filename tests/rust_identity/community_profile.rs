@@ -1,5 +1,144 @@
 use super::common::*;
 use serde_json::json;
+use telegram_mcp::{server::access::AccessPolicy, tools::identity::community_read_with_policy};
+
+#[tokio::test]
+async fn community_summaries_filter_joined_rows_without_changing_the_legacy_list() {
+    let m = Mock::new();
+    let joined = json!({"chats":[
+        {"_":"community","id":"7","access_hash":"70","title":"Readers","username":"readers",
+         "participants_count":42,"creator":true,"date":1,"photo":{"_":"chatPhotoEmpty"}},
+        {"_":"community","id":"8","access_hash":"80","title":"Restricted"}
+    ]});
+    for _ in 0..2 {
+        m.reply("communities.getJoinedCommunities", joined.clone());
+    }
+    assert_eq!(
+        run(&m, "list_my_communities", json!({})).await.unwrap(),
+        joined
+    );
+    let policy = AccessPolicy::parse(Some("-1000000000007")).unwrap();
+    let result = community_read_with_policy(&m, "list_communities", &json!({}), &policy)
+        .await
+        .unwrap();
+    assert_eq!(result["untrusted_content"], true);
+    assert_eq!(result["count"], 1);
+    assert_eq!(result["privacy_skipped"], 1);
+    let row = &result["communities"][0];
+    assert_eq!(row["id"], "-1000000000007");
+    assert_eq!(row["title"], "Readers");
+    assert_eq!(row["username"], "readers");
+    assert_eq!(row["participants_count"], 42);
+    assert_eq!(row["role"], "creator");
+    assert_eq!(row["has_photo"], false);
+    assert!(row.get("access_hash").is_none());
+    assert!(!result.to_string().contains("Restricted"));
+    assert_eq!(m.methods(), ["communities.getJoinedCommunities"; 2]);
+
+    let large = json!({"chats":[{"_":"community","id":"1095183913239","access_hash":"3",
+        "title":"Large","admin_rights":{"_":"chatAdminRights"}}]});
+    m.reply("communities.getJoinedCommunities", large.clone());
+    let result = run(&m, "list_communities", json!({})).await.unwrap();
+    let row = &result["communities"][0];
+    assert_eq!(row["id"], "-1001095183913239");
+    assert_eq!(row["role"], "admin");
+    assert!(row.get("username").is_none());
+    for selector in ["1095183913239", "-2095183913239", "-1001095183913239"] {
+        m.reply("communities.getJoinedCommunities", large.clone());
+        run(&m, "get_community_chats", json!({"community":selector}))
+            .await
+            .unwrap();
+    }
+    assert_eq!(m.sent("channels.getFullChannel").len(), 3);
+}
+
+#[tokio::test]
+async fn participant_community_chats_accept_ids_or_title_and_exclude_the_umbrella() {
+    for selector in [
+        json!(7),
+        json!("-1000000000007"),
+        json!("-1007"),
+        json!("MuNi"),
+    ] {
+        let m = Mock::new();
+        m.reply("communities.getParticipantJoinedChats", json!({
+            "creator_chat_ids":["8"],"joined_chat_ids":[8,9],"chats":[
+                {"_":"community","id":"7","title":"Community"},
+                {"_":"channel","id":"8","title":"News","broadcast":true,"access_hash":"80",
+                 "usernames":[{"active":false,"username":"old"},{"active":true,"username":"news"}]},
+                {"_":"chat","id":"9","title":"Members"},
+                {"_":"channel","id":"10","title":"Restricted"}
+            ]
+        }));
+        let policy = AccessPolicy::parse(Some("-1000000000007,-1000000000008,-9")).unwrap();
+        let args = json!({"community":selector,"include_participant_chats":true});
+        let response = community_read_with_policy(&m, "get_community_chats", &args, &policy)
+            .await
+            .unwrap();
+        let rows = response["chats"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["id"], "-1000000000008");
+        assert_eq!(rows[0]["role_in_community"], "creator");
+        assert_eq!(rows[0]["username"], "news");
+        assert_eq!(rows[1]["id"], "-9");
+        assert_eq!(rows[1]["role_in_community"], "member");
+        assert_eq!(response["privacy_skipped"], 1);
+        assert!(response.get("access_hash").is_none());
+        assert!(!response.to_string().contains("Restricted"));
+        assert_eq!(
+            m.sent("communities.getParticipantJoinedChats")[0]["participant"]["_"],
+            "inputPeerSelf"
+        );
+        assert_eq!(
+            m.methods(),
+            [
+                "communities.getJoinedCommunities",
+                "communities.getParticipantJoinedChats"
+            ]
+        );
+    }
+}
+
+#[tokio::test]
+async fn community_title_reads_refuse_ambiguous_or_restricted_targets_before_fetching() {
+    for selector in ["Club", "Read", "missing"] {
+        let m = Mock::new();
+        m.reply(
+            "communities.getJoinedCommunities",
+            json!({"chats":[
+                {"_":"community","id":"7","title":"Reading Club","access_hash":"70"},
+                {"_":"community","id":"8","title":"Chess Club","access_hash":"80"}
+            ]}),
+        );
+        let policy = AccessPolicy::parse(Some("-1000000000008")).unwrap();
+        let error = community_read_with_policy(
+            &m,
+            "get_community_chats",
+            &json!({"community":selector}),
+            &policy,
+        )
+        .await
+        .unwrap_err();
+        assert!(!error.to_string().contains("-1000000000007"));
+        assert_eq!(m.methods(), ["communities.getJoinedCommunities"]);
+    }
+    let m = Mock::new();
+    assert!(
+        run(&m, "get_community_chats", json!({"community":"  "}))
+            .await
+            .is_err()
+    );
+    assert!(
+        run(
+            &m,
+            "rename_community",
+            json!({"community":"muNi","title":"Changed"})
+        )
+        .await
+        .is_err()
+    );
+    assert!(m.methods().is_empty());
+}
 
 #[tokio::test]
 async fn a_known_community_ban_survives_each_joined_chat_cleanup_failure() {

@@ -16,6 +16,9 @@ mod rights;
 
 use crate::backend::Telegram;
 use anyhow::Result;
+pub use chats::dialog_list_with_policy;
+pub use communities::community_read_with_policy;
+pub(crate) use communities::public_username;
 use serde_json::Value;
 
 pub fn invite_link_qr_in(state: &crate::state::State, args: &Value) -> Result<Value> {
@@ -28,27 +31,16 @@ pub(crate) fn normalize_lookup_query(query: &Value) -> Result<Value> {
     let Some(raw) = query.as_str() else {
         return Ok(query.clone());
     };
-    let trimmed = raw.trim();
-    let lower = trimmed.to_ascii_lowercase();
-    let prefix = crate::permalinks::username_prefixes(None)
-        .into_iter()
-        .find(|prefix| lower.starts_with(prefix));
-    let Some(prefix) = prefix else {
+    if !raw.contains('/') {
         return Ok(query.clone());
-    };
-    let name = trimmed[prefix.len()..]
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or("");
-    anyhow::ensure!(
-        !name.is_empty(),
-        "The public link contains no peer username"
-    );
-    anyhow::ensure!(
-        !name.starts_with('+') && !name.eq_ignore_ascii_case("joinchat"),
-        "This is a private invite link, not a peer username; use import_chat_invite or join_chat_by_link"
-    );
-    Ok(Value::String(name.to_owned()))
+    }
+    crate::permalinks::normalize_public_username(raw, None)
+        .map(Value::String)
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "Expected a public Telegram username link, not a private invite or reserved route"
+            )
+        })
 }
 
 pub const TOOL_NAMES: &[&str] = &[
@@ -123,6 +115,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "leave_chat",
     "list_authorizations",
     "list_chats",
+    "list_communities",
     "list_contacts",
     "list_peer_gifts",
     "list_discussion_candidates",

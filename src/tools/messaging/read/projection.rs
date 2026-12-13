@@ -2,27 +2,34 @@ use crate::{
     args,
     permalinks::{MessagePermalinkTarget, message_permalink},
     sanitize::project_entity_fields,
-    text_fidelity::{DEFAULT_MAX_TEXT_CHARS, ProjectionOptions},
+    text_fidelity::{ProjectionOptions, READ_MESSAGE_MAX_CHARS},
 };
 use serde_json::Value;
 use std::collections::HashMap;
 
 pub(super) fn text(value: &mut Value) {
+    if let Some(duration) = super::note_duration(value) {
+        value["duration"] = duration.into();
+    }
     match value {
         Value::Object(fields) => {
-            for (text, entities) in [
-                ("message", "entities"),
-                ("quote_text", "quote_entities"),
-                ("text", "entities"),
-            ] {
-                if text != "text" || fields.contains_key(entities) {
-                    let options = ProjectionOptions {
-                        max_chars: Some(DEFAULT_MAX_TEXT_CHARS),
-                        ..ProjectionOptions::fidelity()
-                    };
-                    project_entity_fields(fields, text, entities, options, None);
-                }
+            let options = ProjectionOptions {
+                max_chars: Some(READ_MESSAGE_MAX_CHARS),
+                ..ProjectionOptions::fidelity()
+            };
+            let primary = if fields.get("message").is_some_and(Value::is_string) {
+                "message"
+            } else {
+                "text"
+            };
+            project_entity_fields(fields, primary, "entities", options, None);
+            project_entity_fields(fields, "quote_text", "quote_entities", options, None);
+            if primary == "message"
+                && let Some(Value::String(text)) = fields.get_mut("text")
+            {
+                *text = crate::text_fidelity::project_text(Some(text), &[], options).text;
             }
+            crate::sanitize::project_media_fields(fields);
             for child in fields
                 .values_mut()
                 .filter(|v| v.is_object() || v.is_array())

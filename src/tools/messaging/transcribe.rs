@@ -241,7 +241,8 @@ async fn native(api: &dyn Telegram, peer: &Value, mid: i64) -> Result<Value> {
                 "messages.transcribeAudio",
                 json!({"peer":peer,"msg_id":mid}),
             )
-            .await?;
+            .await
+            .map_err(crate::server::request_context::transcription_error)?;
         if !result["pending"].as_bool().unwrap_or(false) {
             let text = result["text"]
                 .as_str()
