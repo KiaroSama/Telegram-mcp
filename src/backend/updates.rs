@@ -326,10 +326,11 @@ fn should_retire_connection(error: &InvocationError) -> bool {
     }
 }
 
+#[cfg(test)]
 fn error_kind(error: &InvocationError) -> (&'static str, i32, &'static str) {
     let kind = match error {
         InvocationError::Rpc(rpc) => {
-            // RPC names come from the wire. Only log known constants, never arbitrary text.
+            // RPC names come from the wire. Only return known constants.
             let name = [
                 "CHANNEL_INVALID",
                 "CHANNEL_PRIVATE",
@@ -405,29 +406,26 @@ async fn read_batch(
                 Err(error) => error,
             },
         };
-        let (kind, rpc_code, rpc_name) = error_kind(&error);
-        let retire = should_retire_connection(&error) || session.check_health().is_err();
-        let Some(delay) = retry_delay(&error, failures).filter(|_| !retire) else {
-            tracing::warn!(
-                kind,
-                rpc_code,
-                rpc_name,
-                retire,
-                "Telegram update stream stopped"
-            );
-            return Err(if retire {
-                StreamStop::Retire
-            } else {
-                StreamStop::UpdatesOnly
-            });
+        if should_retire_connection(&error) || session.check_health().is_err() {
+            tracing::warn!("Telegram update stream stopped; its account connection is retired");
+            return Err(StreamStop::Retire);
+        }
+        let Some(delay) = retry_delay(&error, failures) else {
+            match error {
+                InvocationError::Deserialize(_) => tracing::warn!(
+                    "Telegram update stream stopped on decode error; account connection remains active"
+                ),
+                InvocationError::Rpc(_) => tracing::warn!(
+                    "Telegram update stream stopped on non-auth RPC error; account connection remains active"
+                ),
+                _ => tracing::warn!(
+                    "Telegram update stream stopped without retiring account connection"
+                ),
+            }
+            return Err(StreamStop::UpdatesOnly);
         };
         failures = failures.saturating_add(1);
-        tracing::warn!(
-            kind,
-            rpc_code,
-            rpc_name,
-            "Telegram update read failed temporarily; retry is scheduled"
-        );
+        tracing::warn!("Telegram update read failed temporarily; retry is scheduled");
         tokio::select! {
             biased;
             _ = session.wait_for_write_uncertainty() => return Err(StreamStop::Retire),

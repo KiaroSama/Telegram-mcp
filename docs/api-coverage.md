@@ -21,8 +21,9 @@ requests against the TL schema. The pinned grammers sender
 requests missed updates on the existing account pool after a home-DC disconnect.
 If a non-retryable channel or decoding error stops the update stream, ordinary RPCs
 can still use the connection. Updates resume on the next connection. Session and
-transport failures still retire the pool. Warnings identify the error kind, RPC code
-and recognized RPC name without logging message text.
+transport failures still retire the pool. Fixed warning messages distinguish retries,
+connection retirement, and decode or non-auth RPC errors. They omit RPC codes,
+RPC names and message text.
 `transcribe_audio` uses an allowed local file and returns Whisper segment times in
 seconds. It has no hosted-engine or Telegram fallback.
 
@@ -89,7 +90,7 @@ claim those checks ran.
 
 - Keep [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) on Layer 234 and [Grammers Secret Chat v0.8.1 `c799051bbd40`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/c799051bbd40ab1e34c660cc580de5ad9733ca61). Both revisions were unchanged.
 - The native adapters implement the 14 selected units (U01 through U14) from chigwell through [v3.5.18 `af3bb4ade921`](https://github.com/chigwell/telegram-mcp/commit/af3bb4ade921c5a89c3887ce72981054af79e8fd). They cover exposure and read-status controls, public links, message lookup and formatting, chat snapshots, communities, public-post quotas, transcription errors, rate limits and bulk writes. [#623](https://github.com/chigwell/telegram-mcp/pull/623) keeps deferred errors out of successful batch reads. [#624](https://github.com/chigwell/telegram-mcp/pull/624) adds `report_spam` for eligible chats, separate from reporting a false positive.
-- [#615](https://github.com/chigwell/telegram-mcp/pull/615) concerns a webhook route with no native counterpart. The later [v3.5.19 `227af9d66c24`](https://github.com/chigwell/telegram-mcp/releases/tag/v3.5.19) adds the account's own reactions to engagement results ([#625](https://github.com/chigwell/telegram-mcp/pull/625)), outside this comparison.
+- [#615](https://github.com/chigwell/telegram-mcp/pull/615) concerns a webhook route with no native counterpart. The later [v3.5.19 `227af9d66c24`](https://github.com/chigwell/telegram-mcp/releases/tag/v3.5.19) adds the account's own reactions to engagement results ([#625](https://github.com/chigwell/telegram-mcp/pull/625)), outside this comparison. [v3.5.20 `47d4491bcc20`](https://github.com/chigwell/telegram-mcp/commit/47d4491bcc20b65b20708db7ac67a20710ca6514) adds caption removal and scheduled forwarding ([#617](https://github.com/chigwell/telegram-mcp/pull/617)). The native adapter already maps `drop_captions` and `when` to those Telegram fields.
 
 ### Upstream sync (2026-12-05, v3.6.2)
 

@@ -86,6 +86,8 @@ async fn disconnected_native_refuses_recovery_after_an_indeterminate_session_com
         drop(updates);
         let native = Native(Arc::new(Inner {
             client: Client::new(handle.clone()),
+            floodgate: floodgate::Floodgate::default(),
+            usernames: peers::UsernameCache::default(),
             handle,
             session: Arc::clone(&session),
             state,

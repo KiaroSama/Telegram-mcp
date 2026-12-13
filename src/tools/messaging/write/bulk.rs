@@ -70,14 +70,9 @@ struct Progress {
 
 impl Drop for Progress {
     fn drop(&mut self) {
-        // A dropped future cannot return an error to its caller. Keep counts, never message IDs.
+        // A dropped future cannot return an error to its caller.
         if self.submitted != self.acknowledged {
-            tracing::warn!(
-                submitted_ids = self.submitted,
-                acknowledged_ids = self.acknowledged,
-                pts_count = self.pts_count,
-                "Telegram batch stopped with an unconfirmed request"
-            );
+            tracing::warn!("Telegram batch stopped with an unconfirmed request");
         }
     }
 }
