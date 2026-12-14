@@ -39,7 +39,7 @@ grammers-secret-chat = { git = "https://github.com/KiaroSama/Grammers-Secret-Cha
 sha1 = "0.11"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 hmac = "0.13"
-jiff = { version = "=1.1.0", default-features = false, features = ["std", "tz-system"] }
+jiff = { version = "=1.1.1", default-features = false, features = ["std", "tz-system"] }
 libc = "0.2"
 libloading = "0.9"
 md5 = "0.8"
@@ -49,7 +49,7 @@ lopdf = { version = "0.48", default-features = false }
 rand = "0.10"
 regex = "1"
 reqwest = { version = "0.13", features = ["json", "query", "multipart"] }
-rustls = { version = "=0.23.48", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
 rustls-platform-verifier = "=0.7.1"
 rmcp = { version = "3.12.1", default-features = false, features = ["base64", "client", "elicitation", "macros", "server", "transport-io", "transport-streamable-http-client-reqwest", "transport-streamable-http-server"] }
 roxmltree = "0.21"
