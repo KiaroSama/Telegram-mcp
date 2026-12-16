@@ -293,7 +293,7 @@ fn service_args<'a>(root: &Path, image: &Path, args: &'a [OsString]) -> Option<&
     let args = args.get(1..)?;
     match name.as_str() {
         "pwsh.exe" | "powershell.exe" => launcher_args(root, args),
-        "telegram-mcp.exe" | "telegram-mcp" => {
+        "numera-telegram-mcp.exe" | "numera-telegram-mcp" => {
             let command = match args.first()? {
                 arg if arg == "--config" => args.get(2),
                 arg if arg.as_encoded_bytes().starts_with(b"--config=") => args.get(1),
@@ -328,8 +328,8 @@ fn owned_processes(root: &Path, terminate: bool) -> Result<Vec<OwnedProcess>> {
     for process in &processes {
         if protected.contains(&process.pid)
             || !matches!(
-                process.name.as_str(),
-                "telegram-mcp" | "telegram-mcp.exe" | "pwsh.exe" | "powershell.exe"
+                process.name.to_ascii_lowercase().as_str(),
+                "numera-telegram-mcp" | "numera-telegram-mcp.exe" | "pwsh.exe" | "powershell.exe"
             )
         {
             continue;
@@ -486,7 +486,7 @@ pub(in crate::account_manager::interactive) fn start(
         .arg(env_file)
         .current_dir(root)
         .env("MCP_TRANSPORT", "http")
-        .env("TELEGRAM_MCP_BINARY", std::env::current_exe()?)
+        .env("NUMERA_TELEGRAM_MCP_BINARY", std::env::current_exe()?)
         .creation_flags(CREATE_NEW_CONSOLE)
         .show_window(0)
         .spawn()
@@ -503,7 +503,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let shell = Path::new(r"C:\pwsh.exe");
-        let native = root.join(r"target\release\telegram-mcp.exe");
+        let native = root.join(r"target\release\Numera-Telegram-mcp.exe");
         std::fs::create_dir_all(native.parent().unwrap()).unwrap();
         std::fs::write(&native, b"").unwrap();
         let launcher_path = root.join("start-mcp.ps1");
@@ -549,27 +549,43 @@ mod tests {
             shell,
             &["pwsh", "-File", r"C:\foreign\start-mcp.ps1", launcher]
         ));
-        assert_eq!(inspect(&native, &["telegram-mcp", "serve"]), Some(None));
         assert_eq!(
-            inspect(&native, &["telegram-mcp", "--config", config, "serve"]),
+            inspect(&native, &["Numera-Telegram-mcp", "serve"]),
+            Some(None)
+        );
+        assert_eq!(
+            inspect(
+                &native,
+                &["Numera-Telegram-mcp", "--config", config, "serve"]
+            ),
             expected
         );
         assert_eq!(
             inspect(
                 &native,
-                &["telegram-mcp", "serve", &format!("--config={config}")]
+                &[
+                    "Numera-Telegram-mcp",
+                    "serve",
+                    &format!("--config={config}")
+                ]
             ),
             expected
         );
-        assert!(!matches(&native, &["telegram-mcp", "login", "serve"]));
         assert!(!matches(
             &native,
-            &["telegram-mcp", "--config", config, "login"]
+            &["Numera-Telegram-mcp", "login", "serve"]
         ));
-        assert!(!matches(&native, &["telegram-mcp", "session-health"]));
         assert!(!matches(
-            Path::new(r"C:\foreign\telegram-mcp.exe"),
-            &["telegram-mcp", "serve"]
+            &native,
+            &["Numera-Telegram-mcp", "--config", config, "login"]
+        ));
+        assert!(!matches(
+            &native,
+            &["Numera-Telegram-mcp", "session-health"]
+        ));
+        assert!(!matches(
+            Path::new(r"C:\foreign\Numera-Telegram-mcp.exe"),
+            &["Numera-Telegram-mcp", "serve"]
         ));
         // Deleting the launcher fails closed rather than matching via string fallback.
         std::fs::remove_file(&launcher_path).unwrap();

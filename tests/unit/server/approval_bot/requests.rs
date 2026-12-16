@@ -457,7 +457,7 @@ async fn all_deliveries_failing_preserves_terminal_response_and_redacts_token() 
     assert_eq!(
         result["human_action"],
         format!(
-            "Run telegram-mcp approve {fingerprint} in your terminal, then repeat the exact operation."
+            "Run Numera-Telegram-mcp approve {fingerprint} in your terminal, then repeat the exact operation."
         )
     );
     assert_eq!(f.calls("channels.deleteMessages"), 0);

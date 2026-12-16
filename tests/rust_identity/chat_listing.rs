@@ -260,8 +260,9 @@ async fn dialog_snapshots_are_opt_in_text_free_and_match_the_dated_peer_top() {
         forum["messages"][3]["reply_to"] = json!({"forum_topic":true,"reply_to_msg_id":9});
         for (scope, visible) in [("-1000000000007:9", true), ("-1000000000007:8", false)] {
             m.reply("messages.getDialogs", forum.clone());
-            let policy = telegram_mcp::server::access::AccessPolicy::parse(Some(scope)).unwrap();
-            let response = telegram_mcp::tools::identity::dialog_list_with_policy(
+            let policy =
+                numera_telegram_mcp::server::access::AccessPolicy::parse(Some(scope)).unwrap();
+            let response = numera_telegram_mcp::tools::identity::dialog_list_with_policy(
                 &m,
                 name,
                 &json!({"include_last_message":true}),

@@ -1,17 +1,21 @@
 [package]
-name = "telegram-mcp"
-version = "3.7.1"
+name = "numera-telegram-mcp"
+version = "3.8.0"
 edition = "2024"
 rust-version = "1.100.1"
-description = "Native Rust Telegram MCP server powered by grammers"
+description = "Native Rust Numera Telegram mcp server powered by grammers"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/KiaroSama/Telegram-mcp"
+repository = "https://github.com/KiaroSama/Numera-Telegram-mcp"
 publish = false
-default-run = "telegram-mcp"
+default-run = "Numera-Telegram-mcp"
 autobins = false
 
+[lib]
+name = "numera_telegram_mcp"
+path = "src/lib.rs"
+
 [[bin]]
-name = "telegram-mcp"
+name = "Numera-Telegram-mcp"
 path = "src/main.rs"
 
 [[bin]]
@@ -30,12 +34,12 @@ clap = { version = "4", features = ["derive", "env"] }
 fs2 = "0.4"
 flate2 = "1"
 futures-util = "0.3"
-grammers-client = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "c799051bbd40ab1e34c660cc580de5ad9733ca61", features = ["markdown", "html", "proxy"] }
-grammers-mtsender = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "c799051bbd40ab1e34c660cc580de5ad9733ca61", features = ["proxy"] }
+grammers-client = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "1423c09dc062a3856a38984cf2dc7fe2132b3569", features = ["markdown", "html", "proxy"] }
+grammers-mtsender = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "1423c09dc062a3856a38984cf2dc7fe2132b3569", features = ["proxy"] }
 grammers-mtproto = { git = "https://codeberg.org/Lonami/grammers.git", rev = "11e13a989a754f9cf01a798480a2e20ce9e5b1fd" }
-grammers-session = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "c799051bbd40ab1e34c660cc580de5ad9733ca61", default-features = false }
+grammers-session = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "1423c09dc062a3856a38984cf2dc7fe2132b3569", default-features = false }
 grammers-tl-types = { git = "https://codeberg.org/Lonami/grammers.git", rev = "11e13a989a754f9cf01a798480a2e20ce9e5b1fd" }
-grammers-secret-chat = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "c799051bbd40ab1e34c660cc580de5ad9733ca61", default-features = false }
+grammers-secret-chat = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "1423c09dc062a3856a38984cf2dc7fe2132b3569", default-features = false }
 sha1 = "0.11"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 hmac = "0.13"

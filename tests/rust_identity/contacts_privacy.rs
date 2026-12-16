@@ -3,7 +3,7 @@ use serde_json::json;
 
 #[tokio::test]
 async fn contact_chat_results_require_whole_chats_and_proven_aliases() {
-    use telegram_mcp::server::access::AccessPolicy;
+    use numera_telegram_mcp::server::access::AccessPolicy;
     let api = Mock::new();
     api.set_peer(
         "@shared",

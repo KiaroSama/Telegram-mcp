@@ -1,6 +1,6 @@
+use numera_telegram_mcp::tools::visual::{frames, images, lottie};
 use serde_json::{Value, json};
 use std::io::{Cursor, Write};
-use telegram_mcp::tools::visual::{frames, images, lottie};
 #[path = "rust_visual_frames/extra.rs"]
 mod extra;
 

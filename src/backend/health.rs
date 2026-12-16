@@ -286,7 +286,7 @@ pub(crate) async fn probe_session_health(
         return status("network");
     };
     let mut connection = ConnectionParams {
-        app_version: format!("telegram-mcp/{}", env!("CARGO_PKG_VERSION")),
+        app_version: format!("Numera-Telegram-mcp/{}", env!("CARGO_PKG_VERSION")),
         retry_policy: Box::new(NoRetries),
         ..Default::default()
     };

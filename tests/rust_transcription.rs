@@ -1,6 +1,13 @@
 //! Native transcription protocol, cache, privacy and provider-boundary tests.
 use anyhow::{Result, bail};
 use async_trait::async_trait;
+use numera_telegram_mcp::{
+    backend::Telegram,
+    tools::messaging::{
+        self,
+        transcribe::{self, Settings},
+    },
+};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -8,13 +15,6 @@ use std::{
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
-    },
-};
-use telegram_mcp::{
-    backend::Telegram,
-    tools::messaging::{
-        self,
-        transcribe::{self, Settings},
     },
 };
 
@@ -57,7 +57,7 @@ impl Api {
 #[async_trait]
 impl Telegram for Api {
     async fn invoke(&self, method: &str, params: Value) -> Result<Value> {
-        telegram_mcp::tl::Schema::global().encode_call(method, &params)?;
+        numera_telegram_mcp::tl::Schema::global().encode_call(method, &params)?;
         self.calls.lock().unwrap().push((method.into(), params));
         match method {
             "messages.getMessages" => Ok(

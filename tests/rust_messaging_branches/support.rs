@@ -1,12 +1,12 @@
 use anyhow::{Result, ensure};
 use async_trait::async_trait;
+use numera_telegram_mcp::backend::Telegram;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
     path::Path,
     sync::Mutex,
 };
-use telegram_mcp::backend::Telegram;
 pub struct Api {
     pub responses: Mutex<VecDeque<(&'static str, Result<Value>)>>,
     pub calls: Mutex<Vec<(String, Value)>>,
@@ -54,7 +54,7 @@ impl Api {
 #[async_trait]
 impl Telegram for Api {
     async fn invoke(&self, name: &str, args: Value) -> Result<Value> {
-        telegram_mcp::tl::Schema::global().encode_call(name, &args)?;
+        numera_telegram_mcp::tl::Schema::global().encode_call(name, &args)?;
         self.calls.lock().unwrap().push((name.to_owned(), args));
         let (expected, value) = self
             .responses
@@ -85,7 +85,7 @@ impl Telegram for Api {
     }
 }
 pub async fn run(api: &Api, name: &str, args: Value) -> Result<Value> {
-    telegram_mcp::tools::messaging::call(api, name, &args)
+    numera_telegram_mcp::tools::messaging::call(api, name, &args)
         .await
         .expect("Missing native tool handler")
 }

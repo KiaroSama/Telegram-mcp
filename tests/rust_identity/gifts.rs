@@ -1,6 +1,6 @@
 use super::common::{Mock, run};
+use numera_telegram_mcp::server::access::AccessPolicy;
 use serde_json::{Value, json};
-use telegram_mcp::server::access::AccessPolicy;
 
 const GIFTS: &str = "payments.getSavedStarGifts";
 const COLLECTIONS: &str = "payments.getStarGiftCollections";

@@ -2,12 +2,12 @@ use super::support::*;
 use anyhow::{Result, ensure};
 use base64::Engine;
 use hmac::{Hmac, KeyInit, Mac};
-use sha2::Sha256;
-use std::net::Ipv4Addr;
-use telegram_mcp::proxy::{
+use numera_telegram_mcp::proxy::{
     self,
     mtproxy::{self, Obfuscation, Secret, faketls::Codec},
 };
+use sha2::Sha256;
+use std::net::Ipv4Addr;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},

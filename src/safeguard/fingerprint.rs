@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 
 pub fn request_fingerprint(tool: &str, args: &Value) -> Result<String> {
     let mut hash = Sha256::new();
-    hash.update(b"telegram-mcp-approval-v1\0");
+    hash.update(b"numera-telegram-mcp-approval-v1\0");
     hash.update(tool.as_bytes());
     hash.update(b"\0");
     hash.update(serde_json::to_vec(&canonical(args))?);

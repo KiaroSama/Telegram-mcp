@@ -17,7 +17,7 @@ pub fn package(source: &Path, output: &Path, client: &str) -> Result<()> {
             .context("Plugin manifest is missing")?,
     )?;
     ensure!(
-        manifest["name"].as_str() == Some("telegram-operator"),
+        manifest["name"].as_str() == Some("numera-telegram-operator"),
         "Unexpected plugin identity"
     );
     if client == "antigravity" {
@@ -27,7 +27,7 @@ pub fn package(source: &Path, output: &Path, client: &str) -> Result<()> {
                 .context("Antigravity manifest is missing")?,
         )?;
         ensure!(
-            manifest["name"].as_str() == Some("telegram-operator"),
+            manifest["name"].as_str() == Some("numera-telegram-operator"),
             "Unexpected Antigravity plugin identity"
         );
         // The published Antigravity v1 schema does not recognize category.
@@ -73,7 +73,7 @@ pub fn package(source: &Path, output: &Path, client: &str) -> Result<()> {
             .last_modified_time(date)
             .unix_permissions(0o644);
         for (name, bytes) in payload {
-            archive.start_file(format!("telegram-operator/{name}"), options)?;
+            archive.start_file(format!("numera-telegram-operator/{name}"), options)?;
             archive.write_all(&bytes)?;
         }
         archive.finish()?.sync_all()?;

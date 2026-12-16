@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 #[derive(Args)]
 pub struct Cli {
-    #[arg(long, global = true, env = "TELEGRAM_MCP_URL")]
+    #[arg(long, global = true, env = "NUMERA_TELEGRAM_MCP_URL")]
     pub url: Option<String>,
     #[arg(long, global = true)]
     pub account: Option<String>,

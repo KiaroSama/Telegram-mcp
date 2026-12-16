@@ -122,7 +122,7 @@ fn private_open(path: &std::path::Path) -> io::Result<File> {
 }
 
 pub fn initialize() -> Result<()> {
-    if std::env::var_os("TELEGRAM_MCP_LOG_FILE").is_some_and(|value| {
+    if std::env::var_os("NUMERA_TELEGRAM_MCP_LOG_FILE").is_some_and(|value| {
         value.is_empty()
             || value
                 .to_str()
@@ -130,14 +130,14 @@ pub fn initialize() -> Result<()> {
     }) {
         tracing_subscriber::fmt()
             .with_ansi(false)
-            .with_env_filter("off,telegram_mcp=info,operator_plugin=info")
+            .with_env_filter("off,numera_telegram_mcp=info,operator_plugin=info")
             .with_writer(std::io::stderr)
             .try_init()
             .map_err(|_| anyhow::anyhow!("Runtime logging could not be initialized"))?;
         return Ok(());
     }
     let state = crate::state::State::global()?;
-    let path = std::env::var_os("TELEGRAM_MCP_LOG_FILE")
+    let path = std::env::var_os("NUMERA_TELEGRAM_MCP_LOG_FILE")
         .map(PathBuf::from)
         .unwrap_or_else(|| state.root().join("mcp.log"));
     if !path.starts_with(state.root()) {
@@ -156,7 +156,7 @@ pub fn initialize() -> Result<()> {
     {
         bail!("Runtime log must be a regular file");
     }
-    let max = std::env::var("TELEGRAM_MCP_LOG_MAX_BYTES")
+    let max = std::env::var("NUMERA_TELEGRAM_MCP_LOG_MAX_BYTES")
         .ok()
         .map(|s| s.parse::<u64>())
         .transpose()
@@ -175,7 +175,7 @@ pub fn initialize() -> Result<()> {
     })));
     tracing_subscriber::fmt()
         .with_ansi(false)
-        .with_env_filter("off,telegram_mcp=info,operator_plugin=info")
+        .with_env_filter("off,numera_telegram_mcp=info,operator_plugin=info")
         .with_writer(writer)
         .try_init()
         .map_err(|_| anyhow::anyhow!("Runtime logging could not be initialized"))?;

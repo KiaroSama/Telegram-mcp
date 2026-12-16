@@ -345,7 +345,11 @@ pub(crate) fn tool_paths<'a>(
             "file_path",
             if matches!(
                 tool,
-                "download_media" | "download_rich_media" | "save_disappearing_media"
+                "download_media"
+                    | "download_rich_media"
+                    | "save_disappearing_media"
+                    | "download_user_saved_music"
+                    | "buy_paid_media"
             ) {
                 Write
             } else {

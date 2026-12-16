@@ -1,5 +1,5 @@
+use numera_telegram_mcp::tools::messaging::helpers;
 use serde_json::{Value, json};
-use telegram_mcp::tools::messaging::helpers;
 fn bold(offset: i64, length: i64) -> Value {
     json!({"type":"bold","offset":offset,"length":length})
 }
@@ -87,7 +87,8 @@ fn entity_display_text_is_not_a_wire_field() {
 }
 #[test]
 fn ordinary_markdown_preserves_astral_offsets() {
-    let (text, e) = telegram_mcp::backend::parse_text("😀 **hello**", Some("markdown")).unwrap();
+    let (text, e) =
+        numera_telegram_mcp::backend::parse_text("😀 **hello**", Some("markdown")).unwrap();
     assert_eq!(text, "😀 hello");
     assert_eq!(e[0]["offset"], 3);
     assert_eq!(e[0]["length"], 5);
@@ -95,7 +96,8 @@ fn ordinary_markdown_preserves_astral_offsets() {
 #[test]
 fn ordinary_html_preserves_entities() {
     let (text, e) =
-        telegram_mcp::backend::parse_text("<b>hello</b> &amp; <i>world</i>", Some("html")).unwrap();
+        numera_telegram_mcp::backend::parse_text("<b>hello</b> &amp; <i>world</i>", Some("html"))
+            .unwrap();
     assert_eq!(text, "hello & world");
     assert_eq!(e.len(), 2);
 }
@@ -129,7 +131,7 @@ fn scheduling_understands_timezone_offset() {
 }
 #[test]
 fn media_location_retains_the_documents_datacenter() {
-    let location=telegram_mcp::tools::messaging::media::download_location(&json!({"_":"messageMediaDocument","document":{"_":"document","id":"9007199254740995","access_hash":"919191919191919191","file_reference":[1,2],"dc_id":4,"size":10}})).unwrap();
+    let location=numera_telegram_mcp::tools::messaging::media::download_location(&json!({"_":"messageMediaDocument","document":{"_":"document","id":"9007199254740995","access_hash":"919191919191919191","file_reference":[1,2],"dc_id":4,"size":10}})).unwrap();
     assert_eq!(location["_"], "inputDocumentFileLocation");
     assert_eq!(location["id"], "9007199254740995");
     assert_eq!(location["_dc_id"], 4);
@@ -137,14 +139,14 @@ fn media_location_retains_the_documents_datacenter() {
 }
 #[test]
 fn photo_location_selects_the_largest_size_reference() {
-    let location=telegram_mcp::tools::messaging::media::download_location(&json!({"_":"photo","id":"9","access_hash":"13","file_reference":[],"dc_id":2,"sizes":[{"type":"s"},{"type":"x"}]})).unwrap();
+    let location=numera_telegram_mcp::tools::messaging::media::download_location(&json!({"_":"photo","id":"9","access_hash":"13","file_reference":[],"dc_id":2,"sizes":[{"type":"s"},{"type":"x"}]})).unwrap();
     assert_eq!(location["_"], "inputPhotoFileLocation");
     assert_eq!(location["thumb_size"], "x");
 }
 #[test]
 fn media_without_a_retrievable_reference_is_refused() {
     assert!(
-        telegram_mcp::tools::messaging::media::download_location(
+        numera_telegram_mcp::tools::messaging::media::download_location(
             &json!({"_":"messageMediaUnsupported"})
         )
         .is_err()
@@ -153,7 +155,7 @@ fn media_without_a_retrievable_reference_is_refused() {
 #[test]
 fn file_size_reads_decimal_64_bit_sizes_without_float_rounding() {
     assert_eq!(
-        telegram_mcp::tools::messaging::media::downloads::declared_size(
+        numera_telegram_mcp::tools::messaging::media::downloads::declared_size(
             &json!({"document":{"size":"9007199254740995"}})
         ),
         Some(9007199254740995)
@@ -162,7 +164,7 @@ fn file_size_reads_decimal_64_bit_sizes_without_float_rounding() {
 #[test]
 fn photo_progressive_sizes_contribute_the_largest_declared_budget() {
     assert_eq!(
-        telegram_mcp::tools::messaging::media::downloads::declared_size(
+        numera_telegram_mcp::tools::messaging::media::downloads::declared_size(
             &json!({"photo":{"sizes":[{"sizes":[10,30,90]},{"size":50}]}})
         ),
         Some(90)
@@ -174,7 +176,7 @@ fn static_preview_returns_real_encoded_image_content() {
     image::DynamicImage::new_rgb8(8, 4)
         .write_to(&mut bytes, image::ImageFormat::Png)
         .unwrap();
-    let preview = telegram_mcp::tools::messaging::media::previews::image_content(
+    let preview = numera_telegram_mcp::tools::messaging::media::previews::image_content(
         &bytes.into_inner(),
         256,
         json!({}),
@@ -190,7 +192,7 @@ fn static_preview_returns_real_encoded_image_content() {
 }
 #[test]
 fn stripped_thumbnail_is_reconstructed_with_real_jpeg_header() {
-    let bytes = telegram_mcp::tools::messaging::media::previews::inline_thumbnail(
+    let bytes = numera_telegram_mcp::tools::messaging::media::previews::inline_thumbnail(
         &json!({"_":"photoStrippedSize","type":"i","bytes":[1,3,4,77,88]}),
     )
     .unwrap();
@@ -202,7 +204,7 @@ fn stripped_thumbnail_is_reconstructed_with_real_jpeg_header() {
 #[test]
 fn invalid_stripped_thumbnail_is_refused() {
     assert!(
-        telegram_mcp::tools::messaging::media::previews::inline_thumbnail(
+        numera_telegram_mcp::tools::messaging::media::previews::inline_thumbnail(
             &json!({"_":"photoStrippedSize","type":"i","bytes":[9,3,4]})
         )
         .is_err()
@@ -228,9 +230,10 @@ fn download_destination_rejects_tilde_expansion_but_allows_windows_short_names()
     let short_dir = temp.path().join("RUNNER~1").join("out");
     std::fs::create_dir_all(&short_dir).unwrap();
     let state =
-        telegram_mcp::state::State::at(temp.path().join("state"), vec![short_dir.clone()]).unwrap();
+        numera_telegram_mcp::state::State::at(temp.path().join("state"), vec![short_dir.clone()])
+            .unwrap();
 
-    let tilde_err = telegram_mcp::tools::messaging::media::downloads::destination_in(
+    let tilde_err = numera_telegram_mcp::tools::messaging::media::downloads::destination_in(
         &state,
         Some("~/secret.bin"),
         &json!({}),
@@ -240,7 +243,7 @@ fn download_destination_rejects_tilde_expansion_but_allows_windows_short_names()
     assert!(tilde_err.to_string().to_lowercase().contains("tilde"));
 
     let nested_tilde = short_dir.join("~secret.bin");
-    let nested_err = telegram_mcp::tools::messaging::media::downloads::destination_in(
+    let nested_err = numera_telegram_mcp::tools::messaging::media::downloads::destination_in(
         &state,
         Some(&nested_tilde.to_string_lossy()),
         &json!({}),
@@ -254,7 +257,7 @@ fn download_destination_rejects_tilde_expansion_but_allows_windows_short_names()
     );
 
     let short_dest = short_dir.join("fixture.bin");
-    let resolved = telegram_mcp::tools::messaging::media::downloads::destination_in(
+    let resolved = numera_telegram_mcp::tools::messaging::media::downloads::destination_in(
         &state,
         Some(&short_dest.to_string_lossy()),
         &json!({}),

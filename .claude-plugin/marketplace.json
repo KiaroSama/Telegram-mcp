@@ -1,19 +1,19 @@
 {
   "$schema": "https://code.claude.com/schemas/marketplace.json",
-  "name": "telegram-operator-local",
+  "name": "numera-telegram-operator-local",
   "owner": {
     "name": "KiaroSama"
   },
   "metadata": {
-    "description": "Local Telegram operator workflow catalog",
-    "version": "3.7.1"
+    "description": "Local Numera Telegram operator workflow catalog",
+    "version": "3.8.0"
   },
   "plugins": [
     {
-      "name": "telegram-operator",
+      "name": "numera-telegram-operator",
       "source": "./",
       "description": "Authorized Telegram reconstruction, bot cloning, migration, backup, access review and formatting workflows.",
-      "version": "3.7.1"
+      "version": "3.8.0"
     }
   ]
 }

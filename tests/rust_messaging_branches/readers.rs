@@ -85,14 +85,14 @@ async fn message_reads_only_link_channel_messages_when_usernames_overlap() {
         result["messages"][1]["permalink"],
         format!(
             "https://{}/channel_name/10",
-            telegram_mcp::permalinks::link_domain()
+            numera_telegram_mcp::permalinks::link_domain()
         )
     );
 }
 
 #[tokio::test]
 async fn disappearing_listing_requires_a_positive_decoded_media_ttl() {
-    let schema = telegram_mcp::tl::Schema::global();
+    let schema = numera_telegram_mcp::tl::Schema::global();
     let mut rows = Vec::new();
     for (id, media) in [
         (
@@ -146,7 +146,7 @@ struct DelayedApi {
     self_delay: u64,
 }
 #[async_trait::async_trait]
-impl telegram_mcp::backend::Telegram for DelayedApi {
+impl numera_telegram_mcp::backend::Telegram for DelayedApi {
     async fn invoke(&self, method: &str, args: Value) -> anyhow::Result<Value> {
         let delay = match method {
             "messages.searchGlobal" => self.search_delay,
@@ -174,11 +174,14 @@ async fn global_cursor_timeout_preserves_fetched_page_within_search_budget() {
         self_delay: 0,
     };
     let started = tokio::time::Instant::now();
-    let result =
-        telegram_mcp::tools::messaging::call(&api, "search_global", &json!({"query":"needle"}))
-            .await
-            .unwrap()
-            .unwrap();
+    let result = numera_telegram_mcp::tools::messaging::call(
+        &api,
+        "search_global",
+        &json!({"query":"needle"}),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     assert_eq!(
         tokio::time::Instant::now() - started,
         std::time::Duration::from_secs(30)
@@ -204,7 +207,7 @@ async fn legacy_global_cursor_timeout_keeps_fetched_batch_separate_from_requeste
         cursor_delay: 40,
         self_delay: 0,
     };
-    let result = telegram_mcp::tools::messaging::call(
+    let result = numera_telegram_mcp::tools::messaging::call(
         &api,
         "search_global",
         &json!({"query":"needle","page":2,"page_size":1}),
@@ -699,7 +702,7 @@ async fn sender_media_self_identity_timeout_keeps_prior_matches_within_scan_budg
         self_delay: 40,
     };
     let started = tokio::time::Instant::now();
-    let result = telegram_mcp::tools::messaging::call(
+    let result = numera_telegram_mcp::tools::messaging::call(
         &api,
         "search_messages",
         &json!({"chat_id":8,"from_user":7,"media_type":"photos","query":"","limit":10}),

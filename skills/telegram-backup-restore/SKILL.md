@@ -1,7 +1,7 @@
 ---
 name: telegram-backup-restore
 description: Create and verify authorized Telegram content backups and rehearse restoration with explicit fidelity limits. Use for chat exports, media integrity checks, backup validation or recovery rehearsal, not exporting login credentials or claiming content archives restore secret-chat protocol state.
-compatibility: Requires Telegram-mcp, approved private storage and explicit export choices; restoration needs an authorized target.
+compatibility: Requires Numera-Telegram-mcp, approved private storage and explicit export choices; restoration needs an authorized target.
 ---
 
 # Verify retained content and restoration separately

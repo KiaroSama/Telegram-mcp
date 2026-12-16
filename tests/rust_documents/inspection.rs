@@ -2,9 +2,9 @@ use anyhow::{Result, bail};
 use async_trait::async_trait;
 use base64::Engine;
 use image::{DynamicImage, ImageFormat};
+use numera_telegram_mcp::{backend::Telegram, documents, tl::Schema};
 use serde_json::{Value, json};
 use std::{io::Cursor, sync::Mutex};
-use telegram_mcp::{backend::Telegram, documents, tl::Schema};
 
 pub(super) struct Attachment {
     pub(super) message: Value,

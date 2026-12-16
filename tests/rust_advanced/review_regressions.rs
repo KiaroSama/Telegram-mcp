@@ -392,7 +392,7 @@ async fn formatted_poll_limits_measure_displayed_utf16_text_before_rpc() {
 #[async_trait]
 impl Telegram for StoryApi {
     async fn invoke(&self, method: &str, args: Value) -> Result<Value> {
-        telegram_mcp::tl::Schema::global().encode_call(method, &args)?;
+        numera_telegram_mcp::tl::Schema::global().encode_call(method, &args)?;
         assert_eq!(method, "stories.sendStory");
         Ok(json!({}))
     }
@@ -406,7 +406,7 @@ impl Telegram for StoryApi {
 }
 #[tokio::test]
 async fn story_upload_uses_the_same_resolved_absolute_path_as_metadata_inspection() {
-    let state = telegram_mcp::state::State::global().unwrap();
+    let state = numera_telegram_mcp::state::State::global().unwrap();
     let root = &state.file_roots()[0];
     let temp = tempfile::tempdir_in(root).unwrap();
     let file = temp.path().join("photo.jpg");

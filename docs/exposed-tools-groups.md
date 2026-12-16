@@ -1,6 +1,6 @@
 # Native tool exposure and chat restrictions
 
-The server validates all 396 native tools before exposing them: 361 cloud tools
+The server validates all 401 native tools before exposing them: 366 cloud tools
 and 35 secret-chat tools. Startup fails if a configured tool name is unknown or a
 catalogue entry has no native route.
 
@@ -10,9 +10,9 @@ catalogue entry has no native route.
 
 | Value | Result |
 | --- | --- |
-| `all` | All 396 native tools, including secret-chat tools |
+| `all` | All 401 native tools, including secret-chat tools |
 | `none+get_me,get_drafts` | Only the named tools. `none` requires at least one name and accepts no exclusions. |
-| `read-only` | The 151 tools annotated as read-only |
+| `read-only` | The 154 tools annotated as read-only |
 | `read-only+send_message,reply_to_message` | Read-only tools plus the explicitly named additions |
 | `all-delete_message,clear_secret_history` | All tools except the named exclusions |
 | `read-only+send_message-list_secret_chats` | Read-only base, explicit additions, then exclusions |

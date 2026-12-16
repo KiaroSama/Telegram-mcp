@@ -127,7 +127,9 @@ impl Mcp {
         };
         let generation = crate::backend::account_generation(label)?;
         if generation.is_none() {
-            bail!("Account is not configured; use the session manager or telegram-mcp login");
+            bail!(
+                "Account is not configured; use the session manager or Numera-Telegram-mcp login"
+            );
         }
         let api = Native::open(label).await?;
         let generation = api.generation();
@@ -413,7 +415,7 @@ impl Mcp {
                     fingerprint,
                     reasons,
                 } => {
-                    let fallback = || json!({"approval_required":true,"fingerprint":fingerprint,"reasons":reasons,"human_action":format!("Run telegram-mcp approve {fingerprint} in your terminal, then repeat the exact operation."),"performed":false});
+                    let fallback = || json!({"approval_required":true,"fingerprint":fingerprint,"reasons":reasons,"human_action":format!("Run Numera-Telegram-mcp approve {fingerprint} in your terminal, then repeat the exact operation."),"performed":false});
                     if approved.is_some() {
                         bail!("Approval is no longer valid; no mutation was dispatched");
                     }
@@ -502,10 +504,7 @@ impl Mcp {
         )
         .await?;
         let mut value = outcome?;
-        if matches!(
-            name,
-            "download_media" | "download_rich_media" | "save_disappearing_media"
-        ) {
+        if crate::server::dispatch::attaches_download(name) {
             crate::transfer::attach_download(&mut value);
         }
         if name == "set_ghost_mode" && value["effective"] == true {
@@ -538,6 +537,7 @@ impl Mcp {
                     .or_else(|| args.get("chat"))
                     .or_else(|| args.get("contact_id"))
                     .or_else(|| args.get("user_id"))
+                    .or_else(|| args.get("message_link"))
                     .unwrap_or(&Value::Null);
                 self.runtime.guard.note_rendered(&account, source, &value);
             }
@@ -659,7 +659,7 @@ pub async fn serve(address: Option<std::net::SocketAddr>) -> Result<()> {
         Mcp::new().inspect_err(|_| tracing::error!("Native service startup was refused"))?;
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
-        "Native Telegram MCP service starting"
+        "Native Numera Telegram mcp service starting"
     );
     if let Some(address) = address {
         return http::serve(server, address).await;
@@ -671,7 +671,7 @@ pub async fn serve(address: Option<std::net::SocketAddr>) -> Result<()> {
         .as_ref()
         .map(crate::safeguard::bot::ApprovalBot::start);
     serve_stdio(server).await?;
-    tracing::info!("Native Telegram MCP service stopped");
+    tracing::info!("Native Numera Telegram mcp service stopped");
     Ok(())
 }
 

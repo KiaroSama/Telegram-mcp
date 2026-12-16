@@ -3,12 +3,12 @@ use grammers_session::{
     Session,
     types::{PeerAuth, PeerId},
 };
+use numera_telegram_mcp::{session::PersistentSession, state::State};
 use rusqlite::{Connection, params};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
-use telegram_mcp::{session::PersistentSession, state::State};
 
 fn string_session(port: u16, key: u8) -> String {
     use base64::Engine;
@@ -271,7 +271,7 @@ async fn source_database_is_not_modified_and_no_sidecars_are_created() {
     let key = "TELEGRAM_SESSION_NAME_NATIVE";
     std::fs::write(&env, format!("{key}=legacy\nTELEGRAM_API_ID=0\n")).unwrap();
     let answer =
-        telegram_mcp::account_manager::session_health_probe_with_state(&f.state, &env, key)
+        numera_telegram_mcp::account_manager::session_health_probe_with_state(&f.state, &env, key)
             .await
             .unwrap();
     assert_eq!(answer["status"], "busy");

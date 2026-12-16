@@ -1,4 +1,4 @@
-telegram-mcp
+Numera-Telegram-mcp
 Copyright (C) 2026 KiaroSama
 
 This program is free software: you can redistribute it and/or modify it under
@@ -9,7 +9,7 @@ version. The full text is in LICENSE.
 
 ATTRIBUTION OF PRIOR WORK
 
-Portions of this program originated in the 'telegram-mcp' project published by
+Portions of this program originated in the 'Numera-Telegram-mcp' project published by
 chigwell and l1v0n1 under the Apache License, Version 2.0. This notice is
 retained in accordance with Section 4 of that licence, which continues to apply
 to those portions regardless of the licence on the combined work. They have been
@@ -72,11 +72,11 @@ The relicence covers every part of the work that is this project's to license:
 
 TELEGRAM DESKTOP EXPORT
 
-The former telegram_mcp/tdexport/ implementation was a Python port of the chat export in Telegram Desktop
+The former numera_telegram_mcp/tdexport/ implementation was a Python port of the chat export in Telegram Desktop
 (https://github.com/telegramdesktop/tdesktop, tag v7.2.10,
 Telegram/SourceFiles/export/), Copyright (C) the Telegram Desktop authors,
 licensed under the GNU General Public License version 3 with an OpenSSL
-exception. Its telegram_mcp/tdexport/assets/ (css/, js/, images/) originated as
+exception. Its numera_telegram_mcp/tdexport/assets/ (css/, js/, images/) originated as
 unchanged copies of Telegram/Resources/export_html/ of the same tag. These
 origins remain attributed under GPLv3, the licence of this work. The Rust
 rewrite preserves structural and text behavior through native exporters; it
@@ -84,17 +84,17 @@ does not claim byte-identical Telegram Desktop output. The current upstream
 review, including v7.4.4, and fidelity limits are recorded in docs/MIGRATION.md.
 
 The former photo-thumbnail implementation ported Telegram Desktop's Qt 5.15.19
-scaling and JPEG settings. telegram_mcp/tdexport/qt_scale.py ported QImage's SmoothTransformation
+scaling and JPEG settings. numera_telegram_mcp/tdexport/qt_scale.py ported QImage's SmoothTransformation
 (qtbase src/gui/painting/qimagescale.cpp and interpolate_4_pixels from
 qdrawhelper_p.h), Copyright (C) The Qt Company Ltd., licensed under LGPL-3.0 /
 GPL-2.0-or-later / GPL-3.0; the smooth-scaling code there is derived from
 Imlib2 (Copyright (C) Carsten Haitzler and others; Daniel M. Duley), under its
-BSD-style licence, whose notice is kept here. telegram_mcp/tdexport/qt_jpeg.py
+BSD-style licence, whose notice is kept here. numera_telegram_mcp/tdexport/qt_jpeg.py
 reproduced the settings of Qt's JPEG writer (qjpeghandler.cpp). That encoding
 used mozjpeg 4.1.5 (https://github.com/mozilla/mozjpeg; IJG,
 BSD-3-Clause and zlib licences, including the libjpeg-turbo code it contains),
 through the optional imagecodecs package (BSD-3-Clause). Neither was bundled.
-telegram_mcp/tdexport/qt_icc.py ported QtGui's matrix/TRC ICC parser,
+numera_telegram_mcp/tdexport/qt_icc.py ported QtGui's matrix/TRC ICC parser,
 color-space matrices, transfer curves and color-transform LUTs from Qt 5.15.19,
 Copyright (C) 2016, 2018 The Qt Company Ltd., under the same GPL-3.0 option noted
 above. Synthetic oracle fixtures were generated with that exact patched source;

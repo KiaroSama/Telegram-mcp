@@ -25,7 +25,7 @@ impl Console {
     pub fn menu(&self) {
         println!(
             "\n{}",
-            self.paint("Telegram MCP account manager:", "38;5;117")
+            self.paint("Numera Telegram mcp account manager:", "38;5;117")
         );
         for (index, text) in [
             "List configured accounts",

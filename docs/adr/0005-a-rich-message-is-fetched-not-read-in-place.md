@@ -57,7 +57,7 @@ them; secret chats are the other, and their replacement is a separate piece of w
 Both must go before the account stops showing two devices, but this half is done.
 
 **Rendering became this project's job.** The two protocols describe the same blocks
-differently, and `telegram_mcp/rich_blocks.py` absorbs every difference so that nothing
+differently, and `numera_telegram_mcp/rich_blocks.py` absorbs every difference so that nothing
 above it can tell. Three of those differences were capabilities about to be lost
 silently, and each is now a test:
 

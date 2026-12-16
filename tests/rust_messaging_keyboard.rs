@@ -1,9 +1,9 @@
 //! Keyboard identity, account binding and rich fragment regressions.
 #[path = "common/messaging.rs"]
 mod support;
+use numera_telegram_mcp::tools::messaging::{media::uploads, rich_quote};
 use serde_json::{Value, json};
 use support::*;
-use telegram_mcp::tools::messaging::{media::uploads, rich_quote};
 
 fn keyboard(data: u8, label: &str) -> Value {
     let mut m = message(10, "");

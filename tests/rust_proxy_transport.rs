@@ -1,13 +1,13 @@
 //! Real loopback wire-protocol tests; no Telegram account or external service.
 #[path = "rust_proxy_transport/support.rs"]
 mod support;
-use serde_json::json;
-use std::{sync::Arc, time::Duration};
-use support::*;
-use telegram_mcp::proxy::{
+use numera_telegram_mcp::proxy::{
     self,
     mtproxy::{self, Obfuscation, Secret},
 };
+use serde_json::json;
+use std::{sync::Arc, time::Duration};
+use support::*;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
@@ -520,7 +520,7 @@ fn proxy_management_rejects_an_invalid_faketls_domain_before_insertion() {
             .collect::<String>()
     );
     assert!(
-        telegram_mcp::tools::local::proxies::parse_proxy(&format!(
+        numera_telegram_mcp::tools::local::proxies::parse_proxy(&format!(
             "tg://proxy?server=proxy.example&port=443&secret={secret}"
         ))
         .is_err()

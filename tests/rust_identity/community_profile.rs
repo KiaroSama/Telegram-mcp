@@ -1,6 +1,8 @@
 use super::common::*;
+use numera_telegram_mcp::{
+    server::access::AccessPolicy, tools::identity::community_read_with_policy,
+};
 use serde_json::json;
-use telegram_mcp::{server::access::AccessPolicy, tools::identity::community_read_with_policy};
 
 #[tokio::test]
 async fn community_summaries_filter_joined_rows_without_changing_the_legacy_list() {

@@ -119,13 +119,13 @@ async fn qr_is_a_real_mcp_png_image_with_quiet_border_without_network() {
     let temp = tempfile::tempdir().unwrap();
     let files = temp.path().join("files");
     std::fs::create_dir(&files).unwrap();
-    let state = telegram_mcp::state::State::at_with_installation(
+    let state = numera_telegram_mcp::state::State::at_with_installation(
         temp.path().join("state"),
         vec![files],
         temp.path().to_owned(),
     )
     .unwrap();
-    let r = telegram_mcp::tools::identity::invite_link_qr_in(
+    let r = numera_telegram_mcp::tools::identity::invite_link_qr_in(
         &state,
         &json!({"link":"https://t.me/+abc"}),
     )

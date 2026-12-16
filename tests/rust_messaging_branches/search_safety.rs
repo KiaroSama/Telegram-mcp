@@ -113,9 +113,9 @@ async fn selector_only_callback_and_wrong_peer_requests() {
 #[tokio::test(start_paused = true)]
 async fn typing_cancellation_clears_the_indicator_and_releases_the_slot() {
     use async_trait::async_trait;
+    use numera_telegram_mcp::backend::Telegram;
     use serde_json::Value;
     use std::sync::Arc;
-    use telegram_mcp::backend::Telegram;
     #[derive(Clone, Default)]
     struct Recorder(Arc<std::sync::Mutex<Vec<String>>>);
     #[async_trait]
@@ -137,7 +137,7 @@ async fn typing_cancellation_clears_the_indicator_and_releases_the_slot() {
     let api = Recorder::default();
     let copy = api.clone();
     let task = tokio::spawn(async move {
-        telegram_mcp::tools::messaging::call(
+        numera_telegram_mcp::tools::messaging::call(
             &copy,
             "send_typing",
             &json!({"chat_id":81,"seconds":45}),
@@ -149,7 +149,7 @@ async fn typing_cancellation_clears_the_indicator_and_releases_the_slot() {
         api.0.lock().unwrap().as_slice(),
         ["sendMessageTypingAction"]
     );
-    let result = telegram_mcp::tools::messaging::call(
+    let result = numera_telegram_mcp::tools::messaging::call(
         &api,
         "send_typing",
         &json!({"chat_id":81,"seconds":0.5}),
@@ -165,7 +165,7 @@ async fn typing_cancellation_clears_the_indicator_and_releases_the_slot() {
         ["sendMessageTypingAction", "sendMessageCancelAction"]
     );
     assert!(
-        telegram_mcp::tools::messaging::call(
+        numera_telegram_mcp::tools::messaging::call(
             &api,
             "send_typing",
             &json!({"chat_id":81,"seconds":0.5})

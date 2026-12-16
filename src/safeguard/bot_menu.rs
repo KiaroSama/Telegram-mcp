@@ -132,10 +132,10 @@ pub(super) fn prompt_text(
     let code = field(code, 16);
     let prompt = match lang {
         Language::English => format!(
-            "🔐 <b>Telegram MCP approval</b>\nAccount: <code>{account}</code>\nTool: <code>{tool}</code>\nTarget: <code>{target}</code>\nReasons: {reasons}\nRequest: <code>{code}</code>\n\n<pre>{summary}</pre>{truncation}{details}"
+            "🔐 <b>Numera Telegram mcp approval</b>\nAccount: <code>{account}</code>\nTool: <code>{tool}</code>\nTarget: <code>{target}</code>\nReasons: {reasons}\nRequest: <code>{code}</code>\n\n<pre>{summary}</pre>{truncation}{details}"
         ),
         Language::Persian => format!(
-            "🔐 <b>تأیید درخواست Telegram MCP</b>\nحساب: <code>{account}</code>\nابزار: <code>{tool}</code>\nمقصد: <code>{target}</code>\nدلیل درخواست تأیید: {reasons}\nشناسهٔ درخواست: <code>{code}</code>\n\n<pre>{summary}</pre>{truncation}{details}"
+            "🔐 <b>تأیید درخواست Numera Telegram mcp</b>\nحساب: <code>{account}</code>\nابزار: <code>{tool}</code>\nمقصد: <code>{target}</code>\nدلیل درخواست تأیید: {reasons}\nشناسهٔ درخواست: <code>{code}</code>\n\n<pre>{summary}</pre>{truncation}{details}"
         ),
     };
     bidi(&prompt)

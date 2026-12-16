@@ -2,13 +2,13 @@
 //! Every recorded request also crosses the pinned real TL encoder.
 use anyhow::{Result, bail};
 use async_trait::async_trait;
+use numera_telegram_mcp::{backend::Telegram, tl::Schema, tools::identity};
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
     path::Path,
     sync::Mutex,
 };
-use telegram_mcp::{backend::Telegram, tl::Schema, tools::identity};
 
 type QueuedReplies = HashMap<String, VecDeque<std::result::Result<Value, String>>>;
 

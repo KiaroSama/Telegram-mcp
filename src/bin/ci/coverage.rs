@@ -35,7 +35,7 @@ pub fn run(directory: &Path) -> Result<()> {
         let project = env::var("GITHUB_REPOSITORY")
             .ok()
             .and_then(|r| r.split('/').next_back().map(str::to_owned))
-            .unwrap_or_else(|| "telegram-mcp".into());
+            .unwrap_or_else(|| "Numera-Telegram-mcp".into());
         let report = parse_lcov_report(&text, &project)?;
         ensure!(
             !report.is_empty(),
@@ -133,7 +133,7 @@ impl CoverageScope {
         );
         for (path, reason) in self.include.iter().chain(&self.exclude) {
             ensure!(
-                owned_source(path, "telegram-mcp").as_deref() == Some(path.as_str())
+                owned_source(path, "Numera-Telegram-mcp").as_deref() == Some(path.as_str())
                     && !reason.trim().is_empty(),
                 "Coverage policy has an invalid source path or unexplained scope decision"
             );

@@ -3,12 +3,12 @@ use super::{
     inspection::Attachment,
     worker::{pdf, pdf_objects, stream, unicode_pdf},
 };
+use numera_telegram_mcp::documents::{self, PdfWorker};
 use serde_json::json;
 use std::{path::PathBuf, sync::OnceLock};
-use telegram_mcp::documents::{self, PdfWorker};
 
 fn native() -> PdfWorker {
-    PdfWorker::new(env!("CARGO_BIN_EXE_telegram-mcp"))
+    PdfWorker::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"))
 }
 async fn inspect(fixture: &Attachment) -> anyhow::Result<serde_json::Value> {
     documents::inspect_with_worker(fixture, &json!({"chat_id":7,"message_id":4}), &native()).await

@@ -2,15 +2,15 @@
 //! bytes are used; these tests never contain or request Telegram auth keys.
 use grammers_mtproto::{DequeBuffer, transport::Transport};
 use hmac::{Hmac, KeyInit, Mac};
-use sha2::Sha256;
-use std::{net::SocketAddr, time::Duration};
-use telegram_mcp::{
+use numera_telegram_mcp::{
     proxy::{
         self,
         mtproxy::{self, Obfuscation, Secret, faketls::Codec},
     },
     tools::local::proxies::Proxy,
 };
+use sha2::Sha256;
+use std::{net::SocketAddr, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,

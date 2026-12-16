@@ -48,7 +48,7 @@ async fn run(input: Vec<u8>) -> Value {
     let temporary = tempfile::tempdir().unwrap();
     // A hidden worker must bypass configuration and never create local state.
     std::fs::write(temporary.path().join(".env"), [0xff, 0xfe]).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"));
     command
         .arg("__document-worker")
         .current_dir(temporary.path())
@@ -92,7 +92,7 @@ async fn run(input: Vec<u8>) -> Value {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(output.stderr.is_empty(), "Worker emitted stderr output");
-    assert!(output.stdout.len() <= telegram_mcp::documents::MAX_TEXT_BYTES * 6 + 4096);
+    assert!(output.stdout.len() <= numera_telegram_mcp::documents::MAX_TEXT_BYTES * 6 + 4096);
     let result: Value = serde_json::from_slice(&output.stdout)
         .expect("Worker stdout must be exactly one JSON value");
     let text = String::from_utf8(output.stdout).unwrap();
@@ -148,7 +148,7 @@ async fn malformed_pdf_and_worker_requests_fail_with_generic_payload_free_errors
 
 #[tokio::test]
 async fn oversized_pdf_input_is_refused_within_the_worker_document_budget() {
-    let mut bytes = vec![b' '; telegram_mcp::documents::MAX_DOCUMENT_BYTES as usize + 1];
+    let mut bytes = vec![b' '; numera_telegram_mcp::documents::MAX_DOCUMENT_BYTES as usize + 1];
     bytes[..8].copy_from_slice(b"%PDF-1.4");
     let result = run(request(&bytes)).await;
     assert_eq!(result["ok"], false);

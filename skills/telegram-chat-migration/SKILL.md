@@ -1,7 +1,7 @@
 ---
 name: telegram-chat-migration
 description: Migrate or clone an authorized Telegram channel or group once or with explicitly selected ongoing synchronization. Use for history copying, resumable channel/group reconstruction and album/topic/reply preservation, not member scraping or unsolicited invitations.
-compatibility: Requires Telegram-mcp, source/destination approval and private checkpoints; ongoing execution needs an approved scheduler or service.
+compatibility: Requires Numera-Telegram-mcp, source/destination approval and private checkpoints; ongoing execution needs an approved scheduler or service.
 ---
 
 # Migrate with receipts; sync only when selected

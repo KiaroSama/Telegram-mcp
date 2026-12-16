@@ -1,4 +1,4 @@
-name: telegram-mcp Rust and Actions security
+name: numera-telegram-mcp Rust and Actions security
 
 # Permission-denial fixtures intentionally create insecure files to prove refusal.
 # Production Rust, CI helpers, build scripts and workflows remain in scope.

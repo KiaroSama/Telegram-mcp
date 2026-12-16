@@ -2,12 +2,12 @@
 //! Behavioral ports use mocked Telegram calls; no live account or credentials.
 pub use anyhow::{Result, bail};
 pub use async_trait::async_trait;
+pub use numera_telegram_mcp::{backend::Telegram, tools::advanced};
 pub use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
     sync::Mutex,
 };
-pub use telegram_mcp::{backend::Telegram, tools::advanced};
 
 pub struct Mock {
     pub peer: Value,
@@ -70,7 +70,7 @@ impl Telegram for Mock {
         Ok(json!({"_":"inputFile","id":"42","parts":1,"name":"photo.jpg","md5_checksum":""}))
     }
     async fn invoke(&self, method: &str, params: Value) -> Result<Value> {
-        telegram_mcp::tl::Schema::global().encode_call(method, &params)?;
+        numera_telegram_mcp::tl::Schema::global().encode_call(method, &params)?;
         self.calls.lock().unwrap().push((method.into(), params));
         let mut responses = self.responses.lock().unwrap();
         if let Some(queue) = responses.get_mut(method)

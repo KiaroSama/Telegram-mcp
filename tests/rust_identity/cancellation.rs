@@ -1,9 +1,9 @@
 use super::common::Mock;
 use anyhow::Result;
 use async_trait::async_trait;
+use numera_telegram_mcp::{backend::Telegram, tools::identity};
 use serde_json::{Value, json};
 use std::sync::Arc;
-use telegram_mcp::{backend::Telegram, tools::identity};
 use tokio::sync::Notify;
 
 #[derive(Clone)]

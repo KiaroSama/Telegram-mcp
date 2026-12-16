@@ -55,6 +55,7 @@ pub struct Safeguard {
 pub(super) fn chat_target(args: &Value) -> Option<&Value> {
     args.get("chat_id")
         .or_else(|| args.get("to_chat_id"))
+        .or_else(|| args.get("message_link"))
         .filter(|chat| !chat.is_null())
 }
 
@@ -162,7 +163,7 @@ impl Safeguard {
         ] {
             facts.protected_paths.extend([
                 base.join("src/safeguard"),
-                base.join("telegram_mcp/safeguard"),
+                base.join("numera_telegram_mcp/safeguard"),
             ]);
         }
         let paths = folders::tool_paths(tool, args);
@@ -246,10 +247,12 @@ impl Safeguard {
         let already_allowed = decision.outcome == "run"
             || bypass
             || (self.state.approval_is_granted(&account, tool, chat)
-                && !decision
-                    .reasons
-                    .iter()
-                    .any(|reason| reason == "outside_project_folder"));
+                && !decision.reasons.iter().any(|reason| {
+                    matches!(
+                        reason.as_str(),
+                        "outside_project_folder" | "paid_stars_spend"
+                    )
+                }));
         if already_allowed && !redeem {
             return Ok((Decision::Allow, false));
         }
@@ -439,9 +442,12 @@ impl Safeguard {
             self.observe_approval_account(account, capabilities.saved_messages);
         }
         let allow_always = chat_target(args).is_some()
-            && !reasons
-                .iter()
-                .any(|reason| reason == "outside_project_folder");
+            && !reasons.iter().any(|reason| {
+                matches!(
+                    reason.as_str(),
+                    "outside_project_folder" | "paid_stars_spend"
+                )
+            });
         let target =
             chat_target(args).map_or_else(|| "No specific chat".to_owned(), Value::to_string);
         let entries = self.details.detail_for(
@@ -454,8 +460,14 @@ impl Safeguard {
             &self.seals,
         );
         let lines = approval_details::prompt_lines(&entries);
+        let paid_line = args
+            .get("allow_paid_stars")
+            .filter(|v| !v.is_null())
+            .and_then(|v| v.as_i64().or_else(|| v.as_str()?.parse::<i64>().ok()))
+            .filter(|n| *n > 0)
+            .map_or_else(String::new, |n| format!("\nStars ceiling: {n} XTR"));
         let text = format!(
-            "Telegram MCP approval\nAccount: {account}\nTool: {tool}\nTarget: {}\nReasons: {}\n{lines}",
+            "Numera Telegram mcp approval\nAccount: {account}\nTool: {tool}\nTarget: {}\nReasons: {}{paid_line}\n{lines}",
             self.seals.redact_text(&target),
             reasons.join(", ")
         );

@@ -74,7 +74,7 @@ fn unspecified_destination_uses_allowed_downloads_without_creating_a_directory()
     let mut args = arguments(std::path::Path::new("unused"));
     args.as_object_mut().unwrap().remove("destination");
     let parsed = Settings::parse(&args).unwrap();
-    let allowed = telegram_mcp::state::State::from_environment()
+    let allowed = numera_telegram_mcp::state::State::from_environment()
         .unwrap()
         .default_downloads()
         .unwrap();
@@ -258,9 +258,12 @@ fn export_settings_refuse_reversed_dates_and_invalid_numeric_budgets_before_crea
 
 #[test]
 fn export_dates_use_local_midnight_and_refuse_impossible_calendar_values() {
-    assert_eq!(telegram_mcp::export::settings::parse_date("").unwrap(), 0);
     assert_eq!(
-        telegram_mcp::export::settings::parse_date("2024-02-29").unwrap(),
+        numera_telegram_mcp::export::settings::parse_date("").unwrap(),
+        0
+    );
+    assert_eq!(
+        numera_telegram_mcp::export::settings::parse_date("2024-02-29").unwrap(),
         TimeZone::system()
             .to_ambiguous_timestamp(date(2024, 2, 29).at(0, 0, 0, 0))
             .unambiguous()
@@ -269,7 +272,7 @@ fn export_dates_use_local_midnight_and_refuse_impossible_calendar_values() {
     );
     for date in ["2023-02-29", "2024-13-01", "2024-01-01 25:00", "01/01/2024"] {
         assert!(
-            telegram_mcp::export::settings::parse_date(date)
+            numera_telegram_mcp::export::settings::parse_date(date)
                 .unwrap_err()
                 .to_string()
                 .contains("Export dates")

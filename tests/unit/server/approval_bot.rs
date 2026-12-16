@@ -175,7 +175,7 @@ impl Fixture {
                     && body["text"]
                         .as_str()
                         .unwrap_or("")
-                        .starts_with("🔐 <b>Telegram MCP approval")
+                        .starts_with("🔐 <b>Numera Telegram mcp approval")
             })
             .await
     }

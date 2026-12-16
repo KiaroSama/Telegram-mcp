@@ -220,7 +220,8 @@ async fn bridge_waits_for_a_pending_launcher_before_reading_incomplete_discovery
     let fixture = Fixture::new();
     fixture.env_file(&format!("MCP_PORT={}\n", port()));
     let _state =
-        telegram_mcp::state::State::at(fixture.state.clone(), vec![fixture.files.clone()]).unwrap();
+        numera_telegram_mcp::state::State::at(fixture.state.clone(), vec![fixture.files.clone()])
+            .unwrap();
     let locked = |name: &str| {
         let file = std::fs::OpenOptions::new()
             .read(true)

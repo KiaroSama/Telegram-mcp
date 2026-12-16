@@ -157,6 +157,9 @@ pub(super) async fn bind(
     if name == "lookup_peer" {
         selectors.push(("/query".into(), false));
     }
+    if matches!(name, "inspect_paid_media" | "buy_paid_media") {
+        selectors.push(("/message_link".into(), false));
+    }
     if name == "add_proxies" {
         selectors.push(("/source".into(), false));
     }
@@ -204,6 +207,10 @@ pub(super) async fn bind(
         for input in inputs {
             let normalized = if name == "add_proxies" && pointer == "/source" {
                 crate::tools::local::proxies::source_selector(input)?
+            } else if pointer == "/message_link" {
+                crate::tools::messaging::paid::message_link_peer(
+                    input.as_str().context("message_link must be a string")?,
+                )?
             } else {
                 peer_selector(input)?
             };

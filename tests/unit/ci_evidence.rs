@@ -69,11 +69,14 @@ fn case_recorder_records_actual_cpu_and_compiler_host_for_a_native_label() {
 
 #[test]
 fn junit_records_actual_cases_and_failure_outcomes() {
-    let report = r#"<testsuites><testsuite name="telegram-mcp::native" tests="2"><testcase name="ok"/><testcase name="failed"><failure message="private"/></testcase></testsuite></testsuites>"#;
+    let report = r#"<testsuites><testsuite name="Numera-Telegram-mcp::native" tests="2"><testcase name="ok"/><testcase name="failed"><failure message="private"/></testcase></testsuite></testsuites>"#;
     let (cases, executed, failed, skipped) = parse_report(report).unwrap();
     assert_eq!(
         cases,
-        vec!["telegram-mcp::native::failed", "telegram-mcp::native::ok"]
+        vec![
+            "Numera-Telegram-mcp::native::failed",
+            "Numera-Telegram-mcp::native::ok"
+        ]
     );
     assert_eq!(executed, cases);
     assert_eq!((failed, skipped), (1, 0));
@@ -133,10 +136,10 @@ fn release_package_contains_one_native_executable_and_its_actual_hash() {
         } else {
             ""
         };
-        let filename = format!("telegram-mcp{suffix}");
+        let filename = format!("Numera-Telegram-mcp{suffix}");
         fs::write(
             source.join(&filename),
-            package_image_for_target("telegram-mcp", target),
+            package_image_for_target("Numera-Telegram-mcp", target),
         )
         .unwrap();
         for name in ["LICENSE", "NOTICE", "README.md"] {
@@ -154,7 +157,7 @@ fn release_package_contains_one_native_executable_and_its_actual_hash() {
         let metadata: serde_json::Value =
             serde_json::from_slice(&fs::read(output.join("build.json")).unwrap()).unwrap();
         assert_eq!(metadata["binaries"].as_object().unwrap().len(), 1);
-        let entry = &metadata["binaries"]["telegram-mcp"];
+        let entry = &metadata["binaries"]["Numera-Telegram-mcp"];
         assert_eq!(entry["filename"], filename);
         let bin = output.join("bin");
         assert_eq!(fs::read_dir(&bin).unwrap().count(), 1);
@@ -188,7 +191,11 @@ fn release_package_cannot_upload_stale_or_owner_files() {
     let root = tempfile::TempDir::new().unwrap();
     let source = root.path().join("release");
     fs::create_dir(&source).unwrap();
-    fs::write(source.join("telegram-mcp"), package_image("telegram-mcp")).unwrap();
+    fs::write(
+        source.join("Numera-Telegram-mcp"),
+        package_image("Numera-Telegram-mcp"),
+    )
+    .unwrap();
     for name in ["LICENSE", "NOTICE", "README.md"] {
         fs::write(root.path().join(name), name).unwrap();
     }
@@ -225,7 +232,11 @@ fn release_package_refuses_stale_helper_and_dev_executables() {
     let root = tempfile::TempDir::new().unwrap();
     let source = root.path().join("release");
     fs::create_dir(&source).unwrap();
-    fs::write(source.join("telegram-mcp"), package_image("telegram-mcp")).unwrap();
+    fs::write(
+        source.join("Numera-Telegram-mcp"),
+        package_image("Numera-Telegram-mcp"),
+    )
+    .unwrap();
     for name in ["LICENSE", "NOTICE", "README.md"] {
         fs::write(root.path().join(name), name).unwrap();
     }
@@ -252,7 +263,11 @@ fn release_package_refuses_an_image_with_another_native_architecture() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("release");
     fs::create_dir(&source).unwrap();
-    fs::write(source.join("telegram-mcp"), package_image("telegram-mcp")).unwrap();
+    fs::write(
+        source.join("Numera-Telegram-mcp"),
+        package_image("Numera-Telegram-mcp"),
+    )
+    .unwrap();
     for name in ["LICENSE", "NOTICE", "README.md"] {
         fs::write(root.path().join(name), name).unwrap();
     }

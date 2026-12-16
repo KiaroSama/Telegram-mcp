@@ -1,6 +1,6 @@
+use numera_telegram_mcp::export::{files, render, rich};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use telegram_mcp::export::{files, render, rich};
 
 fn entity(kind: &str, text: &str) -> String {
     render::render_entities(

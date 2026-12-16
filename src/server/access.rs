@@ -457,6 +457,26 @@ impl AccessPolicy {
             }
             scoped.bind(marked, &entry);
         }
+        if self.enabled
+            && matches!(name, "inspect_paid_media" | "buy_paid_media")
+            && let Some(link) = args
+                .get("message_link")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+        {
+            let value = crate::tools::messaging::paid::message_link_peer(link)?;
+            let literal = value.as_str().map(key).unwrap_or_else(|| value.to_string());
+            let resolved = api.resolve_peer(&value).await?;
+            let marked = marked_peer(&resolved).or_else(|| api.pinned_identity(&resolved));
+            let entry = self
+                .resolved_scope(&value, &literal, marked.as_deref(), api)
+                .await
+                .filter(Option::is_none)
+                .context(
+                    "Message link chat is outside whole-chat TELEGRAM_ALLOWED_CHAT_IDS scope",
+                )?;
+            scoped.bind(marked, &entry);
+        }
         for field in ["chat_ids", "peers", "user_ids"] {
             if has_primary && field == "user_ids" {
                 continue;

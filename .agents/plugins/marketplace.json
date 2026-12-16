@@ -1,15 +1,15 @@
 {
-  "name": "telegram-operator",
+  "name": "numera-telegram-operator",
   "interface": {
-    "displayName": "Telegram Operator"
+    "displayName": "Numera Telegram Operator"
   },
   "plugins": [
     {
-      "name": "telegram-operator",
-      "version": "3.7.1",
+      "name": "numera-telegram-operator",
+      "version": "3.8.0",
       "source": {
         "source": "url",
-        "url": "https://github.com/KiaroSama/Telegram-mcp.git"
+        "url": "https://github.com/KiaroSama/Numera-Telegram-mcp.git"
       },
       "policy": {
         "installation": "AVAILABLE",

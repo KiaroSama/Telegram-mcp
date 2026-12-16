@@ -41,7 +41,7 @@ enum Action {
 }
 
 pub(crate) fn run(cli: Cli) {
-    if telegram_mcp::logging::initialize().is_err() {
+    if numera_telegram_mcp::logging::initialize().is_err() {
         eprintln!("Private operator-helper logging could not be initialized.");
         std::process::exit(1);
     }

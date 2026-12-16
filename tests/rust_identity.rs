@@ -10,6 +10,7 @@ mod rust_identity {
     mod gifts;
     mod invites_channels;
     mod lifecycle;
+    mod saved_music;
     mod semantics_admin;
     mod semantics_notifications;
     mod semantics_permissions;

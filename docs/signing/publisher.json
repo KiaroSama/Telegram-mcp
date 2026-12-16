@@ -1,6 +1,6 @@
 {
   "publisher": "KiaroSama",
-  "product": "Telegram MCP",
+  "product": "Numera Telegram mcp",
   "algorithm": "rsa-pkcs1-sha256",
   "key_bits": 3072,
   "certificate_thumbprint": "32C0EE18386975D78FD42C9D8992DFF11A725B87",

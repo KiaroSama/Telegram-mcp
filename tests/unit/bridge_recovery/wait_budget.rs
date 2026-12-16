@@ -90,7 +90,7 @@ impl WaitingFixture {
     }
 }
 
-const BUDGET_CASE_ENV: &str = "TELEGRAM_MCP_TEST_BRIDGE_BUDGET_CASE";
+const BUDGET_CASE_ENV: &str = "NUMERA_TELEGRAM_MCP_TEST_BRIDGE_BUDGET_CASE";
 
 fn isolated_budget_cases(test: &str, cases: &[(&str, Option<&str>)]) {
     // Isolate process configuration; the parent test never changes its environment.

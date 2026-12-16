@@ -549,6 +549,9 @@ pub async fn run_with_state(
     if let Some(send_as) = a.get("send_as").filter(|v| !v.is_null()) {
         req["send_as"] = api.resolve_peer(send_as).await?;
     }
+    if matches!(name, "send_file" | "send_album") {
+        crate::tools::messaging::paid::apply_allow_paid_stars(&mut req, a)?;
+    }
     let group = |kind: &str| match kind {
         "photo" | "video" => Some(0),
         "audio" => Some(1),
@@ -594,7 +597,9 @@ pub async fn run_with_state(
         }.await;
         match outcome {
             Ok(value) => completed.push(value),
-            Err(error) if completed.is_empty() => return Err(error),
+            Err(error) if completed.is_empty() => {
+                return Err(crate::tools::messaging::paid::format_paid_send_error(error));
+            }
             Err(_) => {
                 return Ok(
                     json!({"partial":true,"completed":completed,"failed_file_index":start,"outcome":"The current group may have an unknown send outcome; earlier groups completed. Do not retry the entire request."}),

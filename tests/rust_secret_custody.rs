@@ -1,22 +1,22 @@
 //! Deferred secret backend custody: synthetic local records, never Telegram I/O.
 use base64::Engine;
 use grammers_session::{Session, SessionData, types::UpdateState};
-use serde_json::{Value, json};
-use std::{path::Path, sync::Arc};
-use telegram_mcp::{
+use numera_telegram_mcp::{
     session::{
         PersistentSession, check_deferred_custody, check_deferred_custody_with_config,
         wire::{serialize_dc_options, serialize_peer_infos, serialize_updates_state},
     },
     state::State,
 };
+use serde_json::{Value, json};
+use std::{path::Path, sync::Arc};
 
 #[path = "rust_secret_custody/authorization.rs"]
 mod authorization;
 
 #[test]
 fn custody_upgrade_status_contains_only_redacted_contract_fields() {
-    use telegram_mcp::secret::{CustodyUpgrade, CustodyUpgradeRefusal};
+    use numera_telegram_mcp::secret::{CustodyUpgrade, CustodyUpgradeRefusal};
 
     let error = anyhow::anyhow!("private/state.key sha256=deadbeef fingerprint=12345")
         .context(CustodyUpgradeRefusal::SnapshotUnverified);
@@ -60,7 +60,7 @@ struct Fixture {
 }
 #[test]
 fn history_keeps_the_newest_500_distinct_eligible_rows_per_chat() {
-    use telegram_mcp::secret::SecretHistory;
+    use numera_telegram_mcp::secret::SecretHistory;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("work.history.v1.json");
     let mut rows: Vec<_> = (1..=501)
@@ -103,7 +103,7 @@ fn history_keeps_the_newest_500_distinct_eligible_rows_per_chat() {
 
 #[test]
 fn history_retention_preserves_leap_second_order_across_reopen() {
-    use telegram_mcp::secret::SecretHistory;
+    use numera_telegram_mcp::secret::SecretHistory;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("work.history.v1.json");
     let leap = json!({
@@ -141,7 +141,7 @@ fn history_retention_preserves_leap_second_order_across_reopen() {
 
 #[test]
 fn history_search_orders_normalized_dates_before_applying_the_limit() {
-    use telegram_mcp::secret::SecretHistory;
+    use numera_telegram_mcp::secret::SecretHistory;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("work.history.v1.json");
     std::fs::write(
@@ -268,7 +268,7 @@ fn configured_custody_migrates_only_for_the_bound_account() {
     f.state.write_json("work.session.json", &native).unwrap();
     let directory = f.directory();
     let legacy = br#"{"chats":{},"in":{},"out":{},"settings":{}}"#;
-    let config = telegram_mcp::account_manager::ConfigSnapshot {
+    let config = numera_telegram_mcp::account_manager::ConfigSnapshot {
         values: Default::default(),
         digest: String::new(),
         process_keys: Default::default(),
@@ -315,7 +315,7 @@ fn configured_custody_migrates_only_for_the_bound_account() {
         manager::SecretChatManager, storage::MemoryStorage, transport::GrammersTransport,
     };
     use grammers_session::storages::MemorySession;
-    use telegram_mcp::secret::HISTORY_HANDLER_LABEL;
+    use numera_telegram_mcp::secret::HISTORY_HANDLER_LABEL;
 
     let pool = SenderPool::new(Arc::new(MemorySession::from(session)), 1);
     let manager = SecretChatManager::new(

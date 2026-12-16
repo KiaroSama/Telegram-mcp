@@ -8,7 +8,7 @@ backup preflight repair remains in place. The new review covers the v0.8.0 snaps
 and runtime integration, the changed tool behaviors, the single executable CLI,
 package provenance, and the current native CI evidence.
 
-The baseline [native run 46808865796](https://github.com/KiaroSama/Telegram-mcp/actions/runs/46808865796)
+The baseline [native run 46808865796](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/runs/46808865796)
 completed all eight Linux/Windows, x64/arm64, base/renderer legs: 2187 cases per
 Linux leg and 2179 per Windows leg, or 17,464 successful executions. Existing green
 tests did not establish that the application could reopen a restored snapshot.
@@ -89,10 +89,10 @@ Telegram transport or a mocked history implementation.
 ## Observed regression failure and required completion evidence
 
 The test-first commit `687f0b0d5bd54cf6e5355c7fa7f48b204a951cad` in
-[PR #131](https://github.com/KiaroSama/Telegram-mcp/pull/131) intentionally preserved
+[PR #131](https://github.com/KiaroSama/Numera-Telegram-mcp/pull/131) intentionally preserved
 both defective production behaviors. On
-[Linux x64](https://github.com/KiaroSama/Telegram-mcp/actions/runs/46874733440/job/143437823677)
-and [Linux arm64](https://github.com/KiaroSama/Telegram-mcp/actions/runs/46874733440/job/143437823303),
+[Linux x64](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/runs/46874733440/job/143437823677)
+and [Linux arm64](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/runs/46874733440/job/143437823303),
 2190 cases ran: 2186 passed and exactly four failed, with no skipped tests or
 compilation failure. Both application recovery tests reported the missing backup
 directory. The status tests observed null instead of the configured folder and

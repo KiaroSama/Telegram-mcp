@@ -24,7 +24,7 @@ fn renaming_an_account_without_aliases_preserves_empty_namespaces_and_allows_new
             .is_some()
     );
 }
-use telegram_mcp::account_manager::{recover_rename, rename_account};
+use numera_telegram_mcp::account_manager::{recover_rename, rename_account};
 
 #[test]
 fn renamed_legacy_alias_records_remain_resolvable_in_their_new_scope() {

@@ -1,9 +1,9 @@
 #![allow(dead_code)]
 use anyhow::{Result, ensure};
 use async_trait::async_trait;
+use numera_telegram_mcp::backend::Telegram;
 use serde_json::{Value, json};
 use std::{collections::VecDeque, path::Path, sync::Mutex};
-use telegram_mcp::backend::Telegram;
 
 pub struct MediaWire {
     pub peer: Value,
@@ -39,7 +39,7 @@ impl MediaWire {
 #[async_trait]
 impl Telegram for MediaWire {
     async fn invoke(&self, method: &str, params: Value) -> Result<Value> {
-        telegram_mcp::tl::Schema::global().encode_call(method, &params)?;
+        numera_telegram_mcp::tl::Schema::global().encode_call(method, &params)?;
         self.calls.lock().unwrap().push((method.into(), params));
         let (expected, response) = self
             .responses
@@ -118,7 +118,7 @@ pub fn wav() -> Vec<u8> {
     data
 }
 pub fn ffmpeg(arguments: &[&std::ffi::OsStr]) {
-    let status = telegram_mcp::tools::messaging::media::child("ffmpeg")
+    let status = numera_telegram_mcp::tools::messaging::media::child("ffmpeg")
         .as_std_mut()
         .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"])
         .args(arguments)

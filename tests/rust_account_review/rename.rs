@@ -274,7 +274,7 @@ fn rename_moves_native_secret_chat_state_without_rewriting_it() {
         std::fs::write(custody.join(format!("work{suffix}")), suffix).unwrap();
     }
 
-    telegram_mcp::account_manager::rename_account(&state, "work", "office").unwrap();
+    numera_telegram_mcp::account_manager::rename_account(&state, "work", "office").unwrap();
 
     for suffix in suffixes {
         assert!(!custody.join(format!("work{suffix}")).exists(), "{suffix}");

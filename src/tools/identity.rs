@@ -25,6 +25,14 @@ pub fn invite_link_qr_in(state: &crate::state::State, args: &Value) -> Result<Va
     invites::qr_in(state, args)
 }
 
+pub async fn download_saved_music_with_state(
+    api: &dyn Telegram,
+    state: &crate::state::State,
+    args: &Value,
+) -> Result<Value> {
+    profile::download_saved_music_with_state(api, state, args).await
+}
+
 /// One peer-selector normalization shared by the handler and access policy.
 /// Only public username links are accepted here; private invites never resolve.
 pub(crate) fn normalize_lookup_query(query: &Value) -> Result<Value> {
@@ -70,6 +78,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "delete_profile_photo",
     "delete_revoked_invite_links",
     "demote_admin",
+    "download_user_saved_music",
     "edit_admin_rights_channel",
     "edit_admin_rights_community",
     "edit_admin_rights_group",
@@ -106,6 +115,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "get_recent_actions",
     "get_similar_channels",
     "get_user_photos",
+    "get_user_saved_music",
     "get_user_status",
     "import_chat_invite",
     "import_contacts",

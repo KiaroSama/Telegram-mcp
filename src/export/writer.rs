@@ -84,7 +84,7 @@ impl Writer {
                 "name": title,
                 "type": peer_type,
                 "id": peer.get("user_id").or_else(|| peer.get("channel_id")).or_else(|| peer.get("chat_id")),
-                "exporter": "telegram-mcp Rust",
+                "exporter": "Numera-Telegram-mcp Rust",
             });
             let mut bytes = serde_json::to_vec_pretty(&header)?;
             bytes.pop();

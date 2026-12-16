@@ -1,6 +1,6 @@
 use super::*;
+use numera_telegram_mcp::{account_manager::ConfigSnapshot, session::wire::deserialize_dc_options};
 use std::collections::{BTreeMap, BTreeSet};
-use telegram_mcp::{account_manager::ConfigSnapshot, session::wire::deserialize_dc_options};
 
 fn config(f: &Fixture, values: &[(&str, String)]) -> ConfigSnapshot {
     ConfigSnapshot {
@@ -54,7 +54,7 @@ fn native_custody(f: &Fixture, key: u8) -> std::path::PathBuf {
     let binding = AuthorizationBinding::v2(
         91,
         2,
-        telegram_mcp::secret::auth_key_tag(&[key; 256]),
+        numera_telegram_mcp::secret::auth_key_tag(&[key; 256]),
         "telegram-mcp-secret-v1",
     )
     .unwrap();

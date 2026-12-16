@@ -1,5 +1,5 @@
+use numera_telegram_mcp::export::rich;
 use serde_json::{Value, json};
-use telegram_mcp::export::rich;
 
 fn text(kind: &str, body: Value) -> Value {
     json!({"_":kind,"text":body})

@@ -351,7 +351,7 @@ async fn inline_queries_refuse_non_bots_and_unparseable_query_handles() {
             .is_err()
     );
     assert_eq!(api.calls().len(), 1);
-    let future = telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
+    let future = numera_telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
     let api = Api::new(vec![]);
     for handle in [
         "not-a-handle".to_owned(),

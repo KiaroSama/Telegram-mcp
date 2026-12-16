@@ -171,7 +171,7 @@ pub fn render_tgs(data: &[u8], count: usize, max_dimension: i64) -> Result<Vec<(
     let mut renderer = Renderer::load()?;
     let data = CString::new(serde_json::to_string(&value)?)?;
     let key = CString::new(format!(
-        "telegram-mcp-{}",
+        "numera-telegram-mcp-{}",
         crate::lowercase_hex(&Sha256::digest(data.as_bytes()))
     ))?;
     let path = CString::new("")?;

@@ -1,13 +1,13 @@
 use super::support::{Api, run, updates};
 use anyhow::Result;
 use async_trait::async_trait;
-use serde_json::{Value, json};
-use std::{path::Path, sync::Mutex};
-use telegram_mcp::{
+use numera_telegram_mcp::{
     backend::Telegram,
     state::State,
     tools::{advanced, identity, messaging::media::uploads},
 };
+use serde_json::{Value, json};
+use std::{path::Path, sync::Mutex};
 
 struct AckApi {
     mode: &'static str,
@@ -21,7 +21,7 @@ impl Telegram for AckApi {
     }
 
     async fn invoke(&self, method: &str, args: Value) -> Result<Value> {
-        telegram_mcp::tl::Schema::global().encode_call(method, &args)?;
+        numera_telegram_mcp::tl::Schema::global().encode_call(method, &args)?;
         if method == "help.getAppConfig" {
             return Ok(json!({"_":"help.appConfigNotModified"}));
         }
@@ -55,7 +55,7 @@ impl Telegram for AckApi {
 async fn poll_contact_and_gif_return_only_request_bound_message_ids() {
     let handle = format!(
         "gif:default:{}:123:fixture",
-        telegram_mcp::time::now_unix_seconds() + 3600
+        numera_telegram_mcp::time::now_unix_seconds() + 3600
     );
     for (mode, expected) in [
         ("exact", json!(17)),
@@ -140,7 +140,7 @@ async fn schedule_and_forward_wire_requests_use_the_published_topic_and_sender()
         json!("sender"),
         json!({"_":"inputPeerChannel","channel_id":"9","access_hash":"90"}),
     );
-    let when = telegram_mcp::time::now_unix_seconds() + 3600;
+    let when = numera_telegram_mcp::time::now_unix_seconds() + 3600;
     run(
         &api,
         "send_scheduled_message",

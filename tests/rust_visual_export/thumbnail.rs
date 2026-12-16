@@ -1,15 +1,15 @@
 use image::ImageReader;
+use numera_telegram_mcp::export::icc::{
+    ExtractedIcc, IccOutcome, PixelLayout, convert_to_srgb, jpeg_source_metadata, smooth_scale,
+    srgb_profile_bytes,
+};
+use numera_telegram_mcp::export::thumbnail::{
+    build_desktop_jpeg_thumbnail, calculate_thumb_size, write_media_thumbnail,
+};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::io::Cursor;
 use std::path::PathBuf;
-use telegram_mcp::export::icc::{
-    ExtractedIcc, IccOutcome, PixelLayout, convert_to_srgb, jpeg_source_metadata, smooth_scale,
-    srgb_profile_bytes,
-};
-use telegram_mcp::export::thumbnail::{
-    build_desktop_jpeg_thumbnail, calculate_thumb_size, write_media_thumbnail,
-};
 
 fn fixture_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tdexport_icc")
@@ -247,7 +247,7 @@ fn unprofiled_gray_and_fallback_profiles_never_claim_false_srgb_conversion() {
 
     let mut cmyk_icc = std::fs::read(fixture_dir().join("adobe-rgb.icc")).unwrap();
     cmyk_icc[16..20].copy_from_slice(b"CMYK");
-    let cmyk_spliced = telegram_mcp::export::icc::splice_jpeg_metadata(
+    let cmyk_spliced = numera_telegram_mcp::export::icc::splice_jpeg_metadata(
         &raw_unprofiled,
         (3780, 3780),
         &cmyk_icc,
@@ -283,7 +283,8 @@ fn write_media_thumbnail_creates_even_desktop_thumb_in_allowed_export_folder() {
         .encode(&px, 200, 121, image::ExtendedColorType::Rgb8)
         .unwrap();
     let profiled =
-        telegram_mcp::export::icc::splice_jpeg_metadata(&raw, (3780, 3780), &adobe, b"").unwrap();
+        numera_telegram_mcp::export::icc::splice_jpeg_metadata(&raw, (3780, 3780), &adobe, b"")
+            .unwrap();
     assert_eq!(
         calculate_thumb_size(200, 121, 520, 520, 80, 80, false),
         (200, 120)

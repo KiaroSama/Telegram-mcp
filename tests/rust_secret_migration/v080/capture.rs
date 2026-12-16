@@ -188,8 +188,8 @@ fn fresh_v2_snapshot_refuses_unbound_retained_consumer_without_live_input() {
             panic!("Fresh v2 capture accepted an unbound retained consumer path");
         };
         assert_eq!(
-            error.downcast_ref::<telegram_mcp::secret::CustodyUpgradeRefusal>(),
-            Some(&telegram_mcp::secret::CustodyUpgradeRefusal::SnapshotUnverified)
+            error.downcast_ref::<numera_telegram_mcp::secret::CustodyUpgradeRefusal>(),
+            Some(&numera_telegram_mcp::secret::CustodyUpgradeRefusal::SnapshotUnverified)
         );
         assert!(!fixture.snapshot().exists());
         assert_eq!(tree_fingerprint(&fixture.custody), before);

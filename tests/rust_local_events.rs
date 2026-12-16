@@ -1,8 +1,8 @@
 mod local_support;
 use local_support::fixture;
+use numera_telegram_mcp::state::IncomingEvent;
 use serde_json::Value;
 use std::time::Duration;
-use telegram_mcp::state::IncomingEvent;
 
 fn event(account: &str, chat: &str, id: &str, bot: bool) -> IncomingEvent {
     IncomingEvent {

@@ -227,7 +227,7 @@ fn pending_login_cannot_be_renamed_away_from_its_recovery_journal() {
     let installed = bound();
     state.write_json("work.session.json", &installed).unwrap();
     let marker = login_marker(&state, &env, installed.clone());
-    assert!(telegram_mcp::account_manager::rename_account(&state, "work", "other").is_err());
+    assert!(numera_telegram_mcp::account_manager::rename_account(&state, "work", "other").is_err());
     assert_eq!(
         state.read_json("work.session.json", Value::Null).unwrap(),
         installed
@@ -244,7 +244,7 @@ async fn unprobed_legacy_file_session_is_unknown_instead_of_invalid() {
     let env = dir.path().join(".env");
     std::fs::write(&env, "TELEGRAM_SESSION_NAME_WORK=work\n").unwrap();
     std::fs::write(dir.path().join("work.session"), b"unprobed legacy fixture").unwrap();
-    let answer = telegram_mcp::account_manager::session_health_with_state(
+    let answer = numera_telegram_mcp::account_manager::session_health_with_state(
         &state,
         &env,
         "TELEGRAM_SESSION_NAME_WORK",
@@ -274,7 +274,7 @@ async fn supported_loopback_https_discovery_reports_transport_failure_as_unverif
             }),
         )
         .unwrap();
-    let answer = telegram_mcp::account_manager::session_health_with_state(
+    let answer = numera_telegram_mcp::account_manager::session_health_with_state(
         &state,
         &env,
         "TELEGRAM_SESSION_NAME_WORK",

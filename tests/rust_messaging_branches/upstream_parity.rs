@@ -1,9 +1,11 @@
 use super::support::*;
 use anyhow::Result;
 use async_trait::async_trait;
+use numera_telegram_mcp::{
+    backend::Telegram, safeguard::Safeguard, state::State, tools::messaging,
+};
 use serde_json::{Value, json};
 use std::sync::Arc;
-use telegram_mcp::{backend::Telegram, safeguard::Safeguard, state::State, tools::messaging};
 
 const CHECK: &str = "channels.checkSearchPostsFlood";
 const SEARCH: &str = "channels.searchPosts";
@@ -66,7 +68,7 @@ async fn public_posts_pages_are_bound_to_query_and_account_without_leaking_hashe
         row["link"],
         format!(
             "https://{}/news_channel/12",
-            telegram_mcp::permalinks::link_domain()
+            numera_telegram_mcp::permalinks::link_domain()
         )
     );
     assert!(!page.to_string().contains("access_hash"));
@@ -107,7 +109,7 @@ async fn read_bodies_keep_long_entities_but_generic_and_send_limits_stay_small()
         State::at(temp.path().join("state"), vec![]).unwrap(),
     ));
     let clean =
-        telegram_mcp::server::results::project_tool_result(&guard, "default", false, result);
+        numera_telegram_mcp::server::results::project_tool_result(&guard, "default", false, result);
     let msg = &clean["messages"][0];
     for text in [
         &msg["message"],
@@ -151,7 +153,8 @@ fn result_labels_collapse_controls_without_rewriting_transport_metadata() {
     for key in names {
         value[key] = json!("A \t\n\u{200b}B");
     }
-    let clean = telegram_mcp::server::results::project_tool_result(&guard, "default", false, value);
+    let clean =
+        numera_telegram_mcp::server::results::project_tool_result(&guard, "default", false, value);
     for key in names {
         assert_eq!(clean[key], "A B", "{key}");
     }
@@ -510,7 +513,8 @@ async fn get_drafts_projects_account_wide_drafts_with_fidelity_and_skips_empty()
     let guard = Safeguard::new(Arc::new(
         State::at(temp.path().join("state"), vec![]).unwrap(),
     ));
-    let clean = telegram_mcp::server::results::project_tool_result(&guard, "default", false, value);
+    let clean =
+        numera_telegram_mcp::server::results::project_tool_result(&guard, "default", false, value);
     assert_eq!(clean["count"], 2);
     assert_eq!(clean["untrusted_content"], true);
     assert_eq!(
@@ -582,8 +586,9 @@ async fn get_drafts_reads_single_chat_and_forum_topic_drafts_and_rejects_orphan_
         (json!({"chat_id":"@forum","topic_id":5}), "-1000000000007"),
     ] {
         let value = run(&api, "get_drafts", args.clone()).await.unwrap();
-        let clean =
-            telegram_mcp::server::results::project_tool_result(&guard, "default", false, value);
+        let clean = numera_telegram_mcp::server::results::project_tool_result(
+            &guard, "default", false, value,
+        );
         assert_eq!(clean["chat_id"], id);
         assert_eq!(clean["topic_id"], args["topic_id"]);
         assert_eq!(clean["count"], 1);
@@ -617,7 +622,7 @@ async fn get_drafts_reads_single_chat_and_forum_topic_drafts_and_rejects_orphan_
 
 #[tokio::test]
 async fn spam_reports_require_explicit_peer_eligibility_and_confirmation() {
-    assert!(telegram_mcp::safeguard::tables::FREE_WRITES.contains(&"report_spam"));
+    assert!(numera_telegram_mcp::safeguard::tables::FREE_WRITES.contains(&"report_spam"));
     for flag in [Value::Null, json!(false), json!("true")] {
         let api = Api::new(vec![(
             "messages.getPeerSettings",

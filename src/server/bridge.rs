@@ -336,7 +336,7 @@ async fn connect_record(
     let remote = tokio::time::timeout(Duration::from_secs(10), ().serve(transport))
         .await
         .context("Shared MCP initialization exceeded its time bound")?
-        .context("Cannot connect to the shared Telegram MCP service")?;
+        .context("Cannot connect to the shared Numera Telegram mcp service")?;
     Ok(remote)
 }
 fn client_configuration(uri: &str, token: &str) -> StreamableHttpClientTransportConfig {
@@ -348,9 +348,9 @@ fn client_configuration(uri: &str, token: &str) -> StreamableHttpClientTransport
 }
 
 fn descriptor<'a>(record: &'a Value, requested: Option<&str>) -> Result<(url::Url, &'a str, u32)> {
-    let url = record["url"]
-        .as_str()
-        .context("No shared service is running; start telegram-mcp serve --http 127.0.0.1:8765")?;
+    let url = record["url"].as_str().context(
+        "No shared service is running; start Numera-Telegram-mcp serve --http 127.0.0.1:8765",
+    )?;
     let mut parsed = url::Url::parse(url).context("Invalid shared service endpoint")?;
     let explicit_port = url
         .split_once("://")

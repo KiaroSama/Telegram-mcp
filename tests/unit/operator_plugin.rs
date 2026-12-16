@@ -65,12 +65,12 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
         ".antigravity-plugin/plugin.json",
     ];
     let read_json = |name: &str| -> serde_json::Value {
-        serde_json::from_slice(&normal[&format!("telegram-operator/{name}")]).unwrap()
+        serde_json::from_slice(&normal[&format!("numera-telegram-operator/{name}")]).unwrap()
     };
     let version = env!("CARGO_PKG_VERSION");
     for (index, name) in manifests.iter().enumerate() {
         let manifest = read_json(name);
-        assert_eq!(manifest["name"], "telegram-operator", "{name}");
+        assert_eq!(manifest["name"], "numera-telegram-operator", "{name}");
         assert_eq!(manifest["version"], version, "{name}");
         for field in ["mcpServers", "logo", "icon", "composerIcon"] {
             assert!(manifest.get(field).is_none(), "{name}: {field}");
@@ -94,7 +94,7 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
     ] {
         let marketplace = read_json(name);
         assert_eq!(
-            marketplace["plugins"][0]["name"], "telegram-operator",
+            marketplace["plugins"][0]["name"], "numera-telegram-operator",
             "{name}"
         );
         assert_eq!(marketplace["plugins"][0]["version"], version, "{name}");
@@ -109,14 +109,14 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
         version
     );
     for name in obsolete {
-        let path = format!("telegram-operator/{name}");
+        let path = format!("numera-telegram-operator/{name}");
         assert!(!normal.contains_key(&path), "{path}");
         assert!(!special.contains_key(&path), "{path}");
     }
     let mut expected = read_json(".antigravity-plugin/plugin.json");
     expected.as_object_mut().unwrap().remove("category");
     let ag: serde_json::Value =
-        serde_json::from_slice(&special["telegram-operator/plugin.json"]).unwrap();
+        serde_json::from_slice(&special["numera-telegram-operator/plugin.json"]).unwrap();
     assert_eq!(ag, expected);
     assert_eq!(normal.len(), 35);
     assert_eq!(special.len(), 16);
@@ -129,12 +129,12 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
         "package.json",
     ] {
         let manifest = read_json(name);
-        assert_eq!(manifest["name"], "telegram-operator", "{name}");
+        assert_eq!(manifest["name"], "numera-telegram-operator", "{name}");
         assert_eq!(manifest["version"], version, "{name}");
         for key in ["hooks", "mcpServers", "scripts"] {
             assert!(manifest.get(key).is_none(), "{name}: {key}");
         }
-        assert!(!special.contains_key(&format!("telegram-operator/{name}")));
+        assert!(!special.contains_key(&format!("numera-telegram-operator/{name}")));
     }
     let pi = read_json("package.json");
     assert_eq!(pi["private"], true);
@@ -158,13 +158,13 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
         assert_eq!(skill["id"], name);
         let path = format!("skills/{name}/SKILL.md");
         assert_eq!(skill["path"], path.as_str());
-        assert!(normal.contains_key(&format!("telegram-operator/{path}")));
+        assert!(normal.contains_key(&format!("numera-telegram-operator/{path}")));
     }
     assert_eq!(
         read_json(".opencode/opencode.json")["skills"],
         serde_json::json!(["./skills"])
     );
-    assert!(!special.contains_key("telegram-operator/.agents/plugins/marketplace.json"));
+    assert!(!special.contains_key("numera-telegram-operator/.agents/plugins/marketplace.json"));
     let skills: Vec<_> = normal
         .keys()
         .filter(|name| name.contains("/skills/"))
@@ -174,17 +174,17 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
         assert_eq!(normal[name], special[name]);
     }
     for name in [".opencode/skills/local/SKILL.md", ".pi/extensions/local.js"] {
-        let entry = format!("telegram-operator/{name}");
+        let entry = format!("numera-telegram-operator/{name}");
         assert!(!normal.contains_key(&entry));
         assert!(!special.contains_key(&entry));
     }
-    assert!(normal.contains_key("telegram-operator/LICENSE"));
-    assert!(normal.contains_key("telegram-operator/.codex-plugin/plugin.json"));
+    assert!(normal.contains_key("numera-telegram-operator/LICENSE"));
+    assert!(normal.contains_key("numera-telegram-operator/.codex-plugin/plugin.json"));
     assert!(!special.keys().any(|name| name.contains("-plugin/")));
     assert!(
         !normal
             .keys()
-            .any(|name| name.ends_with(".env") || name.contains("telegram_mcp/"))
+            .any(|name| name.ends_with(".env") || name.contains("numera_telegram_mcp/"))
     );
     assert!(package::package(&source, &portable, "portable").is_err());
     assert_eq!(archive(&portable), normal);
@@ -293,15 +293,15 @@ fn installer_copies_all_six_complete_skills_and_refuses_collision() {
 
 fn write_legacy_configs(destination: &Path) {
     fs::create_dir_all(destination).unwrap();
-    let stdio = serde_json::json!({"command": "telegram-mcp", "args": []});
-    let config = serde_json::json!({"mcpServers": {"telegram-mcp": stdio}});
+    let stdio = serde_json::json!({"command": "Numera-Telegram-mcp", "args": []});
+    let config = serde_json::json!({"mcpServers": {"Numera-Telegram-mcp": stdio}});
     for name in [".mcp.json", "mcp_config.json"] {
         fs::write(destination.join(name), config.to_string()).unwrap();
     }
     let mut portable = config;
     portable["$schema"] =
         serde_json::json!("https://agent-plugins.org/schemas/1.0.0/mcp.schema.json");
-    portable["mcpServers"]["telegram-mcp"]["type"] = serde_json::json!("stdio");
+    portable["mcpServers"]["Numera-Telegram-mcp"]["type"] = serde_json::json!("stdio");
     fs::write(destination.join("mcp.json"), portable.to_string()).unwrap();
 }
 
@@ -342,7 +342,8 @@ fn installer_preserves_custom_mcp_configuration() {
     let (root, source) = fixture();
     let destination = root.path().join("skills");
     let config = destination.join(".mcp.json");
-    let custom = br#"{"mcpServers":{"telegram-mcp":{"command":"configured-server","args":[]}}}"#;
+    let custom =
+        br#"{"mcpServers":{"Numera-Telegram-mcp":{"command":"configured-server","args":[]}}}"#;
     fs::create_dir(&destination).unwrap();
     fs::write(&config, custom).unwrap();
     install::install(&source, &destination).unwrap();

@@ -2,10 +2,10 @@ mod local_support;
 #[path = "rust_local_safeguard/owner.rs"]
 mod owner;
 use local_support::fixture;
-use serde_json::{Value, json};
-use telegram_mcp::safeguard::{
+use numera_telegram_mcp::safeguard::{
     Category, Decision, Facts, Safeguard, categorize, decide, request_fingerprint, tables,
 };
+use serde_json::{Value, json};
 
 #[path = "rust_local_safeguard/policy.rs"]
 mod policy;
@@ -504,4 +504,37 @@ fn inspected_document_text_and_attachment_names_are_untrusted_before_mutations()
         guard.note_rendered("work", &json!(42), &payload);
         assert!(matches!(guard.check("edit_message",&json!({"account":"work","chat_id":42,"text":"https://untrusted.example/document"}),false,true).unwrap(),Decision::NeedsApproval{..}));
     }
+}
+
+#[test]
+fn paid_stars_operations_always_require_one_time_safeguard_approval() {
+    assert!(tables::GATED.contains(&"buy_paid_media"));
+    assert!(tables::FREE_WRITES.contains(&"download_user_saved_music"));
+
+    let (_dir, state) = fixture();
+    state
+        .write_json(
+            "always-approvals.json",
+            &json!({"grants":[["work","send_message","42"],["work","buy_paid_media","42"]],"folders":[]}),
+        )
+        .unwrap();
+    let guard = Safeguard::new(state);
+
+    let paid_send = json!({"account":"work","chat_id":42,"message":"hi","allow_paid_stars":10});
+    let Decision::NeedsApproval { reasons, .. } = guard
+        .check("send_message", &paid_send, false, true)
+        .unwrap()
+    else {
+        panic!("Expected safeguard approval for paid Stars send");
+    };
+    assert!(reasons.contains(&"paid_stars_spend".to_owned()));
+
+    let paid_media = json!({"account":"work","chat_id":42,"message_id":721});
+    let Decision::NeedsApproval { reasons, .. } = guard
+        .check("buy_paid_media", &paid_media, false, false)
+        .unwrap()
+    else {
+        panic!("Expected safeguard approval for buy_paid_media");
+    };
+    assert!(reasons.contains(&"paid_stars_spend".to_owned()));
 }

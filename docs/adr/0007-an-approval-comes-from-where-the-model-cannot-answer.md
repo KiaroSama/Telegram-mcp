@@ -73,7 +73,7 @@ must be able to say yes.
 
 The owner asked that the rules deciding what may run live apart from the tools and say,
 where an agent will see it, that they are not an agent's to change. They live in
-`telegram_mcp/safeguard/`. Every file there opens with a do-not-edit notice, the
+`numera_telegram_mcp/safeguard/`. Every file there opens with a do-not-edit notice, the
 package README repeats it, `.github/CODEOWNERS` makes the owner the reviewer of that
 path, and `docs/INSTALL.md` tells agents the same: an AI agent may change the kernel
 only when the owner explicitly asked for that exact change in the current conversation.
@@ -89,6 +89,6 @@ the agent's inability to reach it, so the owner asked for that to be complete: a
 naming the bot's chat in any spelling (id, `@name`, `t.me/` or `tg://resolve` link) is
 refused; a tool call aimed at an approval message the server posted in Saved Messages is
 refused whatever it would do to it; and every tool result is scrubbed of approval requests
-and of every approval code this server issued (`telegram_mcp/safeguard/sealed.py`). The
+and of every approval code this server issued (`numera_telegram_mcp/safeguard/sealed.py`). The
 agent can neither see a code nor touch the message that carries it, so an answer can only
 come from a person on another device.

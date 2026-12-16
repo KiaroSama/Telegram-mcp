@@ -11,7 +11,7 @@ async fn cli(root: &Path, source: &str, process_source: Option<&str>) -> Output 
     let files = root.join("files");
     std::fs::create_dir_all(&files).unwrap();
     std::fs::write(root.join(".env"), source).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"));
     command
         .current_dir(root)
         .args(["accounts", "--json"])
@@ -137,7 +137,7 @@ async fn invalid_public_inventory_source_reports_no_private_values_on_error() {
 }
 
 fn selected_cli(root: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"));
     command
         .current_dir(root)
         .stdin(Stdio::null())
@@ -276,7 +276,7 @@ async fn account_removal_cli_archives_the_session_and_preserves_unrelated_config
         .arg(&source)
         .args(["--key", "TELEGRAM_SESSION_NAME_WORK", "--state-dir"])
         .arg(&state)
-        .env("TELEGRAM_MCP_LOG_FILE", &runtime_log)
+        .env("NUMERA_TELEGRAM_MCP_LOG_FILE", &runtime_log)
         .env("RUST_LOG", "trace");
     let output = tokio::time::timeout(Duration::from_secs(20), command.output())
         .await

@@ -1,9 +1,9 @@
 //! Actual loopback HTTP streams against the production capability router.
 #[path = "local_support/mod.rs"]
 mod local_support;
+use numera_telegram_mcp::{state::State, transfer::Transfers};
 use serde_json::Value;
 use std::{path::PathBuf, sync::Arc, time::Duration};
-use telegram_mcp::{state::State, transfer::Transfers};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
@@ -23,7 +23,7 @@ impl Server {
         let transfers = Arc::new(Transfers::new(state.clone()));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        let app = telegram_mcp::transfer::http::router(transfers.clone());
+        let app = numera_telegram_mcp::transfer::http::router(transfers.clone());
         let task = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
         });

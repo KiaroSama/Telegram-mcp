@@ -54,7 +54,7 @@ async fn story_privacy_is_required_before_upload() {
 #[tokio::test]
 async fn posted_story_uses_explicit_privacy_and_period() {
     let m = Mock::new();
-    let state = telegram_mcp::state::State::global().unwrap();
+    let state = numera_telegram_mcp::state::State::global().unwrap();
     let temp = tempfile::tempdir_in(&state.file_roots()[0]).unwrap();
     let photo = temp.path().join("photo.jpg");
     std::fs::write(&photo, b"synthetic uploaded photo bytes").unwrap();

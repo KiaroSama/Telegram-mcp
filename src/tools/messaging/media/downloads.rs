@@ -262,6 +262,7 @@ pub async fn run_with_state(
         }
         media
     };
+    let media = super::super::paid::unwrap_paid_media(media, mid, a)?;
     if let Some(size) = declared_size(&media) {
         ensure!(
             size <= cap as u64,

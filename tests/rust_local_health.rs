@@ -1,12 +1,12 @@
 mod local_support;
 use hmac::{Hmac, KeyInit, Mac};
 use local_support::fixture;
+use numera_telegram_mcp::account_manager::{
+    config_digest, session_health_probe_with_state, session_health_with_state,
+};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use std::io::{Read, Write};
-use telegram_mcp::account_manager::{
-    config_digest, session_health_probe_with_state, session_health_with_state,
-};
 
 fn service(response: Value) -> (String, std::thread::JoinHandle<String>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -30,7 +30,7 @@ fn proof(purpose: &str, nonce: &str, target: &str, status: u16, body: &[u8]) -> 
     let mut mac = Hmac::<Sha256>::new_from_slice("t".repeat(32).as_bytes()).unwrap();
     let status_bytes = status.to_be_bytes();
     for bytes in [
-        b"telegram-mcp-health-v2\0".as_slice(),
+        b"Numera-Telegram-mcp-health-v2\0".as_slice(),
         purpose.as_bytes(),
         b"\0",
         nonce.as_bytes(),
@@ -456,7 +456,8 @@ async fn active_probe_falls_back_to_locked_direct_probe_only_when_service_is_abs
         "updates_state":{"pts":0,"qts":0,"date":0,"seq":0,"channels":[]}});
     state.write_json("work.session.json", &data).unwrap();
     let probe = || session_health_probe_with_state(&state, &env, key);
-    let owner = telegram_mcp::session::PersistentSession::open(state.clone(), "work").unwrap();
+    let owner =
+        numera_telegram_mcp::session::PersistentSession::open(state.clone(), "work").unwrap();
     let busy = probe().await.unwrap();
     assert_eq!(busy["status"], "busy");
     assert_eq!(busy["repairable"], false);

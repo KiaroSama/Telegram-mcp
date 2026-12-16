@@ -521,5 +521,38 @@ async fn unknown_channel_metadata_does_not_invent_a_forum_or_supergroup() {
     assert!(!peer.forum);
 }
 
+struct FailingReader(Option<InvocationError>);
+impl BatchReader for FailingReader {
+    async fn read(&mut self) -> std::result::Result<Batch, InvocationError> {
+        Err(self.0.take().expect("reader called once"))
+    }
+}
+
+#[tokio::test]
+async fn read_batch_classifies_retiring_and_updates_only_stream_stops() {
+    let (_temp, state) = fixture();
+    let session = PersistentSession::open(Arc::clone(&state), "stream").unwrap();
+
+    let mut dropped = FailingReader(Some(InvocationError::Dropped("updates closed")));
+    assert!(matches!(
+        read_batch(&mut dropped, &session).await,
+        Err(StreamStop::Retire)
+    ));
+
+    let mut decode = FailingReader(Some(InvocationError::Deserialize(
+        grammers_mtproto::mtp::DeserializeError::MessageBufferTooSmall,
+    )));
+    assert!(matches!(
+        read_batch(&mut decode, &session).await,
+        Err(StreamStop::UpdatesOnly)
+    ));
+
+    let mut invalid_dc = FailingReader(Some(InvocationError::InvalidDc));
+    assert!(matches!(
+        read_batch(&mut invalid_dc, &session).await,
+        Err(StreamStop::Retire)
+    ));
+}
+
 // Keep the fully qualified names used by the CI test inventory.
 include!("backend_updates/checkpoint.rs");

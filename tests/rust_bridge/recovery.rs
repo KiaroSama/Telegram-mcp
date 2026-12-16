@@ -70,7 +70,7 @@ async fn owner_auth_rejection_is_typed_but_tools_call_domain_errors_are_http_200
             .headers()
             .get(reqwest::header::WWW_AUTHENTICATE)
             .and_then(|header| header.to_str().ok()),
-        Some("Bearer realm=\"telegram-mcp\"")
+        Some("Bearer realm=\"Numera-Telegram-mcp\"")
     );
 
     let token = record["token"].as_str().unwrap();

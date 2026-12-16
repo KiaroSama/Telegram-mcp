@@ -3,9 +3,9 @@
 #[path = "common/messaging.rs"]
 mod support;
 use grammers_tl_types::{self as tl, Deserializable, Serializable};
+use numera_telegram_mcp::tl::Schema;
 use serde_json::{Value, json};
 use support::*;
-use telegram_mcp::tl::Schema;
 
 fn native(markup: tl::enums::ReplyMarkup) -> Value {
     let bytes = markup.to_bytes();

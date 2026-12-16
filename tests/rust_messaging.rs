@@ -554,7 +554,7 @@ async fn zero_context_returns_only_the_selected_message_window() {
 
 #[tokio::test]
 async fn fetching_an_account_global_id_never_returns_another_chats_message() {
-    use telegram_mcp::tools::messaging::helpers::fetch;
+    use numera_telegram_mcp::tools::messaging::helpers::fetch;
     let mut other = message(9, "private in another chat");
     other["peer_id"] = json!({"_":"peerUser","user_id":"8"});
     let w = Wire::new(vec![messages(vec![other])]);
@@ -571,7 +571,7 @@ async fn fetching_an_account_global_id_never_returns_another_chats_message() {
 
 #[tokio::test]
 async fn fetched_messages_must_match_the_requested_peer_type_and_id() {
-    use telegram_mcp::tools::messaging::helpers::fetch;
+    use numera_telegram_mcp::tools::messaging::helpers::fetch;
     for peer in [
         json!({"_":"inputPeerUser","user_id":"7","access_hash":"13"}),
         json!({"_":"inputPeerChat","chat_id":"7"}),

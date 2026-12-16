@@ -6,15 +6,15 @@ fn temporary_root() -> tempfile::TempDir {
 }
 
 fn command(root: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"));
     let files = root.join("files");
     fs::create_dir_all(&files).unwrap();
     command
         .arg("operator-plugin")
         .current_dir(root)
         .env_remove("TELEGRAM_ENV_FILE")
-        .env_remove("TELEGRAM_MCP_LOG_FILE")
-        .env_remove("TELEGRAM_MCP_LOG_MAX_BYTES")
+        .env_remove("NUMERA_TELEGRAM_MCP_LOG_FILE")
+        .env_remove("NUMERA_TELEGRAM_MCP_LOG_MAX_BYTES")
         .env("TELEGRAM_STATE_DIR", root.join("private-state"))
         .env(
             "TELEGRAM_FILE_ROOTS",
@@ -34,7 +34,7 @@ fn native_installer_cli_uses_explicit_source_and_preserves_collision() {
     let stale = skills.join(".mcp.json");
     fs::write(
         &stale,
-        br#"{"mcpServers":{"telegram-mcp":{"command":"telegram-mcp","args":[]}}}"#,
+        br#"{"mcpServers":{"Numera-Telegram-mcp":{"command":"Numera-Telegram-mcp","args":[]}}}"#,
     )
     .unwrap();
     let run = command(root.path())
@@ -111,7 +111,7 @@ fn native_packager_cli_creates_a_real_archive_without_runtime_state() {
         "package.json",
     ] {
         archive
-            .by_name(&format!("telegram-operator/{name}"))
+            .by_name(&format!("numera-telegram-operator/{name}"))
             .unwrap();
     }
     for name in archive.file_names() {

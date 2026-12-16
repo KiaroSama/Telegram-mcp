@@ -74,7 +74,7 @@ cases in `tests/rust_launchers/windows.rs` run on both Windows architectures, in
 the separate launcher jobs. Check those jobs after launcher changes. These tests invoke the actual compiled Rust executable where
 native behavior is required and use a synthetic child for protocol/exit forwarding.
 The four historical PowerShell suites remain recorded in the migration baseline;
-they are not files executed by the current workflow. Release jobs use the same `telegram-mcp` executable to check top-level help,
+they are not files executed by the current workflow. Release jobs use the same `Numera-Telegram-mcp` executable to check top-level help,
 `emoji-studio --help` and `operator-plugin --help` on each supported architecture.
 
 ## CI and coverage

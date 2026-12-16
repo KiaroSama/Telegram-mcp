@@ -30,15 +30,15 @@ jobs:
           ref: ${{ env.VALIDATED_SHA }}
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - run: docker build --tag telegram-mcp:ci .
+      - run: docker build --tag numera-telegram-mcp:ci .
       - name: The image runs its compiled binary without credentials
-        run: docker run --rm telegram-mcp:ci --version
+        run: docker run --rm numera-telegram-mcp:ci --version
       - name: Store the exact tested image for persistence checks
-        run: docker save telegram-mcp:ci --output telegram-mcp-image.tar
+        run: docker save numera-telegram-mcp:ci --output numera-telegram-mcp-image.tar
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-container-image
-          path: telegram-mcp-image.tar
+          path: numera-telegram-mcp-image.tar
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
@@ -51,37 +51,37 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: native-container-image
-      - run: docker load --input telegram-mcp-image.tar
+      - run: docker load --input numera-telegram-mcp-image.tar
       - name: The compiled service resolves state under the persistent mount
         run: |
           set -euo pipefail
-          resolved=$(docker run --rm telegram-mcp:ci state-path)
+          resolved=$(docker run --rm numera-telegram-mcp:ci state-path)
           case "$resolved" in /data/*) ;; *) exit 1 ;; esac
       - name: One non-root container writes private fixture state
         run: |
           set -euo pipefail
-          docker volume create telegram-mcp-ci-state
-          docker run --rm --volume telegram-mcp-ci-state:/data --entrypoint sh telegram-mcp:ci -c '
+          docker volume create numera-telegram-mcp-ci-state
+          docker run --rm --volume numera-telegram-mcp-ci-state:/data --entrypoint sh numera-telegram-mcp:ci -c '
             set -eu
             test "$(id -u)" != 0
-            test "$(stat -c %a /data/state/telegram-mcp)" = 700
-            printf "%s\n" "synthetic-persistence-fixture" > /data/state/telegram-mcp/fixture.txt
+            test "$(stat -c %a /data/state/numera-telegram-mcp)" = 700
+            printf "%s\n" "synthetic-persistence-fixture" > /data/state/numera-telegram-mcp/fixture.txt
           '
       - name: A replacement container reads exactly the same bytes
         run: |
           set -euo pipefail
-          docker run --rm --volume telegram-mcp-ci-state:/data --entrypoint sh telegram-mcp:ci -c '
+          docker run --rm --volume numera-telegram-mcp-ci-state:/data --entrypoint sh numera-telegram-mcp:ci -c '
             set -eu
-            test "$(cat /data/state/telegram-mcp/fixture.txt)" = synthetic-persistence-fixture
-            test "$(stat -c %a /data/state/telegram-mcp)" = 700
+            test "$(cat /data/state/numera-telegram-mcp/fixture.txt)" = synthetic-persistence-fixture
+            test "$(stat -c %a /data/state/numera-telegram-mcp)" = 700
           '
       - name: Normal container stop drains the service and clears discovery
         shell: bash
         run: |
           set -euo pipefail
-          container=$(docker run -d --volume telegram-mcp-ci-state:/data telegram-mcp:ci serve --http 127.0.0.1:0)
+          container=$(docker run -d --volume numera-telegram-mcp-ci-state:/data numera-telegram-mcp:ci serve --http 127.0.0.1:0)
           trap 'docker rm -f "$container" >/dev/null' EXIT
-          record=/data/state/telegram-mcp/http-service.json
+          record=/data/state/numera-telegram-mcp/http-service.json
           for attempt in {1..60}; do
             if docker exec "$container" sh -c 'test -s "$1" && grep -q pid "$1"' sh "$record"; then
               break
@@ -91,11 +91,11 @@ jobs:
           docker exec "$container" sh -c 'test -s "$1" && grep -q pid "$1"' sh "$record"
           docker stop --timeout 30 "$container" >/dev/null
           test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" = 0
-          docker run --rm --volume telegram-mcp-ci-state:/data --entrypoint sh telegram-mcp:ci \
+          docker run --rm --volume numera-telegram-mcp-ci-state:/data --entrypoint sh numera-telegram-mcp:ci \
             -c 'test "$(cat "$1")" = null' sh "$record"
       - name: Remove the isolated fixture volume
         if: always()
-        run: docker volume rm --force telegram-mcp-ci-state
+        run: docker volume rm --force numera-telegram-mcp-ci-state
   docker_compose:
     name: Validate authenticated Docker Compose
     runs-on: ubuntu-24.04
@@ -125,9 +125,9 @@ jobs:
           docker compose config --quiet
           docker compose config --format json > "$fixture_dir/compose.json"
           jq -e '
-            .services["telegram-mcp"] as $service
+            .services["numera-telegram-mcp"] as $service
             | ($service.environment.TELEGRAM_HTTP_TOKEN | length >= 32)
-              and $service.environment.TELEGRAM_STATE_DIR == "/data/state/telegram-mcp"
+              and $service.environment.TELEGRAM_STATE_DIR == "/data/state/numera-telegram-mcp"
               and $service.environment.TELEGRAM_HTTP_TLS_CERT == "/run/telegram-tls/server.pem"
               and $service.environment.TELEGRAM_HTTP_TLS_KEY == "/run/telegram-tls/server-key.pem"
               and ([ $service.volumes[]

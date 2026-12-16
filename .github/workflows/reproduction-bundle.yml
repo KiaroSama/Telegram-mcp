@@ -41,7 +41,7 @@ jobs:
           cd reproduction/replayed
           mkdir -p .cargo
           cargo vendor --locked vendor > .cargo/config.toml
-          CARGO_HOME="$RUNNER_TEMP/empty-cargo-cache" cargo build --offline --locked --bin telegram-mcp
+          CARGO_HOME="$RUNNER_TEMP/empty-cargo-cache" cargo build --offline --locked --bin Numera-Telegram-mcp
           cd ../..
           rm -rf reproduction/replayed/target reproduction/replayed/.git
           tar -C reproduction -czf reproduction/locked-source-and-vendor.tar.gz replayed

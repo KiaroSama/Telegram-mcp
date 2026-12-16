@@ -4,7 +4,7 @@ fn launch(checkout: &Checkout, script: &str, args: &[&str], input: &str) -> Outp
     run(
         checkout
             .launcher_command(script)
-            .env("TELEGRAM_MCP_BINARY", NATIVE)
+            .env("NUMERA_TELEGRAM_MCP_BINARY", NATIVE)
             .args(args),
         input,
     )
@@ -22,7 +22,7 @@ fn manager_launcher_executes_native_menu_with_relative_state_and_utf8() {
         &["--config", "config with spaces.env"],
         "1\nexit\n",
     ));
-    assert!(text.contains("Telegram MCP account manager"));
+    assert!(text.contains("Numera Telegram mcp account manager"));
     assert!(text.contains("1. work"));
     assert!(checkout.state().is_dir());
     let files = checkout.files("logs", "Manage-Accounts_");
@@ -39,11 +39,11 @@ fn server_launcher_uses_dotenv_and_keeps_protocol_out_of_private_log() {
     let checkout = Checkout::new();
     fs::write(checkout.env_file(), "TELEGRAM_STATE_DIR=\"local state\"\n").unwrap();
     let (stdout, stderr) = success(launch(&checkout, "start-mcp.ps1", &["--help"], ""));
-    assert!(stdout.contains("Usage: telegram-mcp.exe serve"));
+    assert!(stdout.contains("Usage: Numera-Telegram-mcp.exe serve"));
     let logs = checkout.files("local state/logs", "start-mcp_");
     assert_eq!(logs.len(), 1);
     let text = fs::read_to_string(&logs[0]).unwrap();
-    assert!(text.contains("Starting: telegram-mcp serve"));
+    assert!(text.contains("Starting: Numera-Telegram-mcp serve"));
     assert!(text.contains("Stopped with exit code 0"));
     assert!(!text.contains("Usage:"));
     assert!(stderr.contains(&logs[0].file_name().unwrap().to_string_lossy().into_owned()));
@@ -57,15 +57,15 @@ fn process_state_override_wins_and_both_logging_opt_outs_write_nothing() {
         fs::write(checkout.env_file(), "TELEGRAM_STATE_DIR='ignored state'\n").unwrap();
         let mut command = checkout.launcher_command("start-mcp.ps1");
         command
-            .env("TELEGRAM_MCP_BINARY", NATIVE)
+            .env("NUMERA_TELEGRAM_MCP_BINARY", NATIVE)
             .env("TELEGRAM_STATE_DIR", checkout.state());
         if use_flag {
             command.arg("-NoLogToFile");
         } else {
-            command.env("TELEGRAM_MCP_LAUNCHER_LOG", "off");
+            command.env("NUMERA_TELEGRAM_MCP_LAUNCHER_LOG", "off");
         }
         let (stdout, stderr) = success(run(command.arg("--help"), ""));
-        assert!(stdout.contains("Usage: telegram-mcp.exe serve"));
+        assert!(stdout.contains("Usage: Numera-Telegram-mcp.exe serve"));
         assert!(stderr.contains("disabled by"));
         assert!(checkout.files("local state/logs", "start-mcp_").is_empty());
         assert!(!checkout.root().join("ignored state").exists());
@@ -76,7 +76,7 @@ fn process_state_override_wins_and_both_logging_opt_outs_write_nothing() {
 fn both_launchers_use_only_bin_or_a_validated_override() {
     let checkout = Checkout::new();
     fs::write(checkout.env_file(), "TELEGRAM_STATE_DIR='local state'\n").unwrap();
-    let filename = "telegram-mcp.exe";
+    let filename = "Numera-Telegram-mcp.exe";
     let release = checkout.root().join("target/release");
     fs::create_dir_all(&release).unwrap();
     fs::hard_link(NATIVE, release.join(filename))
@@ -91,7 +91,7 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
             "",
         );
         assert!(!output.status.success());
-        assert!(String::from_utf8_lossy(&output.stderr).contains("bin/telegram-mcp.exe"));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("bin/Numera-Telegram-mcp.exe"));
     }
     let bin = checkout.root().join("bin");
     fs::create_dir(&bin).unwrap();
@@ -100,12 +100,12 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
     for (script, usage, flags) in [
         (
             "Manage-Accounts.ps1",
-            "Usage: telegram-mcp.exe manage",
+            "Usage: Numera-Telegram-mcp.exe manage",
             &[][..],
         ),
         (
             "start-mcp.ps1",
-            "Usage: telegram-mcp.exe serve",
+            "Usage: Numera-Telegram-mcp.exe serve",
             &["-NoLogToFile"][..],
         ),
     ] {
@@ -119,11 +119,11 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
                 checkout
                     .launcher_command(script)
                     .args(flags)
-                    .env("TELEGRAM_MCP_BINARY", invalid),
+                    .env("NUMERA_TELEGRAM_MCP_BINARY", invalid),
                 "",
             );
             assert!(!output.status.success());
-            assert!(String::from_utf8_lossy(&output.stderr).contains("TELEGRAM_MCP_BINARY"));
+            assert!(String::from_utf8_lossy(&output.stderr).contains("NUMERA_TELEGRAM_MCP_BINARY"));
         }
     }
 }
@@ -146,7 +146,7 @@ fn start_launcher_forwards_native_failure() {
     );
     assert!(
         checkout
-            .files("xdg state/telegram-mcp/logs", "start-mcp_")
+            .files("xdg state/numera-telegram-mcp/logs", "start-mcp_")
             .is_empty()
     );
 }

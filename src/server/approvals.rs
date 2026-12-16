@@ -103,7 +103,7 @@ impl DialogElicitor for TrustedRequestContext {
             choices.push("always".to_owned());
         }
         let Ok(schema) = ElicitationSchema::builder()
-            .title("Telegram MCP approval")
+            .title("Numera Telegram mcp approval")
             .required_enum_schema("decision", EnumSchema::builder(choices).build())
             .build()
         else {

@@ -43,10 +43,10 @@ fn is_legacy_config(path: &Path, expected: &Value) -> Result<bool> {
 
 fn legacy_configs(destination: &Path) -> Result<Vec<(PathBuf, Value)>> {
     let mut obsolete = Vec::new();
-    let standard = json!({"mcpServers": {"telegram-mcp": {"command": "telegram-mcp", "args": []}}});
+    let standard = json!({"mcpServers": {"Numera-Telegram-mcp": {"command": "Numera-Telegram-mcp", "args": []}}});
     let mut portable = standard.clone();
     portable["$schema"] = json!("https://agent-plugins.org/schemas/1.0.0/mcp.schema.json");
-    portable["mcpServers"]["telegram-mcp"]["type"] = json!("stdio");
+    portable["mcpServers"]["Numera-Telegram-mcp"]["type"] = json!("stdio");
     for (name, expected) in [
         (".mcp.json", &standard),
         ("mcp_config.json", &standard),

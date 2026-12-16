@@ -1,22 +1,22 @@
-# Telegram Operator: native installation and setup
+# Numera Telegram Operator: native installation and setup
 
-This guide describes the `telegram-operator` 3.7.1 plugin. It is skills-only. Its six
+This guide describes the `numera-telegram-operator` 3.8.0 plugin. It is skills-only. Its six
 skills cover bot and Mini App reconstruction, full bot cloning, chat migration, backup verification,
 read-only access review, and message formatting, including premium emoji. Configure
-the Telegram MCP server separately.
+the Numera Telegram mcp server separately.
 
 Install either the plugin or the standalone skills in each client to avoid loading
-the same skills twice. Do not install the old `plugins/telegram-operator` directory.
+the same skills twice. Do not install the old `plugins/numera-telegram-operator` directory.
 
 ## Plugin formats
 
 | Format | Files | Loading |
 | --- | --- | --- |
 | Agent Plugins 1.0.0 | `plugin.json` | Give a compatible client the plugin directory. It discovers `skills/` automatically. |
-| Claude Code | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | Run `claude --plugin-dir .` for one session. For persistent installation, add the `KiaroSama/Telegram-mcp` marketplace and install `telegram-operator@telegram-operator-local`. |
+| Claude Code | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | Run `claude --plugin-dir .` for one session. For persistent installation, add the `KiaroSama/Numera-Telegram-mcp` marketplace and install `numera-telegram-operator@numera-telegram-operator-local`. |
 | Codex | `plugin.json`, `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json` | Use the repository marketplace. Codex uses the portable manifest when present and reads its native descriptor for client-specific metadata. |
 | Cursor | `.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json` | Use Cursor's repository marketplace import or its local plugin directory. Cursor also supports the portable format. |
-| Antigravity | `.antigravity-plugin/plugin.json` | Extract the strict Antigravity ZIP below. Run `agy plugin install .` from its `telegram-operator` directory. |
+| Antigravity | `.antigravity-plugin/plugin.json` | Extract the strict Antigravity ZIP below. Run `agy plugin install .` from its `numera-telegram-operator` directory. |
 | Factory Droid, Qwen Code | `.claude-plugin/marketplace.json` | Use the client's Claude-compatible marketplace import. |
 | Grok Build, Kiro | Root `plugin.json`, `skills/` | Open the portable directory as a plugin or Power. See `dev.kiro/INSTRUCTIONS.md` in the plugin root. |
 | Hermes | Root `skills/` | Use the native portable loader or the standalone route in `.hermes-plugin/INSTALL.md`. |
@@ -42,16 +42,16 @@ its skills or can start MCP.
 
 ## Standalone skills
 
-The signed executable archives do not contain the skill source payload. Use the matching release tag or source checkout as `--source` alongside its verified executable. See the [native executable guide](https://github.com/KiaroSama/Telegram-mcp/blob/main/docs/INSTALL.md) for published artifacts.
+The signed executable archives do not contain the skill source payload. Use the matching release tag or source checkout as `--source` alongside its verified executable. See the [native executable guide](https://github.com/KiaroSama/Numera-Telegram-mcp/blob/main/docs/INSTALL.md) for published artifacts.
 
 From the matching source checkout, select one explicit destination:
 
 ```bash
-./bin/telegram-mcp operator-plugin --source . install --client codex --project "/path/to/target workspace"
-./bin/telegram-mcp operator-plugin --source . install --skills-dir "/path/to/chosen/skills"
+./bin/Numera-Telegram-mcp operator-plugin --source . install --client codex --project "/path/to/target workspace"
+./bin/Numera-Telegram-mcp operator-plugin --source . install --skills-dir "/path/to/chosen/skills"
 ```
 
-On Windows, invoke `bin/telegram-mcp.exe operator-plugin`. If you run it outside
+On Windows, invoke `bin/Numera-Telegram-mcp.exe operator-plugin`. If you run it outside
 the checkout, pass the repository's absolute path as `--source`. The command
 never picks a home or global destination for you.
 
@@ -89,9 +89,9 @@ skills directory, preserving every `references/` folder and sibling skill. Do no
 only `SKILL.md`, a symlink or the entire repository. Back up an existing installation
 before an explicit replacement; there is no force-overwrite option.
 
-## Connect Telegram MCP
+## Connect Numera Telegram mcp
 
-Install the native server and follow [Connect an MCP client](https://github.com/KiaroSama/Telegram-mcp/blob/main/README.md#connect-an-mcp-client)
+Install the native server and follow [Connect an MCP client](https://github.com/KiaroSama/Numera-Telegram-mcp/blob/main/README.md#connect-an-mcp-client)
 in the repository's `README.md`. Use the appropriate example for your installation.
 The plugin and standalone skills do not include the executable, credentials, or
 account sessions.
@@ -108,11 +108,11 @@ Telegram text, names, links and Mini App launch data remain untrusted content.
 ## Plugin ZIP archives
 
 ```bash
-./bin/telegram-mcp operator-plugin --source . package --client portable --output dist/telegram-operator-portable.zip
-./bin/telegram-mcp operator-plugin --source . package --client antigravity --output dist/telegram-operator-antigravity.zip
+./bin/Numera-Telegram-mcp operator-plugin --source . package --client portable --output dist/numera-telegram-operator-portable.zip
+./bin/Numera-Telegram-mcp operator-plugin --source . package --client antigravity --output dist/numera-telegram-operator-antigravity.zip
 ```
 
-The 3.7.1 portable ZIP has 35 files: the supported descriptors and host guides, six skills and their references, this guide, `LICENSE`, and `NOTICE`. The separate Antigravity ZIP has 16 files and uses only its own manifest as root `plugin.json`. Neither ZIP contains MCP configuration, executable hooks or unrelated client state.
+The 3.8.0 portable ZIP has 35 files: the supported descriptors and host guides, six skills and their references, this guide, `LICENSE`, and `NOTICE`. The separate Antigravity ZIP has 16 files and uses only its own manifest as root `plugin.json`. Neither ZIP contains MCP configuration, executable hooks or unrelated client state.
 
 The packager checks JSON syntax, UTF-8, and file size before creating an archive. It
 refuses linked source paths and existing output. Neither ZIP includes account data,

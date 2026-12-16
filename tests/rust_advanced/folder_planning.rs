@@ -56,7 +56,7 @@ impl Planner {
 #[async_trait]
 impl Telegram for Planner {
     async fn invoke(&self, name: &str, args: Value) -> Result<Value> {
-        telegram_mcp::tl::Schema::global().encode_call(name, &args)?;
+        numera_telegram_mcp::tl::Schema::global().encode_call(name, &args)?;
         self.calls.lock().unwrap().push((name.into(), args.clone()));
         match name {
             "messages.getDialogFilters" => Ok(self.filters.lock().unwrap().clone()),

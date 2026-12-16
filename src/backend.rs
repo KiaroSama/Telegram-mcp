@@ -187,7 +187,7 @@ impl Native {
         let source = config::source_from(snapshot, label)
             .map(|(key, value)| (key, crate::account_manager::config_digest(&value)));
         let mut connection = ConnectionParams {
-            app_version: format!("telegram-mcp/{}", env!("CARGO_PKG_VERSION")),
+            app_version: format!("Numera-Telegram-mcp/{}", env!("CARGO_PKG_VERSION")),
             retry_policy: Box::new(NoRetries),
             ..Default::default()
         };

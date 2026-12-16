@@ -4,12 +4,12 @@ use serde_json::json;
 #[tokio::test]
 async fn cancelled_member_removal_holds_account_serialization_until_cleanup_finishes() {
     use async_trait::async_trait;
+    use numera_telegram_mcp::{backend::Telegram, tools::identity};
     use serde_json::Value;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
-    use telegram_mcp::{backend::Telegram, tools::identity};
     struct Owned {
         mock: Arc<Mock>,
         token: Option<Arc<dyn Send + Sync>>,

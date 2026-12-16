@@ -18,7 +18,7 @@ impl Telegram for ReplyFixture {
                     raw["reply_to"]["reply_to_msg_id"] = json!(99);
                     raw["reply_to"]["reply_to_peer_id"] = json!({"_":"peerUser","user_id":"7"});
                 }
-                let schema = telegram_mcp::tl::Schema::global();
+                let schema = numera_telegram_mcp::tl::Schema::global();
                 *message = schema.decode("Message", &schema.encode_object(&raw)?)?;
             }
         }

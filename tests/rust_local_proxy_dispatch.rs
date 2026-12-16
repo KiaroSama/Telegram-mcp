@@ -2,9 +2,9 @@ mod local_dispatch_support;
 #[path = "rust_proxy_transport/support.rs"]
 mod transport_support;
 use local_dispatch_support::{Api, call, isolated};
+use numera_telegram_mcp::backend::Telegram;
+use numera_telegram_mcp::{state::State, tools::local::proxies::parse_proxy};
 use serde_json::json;
-use telegram_mcp::backend::Telegram;
-use telegram_mcp::{state::State, tools::local::proxies::parse_proxy};
 
 #[tokio::test]
 async fn proxy_pools_persist_protocol_results_and_remove_only_selected_memberships() {
@@ -239,7 +239,7 @@ async fn telegram_source_urls_are_normalized_before_history_resolution_without_r
             "messages.getHistory",
             json!({"messages":[{"message":link}]}),
         );
-        telegram_mcp::tools::local::call(
+        numera_telegram_mcp::tools::local::call(
             &api,
             "add_proxies",
             &json!({"source":source,"account":"work"}),

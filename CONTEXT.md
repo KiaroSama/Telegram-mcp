@@ -1,6 +1,6 @@
 # Project context
 
-`telegram-mcp` is a native Rust Telegram user-account MCP server. The official MCP Rust
+`Numera-Telegram-mcp` is a native Rust Telegram user-account MCP server. The official MCP Rust
 SDK owns transports; grammers owns the authenticated MTProto connection; this project
 owns tool behavior, compatibility adapters, validation, access policy and private state.
 The checked-in tool schema and the behavioral migration baseline are contracts, not

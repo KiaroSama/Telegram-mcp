@@ -68,6 +68,7 @@ fn location(directory: &Path, binding: &AuthorizationBinding) -> std::path::Path
 fn mac(inventory: &Inventory, key: &[u8; 32]) -> Result<Hmac<Sha256>> {
     let mut mac =
         Hmac::<Sha256>::new_from_slice(key).context("Invalid secret-chat snapshot key")?;
+    // Keep the on-disk v080 upgrade receipt MAC tag unchanged across rebrands.
     mac.update(b"telegram-mcp/custody-upgrade/v080\0");
     mac.update(&serde_json::to_vec(inventory)?);
     Ok(mac)

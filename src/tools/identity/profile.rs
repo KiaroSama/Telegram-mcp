@@ -1,3 +1,4 @@
+mod music;
 mod privacy;
 
 use super::base::*;
@@ -12,6 +13,8 @@ pub const NAMES: &[&str] = &[
     "set_profile_photo",
     "delete_profile_photo",
     "get_full_user",
+    "get_user_saved_music",
+    "download_user_saved_music",
     "get_bot_info",
     "set_bot_commands",
     "get_user_photos",
@@ -83,9 +86,23 @@ async fn previous_photos(api: &dyn Telegram, target: &Value) -> Result<Vec<Value
     }
     anyhow::bail!("Profile photo history exceeds the bounded scan; nothing was uploaded or deleted")
 }
+pub async fn download_saved_music_with_state(
+    api: &dyn Telegram,
+    state: &crate::state::State,
+    a: &Value,
+) -> Result<Value> {
+    music::run_with_state(api, state, a).await
+}
+
 pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
     if name == "get_privacy_settings" || name == "set_privacy_settings" {
         return privacy::run(api, name, a).await;
+    }
+    if name == "get_user_saved_music" {
+        return music::get(api, a).await;
+    }
+    if name == "download_user_saved_music" {
+        return music::run_download(api, a).await;
     }
     if name == "list_authorizations"
         || name.contains("authorization")

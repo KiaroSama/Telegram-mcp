@@ -1,10 +1,10 @@
 # Operating the native shared service
 
-Use the signed installation's `bin/telegram-mcp` on Linux or
-`bin/telegram-mcp.exe` on Windows, with the intended private configuration:
+Use the signed installation's `bin/Numera-Telegram-mcp` on Linux or
+`bin/Numera-Telegram-mcp.exe` on Windows, with the intended private configuration:
 
 ```bash
-./bin/telegram-mcp serve --http 127.0.0.1:8765
+./bin/Numera-Telegram-mcp serve --http 127.0.0.1:8765
 ```
 
 The `/mcp` endpoint uses bearer authentication. Configure an explicit private
@@ -15,7 +15,7 @@ to plaintext. Clients must validate the service certificate and supply the beare
 over HTTPS. The native bridge attaches stdio clients to a loopback HTTP or validated HTTPS service rather
 than creating an independent authenticated Telegram client per application.
 
-`telegram-mcp bridge` is also the explicit native startup entry point. If discovery
+`Numera-Telegram-mcp bridge` is also the explicit native startup entry point. If discovery
 does not identify a live owner, it serializes startup, verifies that the configured
 loopback port is free and launches the same executable with the selected configuration.
 It waits at most 30 seconds for owner identity and authenticated readiness. Failed
@@ -33,8 +33,8 @@ protocol, and keep its discovery file private.
 
 Authorization stores are account-scoped and exclusive. A second process must not
 ignore or delete a live account lease. Closing an MCP transport session does not mean
-the account store should be erased. Use `telegram-mcp accounts --json` and
-`telegram-mcp health --json` to inspect locally recorded state without revealing keys.
+the account store should be erased. Use `Numera-Telegram-mcp accounts --json` and
+`Numera-Telegram-mcp health --json` to inspect locally recorded state without revealing keys.
 
 HTTP reachability and Telegram connectivity are separate facts. A responsive listener
 may still be offline from Telegram; a transport-only probe cannot establish delivery,

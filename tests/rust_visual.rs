@@ -1,11 +1,11 @@
+use numera_telegram_mcp::export::{media, render, settings};
+use numera_telegram_mcp::tools::visual::{capture, images};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use telegram_mcp::export::{media, render, settings};
-use telegram_mcp::tools::visual::{capture, images};
 
 #[test]
 fn listed_decimal_window_handles_are_valid_public_capture_arguments() {
-    let tools = telegram_mcp::server::catalogue().unwrap();
+    let tools = numera_telegram_mcp::server::catalogue().unwrap();
     for name in [
         "get_telegram_screen",
         "get_telegram_region",
@@ -23,7 +23,7 @@ fn listed_decimal_window_handles_are_valid_public_capture_arguments() {
                     args.as_object_mut().unwrap().remove(key);
                 }
             }
-            telegram_mcp::server::validate_arguments(&mut args, &tool.input_schema).unwrap();
+            numera_telegram_mcp::server::validate_arguments(&mut args, &tool.input_schema).unwrap();
             assert_eq!(capture::normalize(name, &args).unwrap()["hwnd"], handle);
         }
     }
@@ -491,7 +491,7 @@ fn export_filename_preserves_unicode() {
 
 #[test]
 fn capture_normalizes_decimal_region_strings_before_the_worker() {
-    let request = telegram_mcp::tools::visual::capture::normalize(
+    let request = numera_telegram_mcp::tools::visual::capture::normalize(
         "get_telegram_region",
         &json!({"left":"0","top":"1","right":"100","bottom":"101"}),
     )
@@ -552,15 +552,20 @@ fn export_choices_refuse_oversized_file_limit() {
 #[test]
 fn unrelated_tool_does_not_route_to_export() {
     let api = NoNetwork;
-    let result = tokio::runtime::Runtime::new()
-        .unwrap()
-        .block_on(telegram_mcp::export::call(&api, "send_message", &json!({})));
+    let result =
+        tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(numera_telegram_mcp::export::call(
+                &api,
+                "send_message",
+                &json!({}),
+            ));
     assert!(result.is_none());
 }
 
 struct NoNetwork;
 #[async_trait::async_trait]
-impl telegram_mcp::backend::Telegram for NoNetwork {
+impl numera_telegram_mcp::backend::Telegram for NoNetwork {
     async fn invoke(&self, _method: &str, _params: Value) -> anyhow::Result<Value> {
         panic!("No network should be reached");
     }

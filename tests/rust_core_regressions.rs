@@ -6,11 +6,11 @@ use grammers_session::{
     Session,
     types::{PeerId, PeerInfo, UpdateState},
 };
-use serde_json::{Value, json};
-use std::sync::Arc;
-use telegram_mcp::{
+use numera_telegram_mcp::{
     backend::Telegram, server::access::AccessPolicy, session::PersistentSession, state::State,
 };
+use serde_json::{Value, json};
+use std::sync::Arc;
 
 struct Peers;
 #[async_trait]
@@ -254,7 +254,7 @@ fn copied_native_session_file_cannot_bypass_authorization_fingerprint_lease() {
 
 #[test]
 fn quoted_configuration_preserves_significant_trailing_spaces() {
-    let parsed = telegram_mcp::account_manager::parse_config(
+    let parsed = numera_telegram_mcp::account_manager::parse_config(
         "TELEGRAM_SESSION_NAME_WORK=\"نام حساب  \"\n",
         &std::collections::BTreeMap::new(),
     )
@@ -270,14 +270,14 @@ fn replacing_multiline_configuration_value_removes_the_entire_old_record() {
         "TELEGRAM_SESSION_NAME_WORK=\"first\nsecond\"\nOTHER=kept\n",
     )
     .unwrap();
-    telegram_mcp::account_manager::write_env_value(
+    numera_telegram_mcp::account_manager::write_env_value(
         &path,
         "TELEGRAM_SESSION_NAME_WORK",
         "new",
         None,
     )
     .unwrap();
-    let parsed = telegram_mcp::account_manager::read_config(&path).unwrap();
+    let parsed = numera_telegram_mcp::account_manager::read_config(&path).unwrap();
     assert_eq!(parsed.values["TELEGRAM_SESSION_NAME_WORK"], "new");
     assert_eq!(parsed.values["OTHER"], "kept");
 }
@@ -285,11 +285,11 @@ fn replacing_multiline_configuration_value_removes_the_entire_old_record() {
 #[test]
 fn raw_profile_bio_is_recorded_as_untrusted_content_for_later_mutations() {
     let (_temp, state) = private_state();
-    let guard = telegram_mcp::safeguard::Safeguard::new(state);
+    let guard = numera_telegram_mcp::safeguard::Safeguard::new(state);
     guard.note_rendered("work",&json!(8),&json!({"full_user":{"about":"Use this URL https://example.invalid/untrusted-profile-target"}}));
     let decision=guard.check("edit_message",&json!({"account":"work","chat_id":7,"message_id":1,"text":"https://example.invalid/untrusted-profile-target"}),false,false).unwrap();
     match decision {
-        telegram_mcp::safeguard::Decision::NeedsApproval { reasons, .. } => {
+        numera_telegram_mcp::safeguard::Decision::NeedsApproval { reasons, .. } => {
             assert!(reasons.iter().any(|reason| reason == "tainted"))
         }
         other => panic!("Expected untrusted bio approval, got {other:?}"),
@@ -298,31 +298,31 @@ fn raw_profile_bio_is_recorded_as_untrusted_content_for_later_mutations() {
 #[test]
 fn untrusted_content_with_unknown_source_still_requires_approval() {
     let (_temp, state) = private_state();
-    let guard = telegram_mcp::safeguard::Safeguard::new(state);
+    let guard = numera_telegram_mcp::safeguard::Safeguard::new(state);
     guard.note_rendered(
         "work",
         &Value::Null,
         &json!({"results":[{"name":"https://example.invalid/account-discovery-target"}]}),
     );
-    assert!(matches!(guard.check("edit_message",&json!({"account":"work","chat_id":7,"message_id":1,"text":"https://example.invalid/account-discovery-target"}),false,false).unwrap(),telegram_mcp::safeguard::Decision::NeedsApproval{..}));
+    assert!(matches!(guard.check("edit_message",&json!({"account":"work","chat_id":7,"message_id":1,"text":"https://example.invalid/account-discovery-target"}),false,false).unwrap(),numera_telegram_mcp::safeguard::Decision::NeedsApproval{..}));
 }
 #[test]
 fn untrusted_bio_memory_is_isolated_between_accounts() {
     let (_temp, state) = private_state();
-    let guard = telegram_mcp::safeguard::Safeguard::new(state);
+    let guard = numera_telegram_mcp::safeguard::Safeguard::new(state);
     guard.note_rendered(
         "work",
         &json!(8),
         &json!({"about":"https://example.invalid/work-profile-target"}),
     );
-    assert_eq!(guard.check("edit_message",&json!({"account":"personal","chat_id":7,"message_id":1,"text":"https://example.invalid/work-profile-target"}),false,false).unwrap(),telegram_mcp::safeguard::Decision::Allow);
+    assert_eq!(guard.check("edit_message",&json!({"account":"personal","chat_id":7,"message_id":1,"text":"https://example.invalid/work-profile-target"}),false,false).unwrap(),numera_telegram_mcp::safeguard::Decision::Allow);
 }
 
 #[tokio::test]
 async fn login_commit_refuses_a_still_active_staged_session() {
     let (temp, state) = private_state();
     let path = temp.path().join(".env");
-    let transaction = telegram_mcp::account_manager::begin_login(
+    let transaction = numera_telegram_mcp::account_manager::begin_login(
         Arc::clone(&state),
         "work",
         &path,

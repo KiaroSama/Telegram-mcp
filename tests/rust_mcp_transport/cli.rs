@@ -10,7 +10,7 @@ async fn cli_help_and_version_need_no_config_credentials_or_state() {
     let help = cli(&fixture, &["--help"], None).await;
     assert!(help.status.success());
     let text = String::from_utf8(help.stdout).unwrap();
-    assert!(text.contains("Native Rust Telegram MCP server"));
+    assert!(text.contains("Native Rust Numera Telegram mcp server"));
     for command in ["session-validate", "emoji-studio", "operator-plugin"] {
         assert!(text.contains(command), "Missing public command {command}");
     }
@@ -20,7 +20,7 @@ async fn cli_help_and_version_need_no_config_credentials_or_state() {
     assert!(version.status.success());
     assert_eq!(
         String::from_utf8(version.stdout).unwrap().trim(),
-        format!("telegram-mcp {}", env!("CARGO_PKG_VERSION"))
+        format!("Numera-Telegram-mcp {}", env!("CARGO_PKG_VERSION"))
     );
     assert!(!fixture.state.exists());
 }

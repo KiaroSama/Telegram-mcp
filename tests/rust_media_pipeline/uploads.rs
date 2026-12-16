@@ -1,11 +1,11 @@
 use crate::{local_support, support::*};
+use numera_telegram_mcp::tools::messaging::media::uploads;
 use serde_json::{Value, json};
 use std::path::Path;
-use telegram_mcp::tools::messaging::media::uploads;
 
 async fn send(
     w: &MediaWire,
-    state: &telegram_mcp::state::State,
+    state: &numera_telegram_mcp::state::State,
     name: &str,
     a: Value,
 ) -> anyhow::Result<Value> {
@@ -146,7 +146,7 @@ async fn changing_media_preserves_decoded_unformatted_captions() {
     let (_dir, state) = local_support::fixture();
     let path = state.file_roots()[0].join("new.png");
     std::fs::write(&path, png()).unwrap();
-    let schema = telegram_mcp::tl::Schema::global();
+    let schema = numera_telegram_mcp::tl::Schema::global();
     for caption in ["plain caption", ""] {
         let raw = json!({"_":"message","id":8,"peer_id":{"_":"peerUser","user_id":"7"},"date":123,"message":caption,"media":{"_":"messageMediaPhoto","photo":photo(3)}});
         let original = schema
@@ -478,7 +478,7 @@ async fn heterogeneous_file_lists_preserve_contiguous_groups_order_and_one_capti
 #[tokio::test]
 async fn later_group_failure_keeps_completed_results_and_never_retries_a_send() {
     use async_trait::async_trait;
-    use telegram_mcp::backend::Telegram;
+    use numera_telegram_mcp::backend::Telegram;
     struct Failure(MediaWire, std::sync::atomic::AtomicUsize);
     #[async_trait]
     impl Telegram for Failure {
@@ -486,7 +486,7 @@ async fn later_group_failure_keeps_completed_results_and_never_retries_a_send() 
             if method == "messages.sendMedia"
                 && self.1.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 1
             {
-                telegram_mcp::tl::Schema::global().encode_call(method, &args)?;
+                numera_telegram_mcp::tl::Schema::global().encode_call(method, &args)?;
                 self.0.calls.lock().unwrap().push((method.to_owned(), args));
                 anyhow::bail!("synthetic connection lost after sending");
             }

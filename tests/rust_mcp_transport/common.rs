@@ -56,7 +56,7 @@ impl Fixture {
         }
     }
     pub fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"));
         command.args(args).current_dir(&self.cwd).kill_on_drop(true);
         for (key, _) in std::env::vars_os() {
             let name = key.to_string_lossy();

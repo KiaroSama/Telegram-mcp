@@ -1,5 +1,5 @@
+use numera_telegram_mcp::tl::Schema;
 use serde_json::Value;
-use telegram_mcp::tl::Schema;
 
 pub fn decode_object(kind: &str, fields: &Value) -> Value {
     let schema = Schema::global();

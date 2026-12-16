@@ -1,15 +1,15 @@
 mod local_support;
 use base64::Engine;
 use local_support::fixture;
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
-use telegram_mcp::account_manager::{
+use numera_telegram_mcp::account_manager::{
     begin_login, config_digest, label_for, parse_config, read_config, recover_rename,
     rename_account, session_validate, write_env_value,
 };
-use telegram_mcp::session::wire::{
+use numera_telegram_mcp::session::wire::{
     serialize_dc_options, serialize_peer_infos, serialize_updates_state,
 };
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 #[test]
 fn process_values_win_over_conflicting_file_and_interpolation() {
@@ -503,13 +503,15 @@ fn explicitly_selected_configuration_source_is_used_for_the_current_snapshot() {
     let (dir, _state) = fixture();
     let selected = dir.path().join("selected.env");
     std::fs::write(&selected, "TELEGRAM_SESSION_NAME_SELECTED=selected\n").unwrap();
-    telegram_mcp::account_manager::select_source(&selected).unwrap();
-    telegram_mcp::account_manager::capture_process_config();
-    let snapshot = telegram_mcp::account_manager::current_config().unwrap();
+    numera_telegram_mcp::account_manager::select_source(&selected).unwrap();
+    numera_telegram_mcp::account_manager::capture_process_config();
+    let snapshot = numera_telegram_mcp::account_manager::current_config().unwrap();
     assert_eq!(snapshot.path, selected);
     assert_eq!(
         snapshot.values["TELEGRAM_SESSION_NAME_SELECTED"],
         "selected"
     );
-    assert!(telegram_mcp::account_manager::select_source(&dir.path().join("other.env")).is_err());
+    assert!(
+        numera_telegram_mcp::account_manager::select_source(&dir.path().join("other.env")).is_err()
+    );
 }

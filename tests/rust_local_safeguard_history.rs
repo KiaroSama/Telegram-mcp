@@ -1,7 +1,7 @@
 mod local_support;
 use local_support::fixture;
+use numera_telegram_mcp::safeguard::{Decision, Safeguard};
 use serde_json::json;
-use telegram_mcp::safeguard::{Decision, Safeguard};
 
 #[test]
 fn historical_approval_messages_and_requoted_codes_stay_sealed_with_bypass() {

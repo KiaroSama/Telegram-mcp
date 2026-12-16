@@ -27,8 +27,11 @@ fn coverage_refuses_stale_object_lines_outside_current_source() {
             .validate_source_line(root.path(), "src/main.rs", line, &mut lengths)
             .unwrap();
     }
-    let stale =
-        parse_lcov_report("SF:src/main.rs\nDA:3,99\nend_of_record\n", "telegram-mcp").unwrap();
+    let stale = parse_lcov_report(
+        "SF:src/main.rs\nDA:3,99\nend_of_record\n",
+        "Numera-Telegram-mcp",
+    )
+    .unwrap();
     let ((path, line), _) = stale.first_key_value().unwrap();
     assert!(
         scope
@@ -117,7 +120,7 @@ fn coverage_new_source_requires_review_even_before_it_has_executable_lines() {
 
 #[test]
 fn coverage_parser_unions_actual_hits_without_counting_dependency_or_test_lines() {
-    let report=parse_lcov_report("SF:/work/Telegram-mcp/src/main.rs\nDA:7,0\nDA:7,4\nDA:8,0\nend_of_record\nDA:99,1\nSF:/cargo/registry/vendor/src/lib.rs\nDA:1,90\nend_of_record\nSF:/work/Telegram-mcp/tests/regression.rs\nDA:1,1\nend_of_record\n", "Telegram-mcp").unwrap();
+    let report=parse_lcov_report("SF:/work/Numera-Telegram-mcp/src/main.rs\nDA:7,0\nDA:7,4\nDA:8,0\nend_of_record\nDA:99,1\nSF:/cargo/registry/vendor/src/lib.rs\nDA:1,90\nend_of_record\nSF:/work/Numera-Telegram-mcp/tests/regression.rs\nDA:1,1\nend_of_record\n", "Numera-Telegram-mcp").unwrap();
     assert_eq!(
         report,
         BTreeMap::from([
@@ -133,7 +136,7 @@ fn coverage_parser_refuses_corrupt_owned_line_numbers_and_hit_counts() {
         assert!(
             parse_lcov_report(
                 &format!("SF:src/main.rs\nDA:{data}\nend_of_record\n"),
-                "telegram-mcp"
+                "Numera-Telegram-mcp"
             )
             .is_err()
         );
@@ -143,28 +146,34 @@ fn coverage_parser_refuses_corrupt_owned_line_numbers_and_hit_counts() {
 fn coverage_normalizes_owned_source_across_operating_systems() {
     assert_eq!(
         owned_source(
-            "/home/runner/work/Telegram-mcp/Telegram-mcp/src/state.rs",
-            "Telegram-mcp"
+            "/home/runner/work/Numera-Telegram-mcp/Numera-Telegram-mcp/src/state.rs",
+            "Numera-Telegram-mcp"
         ),
         Some("src/state.rs".into())
     );
     assert_eq!(
         owned_source(
-            r"D:\a\Telegram-mcp\Telegram-mcp\src\state.rs",
-            "Telegram-mcp"
+            r"D:\a\Numera-Telegram-mcp\Numera-Telegram-mcp\src\state.rs",
+            "Numera-Telegram-mcp"
         ),
         Some("src/state.rs".into())
     );
     assert_eq!(
-        owned_source("/work/Telegram-mcp/build.rs", "Telegram-mcp"),
+        owned_source("/work/Numera-Telegram-mcp/build.rs", "Numera-Telegram-mcp"),
         Some("build.rs".into())
     );
     assert_eq!(
-        owned_source("/cargo/registry/vendor-1.0/src/lib.rs", "Telegram-mcp"),
+        owned_source(
+            "/cargo/registry/vendor-1.0/src/lib.rs",
+            "Numera-Telegram-mcp"
+        ),
         None
     );
     assert_eq!(
-        owned_source("/work/Telegram-mcp/target/generated.rs", "Telegram-mcp"),
+        owned_source(
+            "/work/Numera-Telegram-mcp/target/generated.rs",
+            "Numera-Telegram-mcp"
+        ),
         None
     );
 }

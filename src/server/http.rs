@@ -15,7 +15,7 @@ use rmcp::transport::streamable_http_server::{
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 
-pub(super) const OWNER_BEARER_CHALLENGE: &str = "Bearer realm=\"telegram-mcp\"";
+pub(super) const OWNER_BEARER_CHALLENGE: &str = "Bearer realm=\"Numera-Telegram-mcp\"";
 
 pub(super) fn session_manager(keep_alive: Duration) -> LocalSessionManager {
     let mut manager = LocalSessionManager::default();
@@ -72,7 +72,7 @@ fn health_signature(
     let mut mac = Hmac::<Sha256>::new_from_slice(token.as_bytes())
         .expect("HMAC accepts keys of every length");
     for part in [
-        b"telegram-mcp-health-v2\0".as_slice(),
+        b"Numera-Telegram-mcp-health-v2\0".as_slice(),
         purpose,
         b"\0",
         nonce.as_bytes(),

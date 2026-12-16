@@ -18,6 +18,17 @@ use std::sync::Arc;
 #[derive(PartialEq, Eq)]
 pub(super) struct FolderPaths(Vec<ScopedPathGrant>);
 
+pub(super) fn attaches_download(name: &str) -> bool {
+    matches!(
+        name,
+        "download_media"
+            | "download_rich_media"
+            | "save_disappearing_media"
+            | "download_user_saved_music"
+            | "buy_paid_media"
+    )
+}
+
 impl FolderPaths {
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -45,13 +56,7 @@ impl FolderPaths {
             } else {
                 FileAccess::Write
             };
-            if access == FileAccess::Write
-                && !allow_descendants
-                && matches!(
-                    name,
-                    "download_media" | "download_rich_media" | "save_disappearing_media"
-                )
-            {
+            if access == FileAccess::Write && !allow_descendants && attaches_download(name) {
                 let mut sanitized = crate::state::sanitize_download_path(&path)?;
                 if sanitized
                     .extension()
@@ -329,6 +334,10 @@ pub(super) async fn invoke_operation(
             args,
         )
         .await
+    } else if name == "download_user_saved_music" {
+        crate::tools::identity::download_saved_music_with_state(api, &mcp.runtime.state, args).await
+    } else if name == "buy_paid_media" {
+        crate::tools::messaging::paid::buy_with_state(api, &mcp.runtime.state, args).await
     } else if name == "transcribe_audio" {
         crate::tools::messaging::transcribe::transcribe_audio_with_state(&mcp.runtime.state, args)
             .await

@@ -2,16 +2,16 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 fn invoke(root: &Path, args: &[&str]) -> std::process::Output {
-    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_telegram-mcp"))
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"))
         .arg("emoji-studio")
         .args(args)
         .current_dir(root)
         .env("TELEGRAM_STATE_DIR", root.join("state"))
         .env_remove("TELEGRAM_ENV_FILE")
-        .env_remove("TELEGRAM_MCP_URL")
-        .env_remove("TELEGRAM_MCP_EMOJI_PACKS")
-        .env_remove("TELEGRAM_MCP_LOG_FILE")
-        .env_remove("TELEGRAM_MCP_LOG_MAX_BYTES")
+        .env_remove("NUMERA_TELEGRAM_MCP_URL")
+        .env_remove("NUMERA_TELEGRAM_MCP_EMOJI_PACKS")
+        .env_remove("NUMERA_TELEGRAM_MCP_LOG_FILE")
+        .env_remove("NUMERA_TELEGRAM_MCP_LOG_MAX_BYTES")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
@@ -110,8 +110,9 @@ fn emoji_cli_indexes_refreshes_and_compares_local_art_without_a_server() {
         String::from_utf8_lossy(&nearest.stderr)
     );
     assert!(output.is_file());
-    let sheet = telegram_mcp::tools::visual::images::decode_image(&std::fs::read(&output).unwrap())
-        .unwrap();
+    let sheet =
+        numera_telegram_mcp::tools::visual::images::decode_image(&std::fs::read(&output).unwrap())
+            .unwrap();
     assert!(sheet.width() > 100);
     let metadata: Value =
         serde_json::from_slice(&std::fs::read(output.with_file_name("nearest.png.json")).unwrap())
@@ -145,9 +146,10 @@ fn emoji_cli_sheet_keeps_document_ids_and_labels_associated_with_real_pixels() {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let sheet = telegram_mcp::tools::visual::images::decode_image(&std::fs::read(output).unwrap())
-        .unwrap()
-        .to_rgba8();
+    let sheet =
+        numera_telegram_mcp::tools::visual::images::decode_image(&std::fs::read(output).unwrap())
+            .unwrap()
+            .to_rgba8();
     let left = sheet.get_pixel(50, 50);
     let right = sheet.get_pixel(145, 50);
     assert!(left[2] > left[0]);
@@ -227,7 +229,7 @@ async fn emoji_insert_sends_the_inspected_snapshot_with_the_approved_edit() {
         use hmac::{Hmac, KeyInit, Mac};
         let mut mac = Hmac::<sha2::Sha256>::new_from_slice(TOKEN.as_bytes()).unwrap();
         for part in [
-            b"telegram-mcp-health-v2\0".as_slice(),
+            b"Numera-Telegram-mcp-health-v2\0".as_slice(),
             purpose,
             b"\0",
             nonce.as_bytes(),
@@ -319,9 +321,11 @@ async fn emoji_insert_sends_the_inspected_snapshot_with_the_approved_edit() {
         .await
         .unwrap();
     });
-    let state =
-        telegram_mcp::state::State::at(temp.path().join("state"), vec![temp.path().to_owned()])
-            .unwrap();
+    let state = numera_telegram_mcp::state::State::at(
+        temp.path().join("state"),
+        vec![temp.path().to_owned()],
+    )
+    .unwrap();
     state
         .write_json(
             "http-service.json",

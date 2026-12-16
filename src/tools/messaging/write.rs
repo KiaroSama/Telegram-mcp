@@ -288,6 +288,9 @@ async fn send(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         request["send_as"] = api.resolve_peer(identity).await?;
     }
     copy_optional(&mut request, a, &[("effect_id", "effect")]);
+    if !edit {
+        super::paid::apply_allow_paid_stars(&mut request, a)?;
+    }
     if name == "edit_message"
         && let Some(expected) = a.get("expected_source").filter(|value| !value.is_null())
     {
@@ -329,6 +332,7 @@ async fn send(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         Err(error) if edit && error.to_string().contains("MESSAGE_NOT_MODIFIED") => {
             Ok(json!({"edited_message_id":mid,"not_modified":true}))
         }
+        Err(error) if !edit => Err(super::paid::format_paid_send_error(error)),
         response => response,
     }
 }

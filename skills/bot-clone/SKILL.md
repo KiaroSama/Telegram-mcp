@@ -1,7 +1,7 @@
 ---
 name: bot-clone
 description: Clone an authorized Telegram bot end to end into a working, runnable replica. Use when asked to clone, copy, replicate or rebuild a bot with every command, screen, exact text, entity and premium custom emoji, inline, glass or reply keyboard, callback, pagination, multi-step state, media, validation and error branch, admin versus user flow, and Mini App, then prove parity side by side against the original. Crawls, inventories, builds and verifies; for a behavior contract or clean-room spec alone, use telegram-bot-reconstruction.
-compatibility: Requires Telegram-mcp for authorized observation and live parity checks; Mini App parity needs an approved local browser, and the build needs an implementation workspace and an independent bot token.
+compatibility: Requires Numera-Telegram-mcp for authorized observation and live parity checks; Mini App parity needs an approved local browser, and the build needs an implementation workspace and an independent bot token.
 ---
 
 # Bot Clone

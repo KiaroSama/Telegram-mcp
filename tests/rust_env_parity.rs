@@ -2,18 +2,7 @@
 //! lock grace, pooled sessions, live feed/alias stores, canonical ghost keys,
 //! structuredContent, ordinary-choice elicitation, and preflight validation.
 use base64::Engine;
-use rmcp::model::Role;
-use serde_json::json;
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::{Path, PathBuf},
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
-    time::Duration,
-};
-use telegram_mcp::{
+use numera_telegram_mcp::{
     account_manager::{
         ConfigSnapshot, DEFAULT_LOCK_GRACE_SECONDS, acquire_with_grace, parse_lock_grace_seconds,
     },
@@ -33,6 +22,17 @@ use telegram_mcp::{
         sanitize_download_filename, sanitize_download_path, validate_path_syntax,
     },
     tools::secret::autosave::missing_export_choices,
+};
+use rmcp::model::Role;
+use serde_json::json;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
 };
 
 fn snapshot(entries: &[(&str, &str)]) -> ConfigSnapshot {
@@ -81,37 +81,37 @@ fn safe_suffix_and_download_paths_enforce_denylist_windows_normalization_and_syn
     assert_eq!(safe_suffix(""), ".bin");
 
     let (replaced, old_ext) =
-        telegram_mcp::state::target_path(std::path::Path::new("notes.txt"), ".jpg");
+        numera_telegram_mcp::state::target_path(std::path::Path::new("notes.txt"), ".jpg");
     assert_eq!(replaced, std::path::PathBuf::from("notes.jpg"));
     assert_eq!(old_ext.as_deref(), Some(".txt"));
     let (same, no_old) =
-        telegram_mcp::state::target_path(std::path::Path::new("photo.JPG"), ".jpg");
+        numera_telegram_mcp::state::target_path(std::path::Path::new("photo.JPG"), ".jpg");
     assert_eq!(same, std::path::PathBuf::from("photo.JPG"));
     assert_eq!(no_old, None);
 
     assert!(
-        telegram_mcp::tools::messaging::media::uploads::ensure_extension_allowed(
+        numera_telegram_mcp::tools::messaging::media::uploads::ensure_extension_allowed(
             "send_voice",
             std::path::Path::new("voice.ogg"),
         )
         .is_ok()
     );
     assert!(
-        telegram_mcp::tools::messaging::media::uploads::ensure_extension_allowed(
+        numera_telegram_mcp::tools::messaging::media::uploads::ensure_extension_allowed(
             "send_voice",
             std::path::Path::new("voice.oga"),
         )
         .is_err()
     );
     assert!(
-        telegram_mcp::tools::messaging::media::uploads::ensure_extension_allowed(
+        numera_telegram_mcp::tools::messaging::media::uploads::ensure_extension_allowed(
             "send_sticker",
             std::path::Path::new("s.webp"),
         )
         .is_ok()
     );
     assert!(
-        telegram_mcp::tools::messaging::media::uploads::ensure_extension_allowed(
+        numera_telegram_mcp::tools::messaging::media::uploads::ensure_extension_allowed(
             "send_sticker",
             std::path::Path::new("s.png"),
         )

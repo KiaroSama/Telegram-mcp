@@ -15,7 +15,7 @@ macro_rules! route {
             assert_eq!(m.methods().last().map(String::as_str), Some($method));
             let calls = m.sent($method);
             let request = calls.last().unwrap();
-            let schema = telegram_mcp::tl::Schema::global();
+            let schema = numera_telegram_mcp::tl::Schema::global();
             let decoded = schema
                 .decode("Object", &schema.encode_call($method, request).unwrap())
                 .unwrap();
@@ -78,7 +78,7 @@ async fn resolve_username() {
         assert_eq!(m.resolutions(), [json!("@Ada")]);
         assert_eq!(m.methods(), ["contacts.resolveUsername"]);
         let request = &m.sent("contacts.resolveUsername")[0];
-        let schema = telegram_mcp::tl::Schema::global();
+        let schema = numera_telegram_mcp::tl::Schema::global();
         let decoded = schema
             .decode(
                 "Object",

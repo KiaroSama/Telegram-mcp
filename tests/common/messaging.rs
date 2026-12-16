@@ -1,6 +1,10 @@
 #![allow(dead_code)]
 use anyhow::{Result, anyhow};
 use async_trait::async_trait;
+use numera_telegram_mcp::{
+    backend::Telegram,
+    tools::messaging::{self},
+};
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
@@ -8,10 +12,6 @@ use std::{
         Mutex,
         atomic::{AtomicUsize, Ordering},
     },
-};
-use telegram_mcp::{
-    backend::Telegram,
-    tools::messaging::{self},
 };
 
 pub struct Wire {
@@ -41,7 +41,7 @@ impl Wire {
 #[async_trait]
 impl Telegram for Wire {
     async fn invoke(&self, name: &str, args: Value) -> Result<Value> {
-        telegram_mcp::tl::Schema::global().encode_call(name, &args)?;
+        numera_telegram_mcp::tl::Schema::global().encode_call(name, &args)?;
         self.calls.lock().unwrap().push((name.to_owned(), args));
         self.replies
             .lock()

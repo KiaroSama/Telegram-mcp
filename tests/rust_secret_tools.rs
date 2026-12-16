@@ -1,13 +1,13 @@
 use anyhow::{Result, bail};
 use async_trait::async_trait;
-use serde_json::{Value, json};
-use std::{collections::BTreeSet, process::Stdio, time::Duration};
-use telegram_mcp::{
+use numera_telegram_mcp::{
     backend::Telegram,
     safeguard::{Category, Facts, categorize, decide},
     server::validate_arguments,
     tools::{self, secret},
 };
+use serde_json::{Value, json};
+use std::{collections::BTreeSet, process::Stdio, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     process::Command,
@@ -167,7 +167,7 @@ async fn exposed(mode: &str) -> Vec<Value> {
     let temp = tempfile::tempdir().unwrap();
     let config = temp.path().join("fixture.env");
     std::fs::write(&config, "# Offline catalogue fixture\n").unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"));
     for (key, _) in std::env::vars_os() {
         if key
             .to_str()
@@ -228,7 +228,7 @@ async fn catalogue_exposes_all_secret_tools_and_only_seven_in_read_only_mode() {
     assert_eq!(secret::TOOL_NAMES.len(), expected.len());
 
     let all = exposed("all").await;
-    assert_eq!(all.len(), 396);
+    assert_eq!(all.len(), 401);
     let all_names: BTreeSet<_> = all
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())

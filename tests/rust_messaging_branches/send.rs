@@ -78,7 +78,7 @@ async fn rich_and_plain_formatting_validation_prevents_ambiguous_sends() {
 }
 #[tokio::test]
 async fn scheduled_sends_encode_the_future_date_and_recurrence_exactly_once() {
-    let when = telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
+    let when = numera_telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
     for (name, field, repeat, period) in [
         ("send_scheduled_message", "schedule_date", "daily", 86400),
         ("schedule_message", "when", "weekly", 604800),
@@ -111,7 +111,7 @@ async fn scheduled_date_only_edit_preserves_body_formatting_and_recurrence() {
         ("messages.getScheduledHistory", messages(vec![queued])),
         ("messages.editMessage", updates()),
     ]);
-    let when = telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
+    let when = numera_telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
     run(
         &api,
         "edit_scheduled_message",
@@ -134,7 +134,7 @@ async fn scheduled_date_only_edit_preserves_body_formatting_and_recurrence() {
 
 #[tokio::test]
 async fn scheduled_date_only_edit_preserves_decoded_unformatted_body() {
-    let schema = telegram_mcp::tl::Schema::global();
+    let schema = numera_telegram_mcp::tl::Schema::global();
     let raw = json!({"_":"message","id":8,"peer_id":{"_":"peerUser","user_id":"7"},"date":123,"message":"stored plain body"});
     let queued = schema
         .decode("Message", &schema.encode_object(&raw).unwrap())
@@ -144,7 +144,7 @@ async fn scheduled_date_only_edit_preserves_decoded_unformatted_body() {
         ("messages.getScheduledHistory", messages(vec![queued])),
         ("messages.editMessage", updates()),
     ]);
-    let when = telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
+    let when = numera_telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
     run(
         &api,
         "edit_scheduled_message",
@@ -183,7 +183,7 @@ async fn explicit_general_topic_sends_do_not_create_a_thread_reply() {
 
 #[tokio::test]
 async fn emoji_replacement_rebuilds_received_named_mentions_before_editing() {
-    let schema = telegram_mcp::tl::Schema::global();
+    let schema = numera_telegram_mcp::tl::Schema::global();
     let raw = json!({"_":"message","id":8,"peer_id":{"_":"peerUser","user_id":"7"},"date":123,"message":"Alice 🙂","entities":[{"_":"messageEntityMentionName","offset":0,"length":5,"user_id":"9"},{"_":"messageEntityCustomEmoji","offset":6,"length":2,"document_id":"11"}]});
     let original = schema
         .decode("Message", &schema.encode_object(&raw).unwrap())
@@ -396,7 +396,7 @@ fn isolated(test: &str) -> bool {
     let files = dir.path().join("files");
     std::fs::create_dir(&files).unwrap();
     let mut command =
-        telegram_mcp::tools::messaging::media::child(std::env::current_exe().unwrap());
+        numera_telegram_mcp::tools::messaging::media::child(std::env::current_exe().unwrap());
     command
         .args(["--exact", test, "--nocapture"])
         .env("MESSAGING_BRANCH_CHILD", test)
@@ -427,7 +427,7 @@ async fn rich_file_uploads_bind_named_photo_and_document_references_within_priva
     ) {
         return;
     }
-    let state = telegram_mcp::state::State::global().unwrap();
+    let state = numera_telegram_mcp::state::State::global().unwrap();
     let dir = tempfile::tempdir_in(&state.file_roots()[0]).unwrap();
     let photo = dir.path().join("photo.png");
     let document = dir.path().join("document.bin");
@@ -496,7 +496,7 @@ async fn rich_file_uploads_bind_named_photo_and_document_references_within_priva
 }
 #[tokio::test]
 async fn forwarding_and_draft_mutations_preserve_topics_schedule_and_source_bounds() {
-    let when = telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
+    let when = numera_telegram_mcp::tools::messaging::helpers::unix_time() + 3600;
     let api = Api::new(vec![("messages.forwardMessages", updates())]);
     run(&api,"forward_messages",json!({"from_chat_id":7,"to_chat_id":7,"message_ids":[8,9],"topic_id":55,"when":when,"repeat":"daily","drop_author":true,"drop_captions":true,"send_as":7})).await.unwrap();
     let req = &api.calls()[0].1;

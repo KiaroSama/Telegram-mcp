@@ -279,7 +279,7 @@ jobs:
       - name: Build the native release binary
         id: release
         if: always()
-        run: cargo build --locked --release --all-features --target ${{ matrix.target }} --bin telegram-mcp
+        run: cargo build --locked --release --all-features --target ${{ matrix.target }} --bin Numera-Telegram-mcp
       - name: Smoke-test the native release and its helper commands
         id: release_smoke
         if: always() && steps.release.outcome == 'success'
@@ -290,12 +290,12 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $suffix = if ($IsWindows) { '.exe' } else { '' }
-          $binary = Join-Path $env:GITHUB_WORKSPACE "target/$env:NATIVE_TARGET/release/telegram-mcp$suffix"
+          $binary = Join-Path $env:GITHUB_WORKSPACE "target/$env:NATIVE_TARGET/release/Numera-Telegram-mcp$suffix"
           foreach ($subcommand in @('', 'emoji-studio', 'operator-plugin')) {
             $smokeArgs = @(if ($subcommand) { $subcommand }; '--help')
             $help = (& $binary @smokeArgs) -join "`n"
             if ($LASTEXITCODE -ne 0 -or $help -notmatch '(?m)^Usage:') {
-              throw "telegram-mcp $smokeArgs failed for $env:NATIVE_TARGET."
+              throw "Numera-Telegram-mcp $smokeArgs failed for $env:NATIVE_TARGET."
             }
           }
       - name: Package the actual release and provenance
@@ -305,7 +305,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.package.outcome == 'success'
         with:
-          name: telegram-mcp-${{ matrix.target }}
+          name: Numera-Telegram-mcp-${{ matrix.target }}
           path: dist/${{ matrix.target }}/
           if-no-files-found: error
       - name: Install actual native media tools for behavioral fixtures
@@ -364,7 +364,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $null = New-Item -ItemType Directory -Path 'bin' -Force
-          Copy-Item -LiteralPath "target/$env:NATIVE_TARGET/release/telegram-mcp" -Destination 'bin/telegram-mcp'
+          Copy-Item -LiteralPath "target/$env:NATIVE_TARGET/release/Numera-Telegram-mcp" -Destination 'bin/Numera-Telegram-mcp'
           $files = Get-Item -LiteralPath 'Manage-Accounts.ps1', 'start-mcp.ps1'
           foreach ($file in $files) {
             $tokens = $null
@@ -373,11 +373,11 @@ jobs:
             if ($errors.Count -ne 0) { throw "PowerShell syntax errors in $($file.Name)." }
           }
           $manageHelp = (& pwsh -NoLogo -NoProfile -NonInteractive -File Manage-Accounts.ps1 --help) -join "`n"
-          if ($LASTEXITCODE -ne 0 -or $manageHelp -notmatch 'Usage:\s+telegram-mcp manage') {
+          if ($LASTEXITCODE -ne 0 -or $manageHelp -notmatch 'Usage:\s+Numera-Telegram-mcp manage') {
             throw 'Manage-Accounts.ps1 did not invoke the compiled native account manager.'
           }
           $serveHelp = (& pwsh -NoLogo -NoProfile -NonInteractive -File start-mcp.ps1 -NoLogToFile --help) -join "`n"
-          if ($LASTEXITCODE -ne 0 -or $serveHelp -notmatch 'Usage:\s+telegram-mcp serve') {
+          if ($LASTEXITCODE -ne 0 -or $serveHelp -notmatch 'Usage:\s+Numera-Telegram-mcp serve') {
             throw 'start-mcp.ps1 did not invoke the compiled native server CLI.'
           }
           Write-Host 'Parsed and ran both PowerShell launchers against the native Linux release.'

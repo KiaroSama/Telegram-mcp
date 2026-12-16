@@ -1,7 +1,7 @@
 use super::support::*;
+use numera_telegram_mcp::proxy::{self, mtproxy};
 use serde_json::json;
 use std::{net::Ipv4Addr, sync::Arc};
-use telegram_mcp::proxy::{self, mtproxy};
 use tokio::{io::AsyncWriteExt, net::TcpListener};
 #[tokio::test]
 async fn failed_configured_proxy_falls_back_before_owner_bytes_are_sent() {

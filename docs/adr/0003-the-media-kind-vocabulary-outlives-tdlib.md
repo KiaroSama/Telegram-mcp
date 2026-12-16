@@ -8,7 +8,7 @@
 Before replacing TDLib with [Grammers Secret Chat](https://github.com/KiaroSama/Grammers-Secret-Chat), move the eight media kind names into a backend-independent module.
 A CI test must check that an ordinary chat can send every kind in `KINDS`.
 
-At the time, `telegram_mcp/secret_media_content.py` was the only file that named
+At the time, `numera_telegram_mcp/secret_media_content.py` was the only file that named
 all eight kinds, and it was due for removal with the TDLib tools. There was
 already a gap: `send_secret_media` handled all eight, and `send_disappearing_media`
 handled voice notes and video notes. On the ordinary permanent path, `send_file`

@@ -178,13 +178,13 @@ fn subprocess(
         .args(["--exact", name, "--nocapture"])
         .env("TELEGRAM_LOG_TEST_CHILD", name)
         .env("TELEGRAM_STATE_DIR", &state)
-        .env_remove("TELEGRAM_MCP_LOG_FILE")
-        .env_remove("TELEGRAM_MCP_LOG_MAX_BYTES");
+        .env_remove("NUMERA_TELEGRAM_MCP_LOG_FILE")
+        .env_remove("NUMERA_TELEGRAM_MCP_LOG_MAX_BYTES");
     if let Some(path) = log_path {
-        command.env("TELEGRAM_MCP_LOG_FILE", path);
+        command.env("NUMERA_TELEGRAM_MCP_LOG_FILE", path);
     }
     if let Some(limit) = limit {
-        command.env("TELEGRAM_MCP_LOG_MAX_BYTES", limit);
+        command.env("NUMERA_TELEGRAM_MCP_LOG_MAX_BYTES", limit);
     }
     let mut child = command
         .stdout(std::process::Stdio::piped())
@@ -232,7 +232,7 @@ fn runtime_file_never_copies_stdout_stderr_or_dependency_credentials() {
         return;
     }
     initialize().unwrap();
-    tracing::info!(target:"telegram_mcp::logging_probe","Runtime application sentinel");
+    tracing::info!(target:"numera_telegram_mcp::logging_probe","Runtime application sentinel");
     tracing::error!(target:"grammers_mtsender::transport","dependency-secret-sentinel");
     println!("stdout-protocol-sentinel");
     eprintln!("raw-stderr-secret-sentinel");
@@ -253,7 +253,7 @@ fn explicitly_disabled_file_logging_uses_only_stderr_and_creates_no_state() {
         return;
     }
     initialize().unwrap();
-    tracing::warn!(target:"telegram_mcp::logging_probe","Disabled-file application sentinel");
+    tracing::warn!(target:"numera_telegram_mcp::logging_probe","Disabled-file application sentinel");
 }
 
 #[test]
@@ -424,5 +424,5 @@ fn off_sentinel_disables_file_logging_without_creating_private_state() {
         return;
     }
     initialize().unwrap();
-    tracing::info!(target:"telegram_mcp::logging_probe","Portable disabled-file sentinel");
+    tracing::info!(target:"numera_telegram_mcp::logging_probe","Portable disabled-file sentinel");
 }

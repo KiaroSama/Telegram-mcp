@@ -299,6 +299,9 @@ async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         projection::link(&mut msg, username.as_deref());
         if matches!(name, "get_media_info" | "get_media_details") {
             let mut details = json!({"message_id":mid,"media":msg["media"],"grouped_id":msg["grouped_id"],"entities":msg["entities"]});
+            if let Some(paid) = super::paid::paid_media_summary(&msg["media"]) {
+                details["paid_media"] = paid;
+            }
             copy_optional(
                 &mut details,
                 &msg,
@@ -308,6 +311,9 @@ async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         }
         if name == "inspect_message" {
             let mut result = json!({"message":msg});
+            if let Some(paid) = super::paid::paid_media_summary(&msg["media"]) {
+                result["paid_media"] = paid;
+            }
             let mut content = vec![];
             if args::boolean(a, "include_thumbnail", false)? {
                 match super::media::call(api, "get_media_thumbnail", a)

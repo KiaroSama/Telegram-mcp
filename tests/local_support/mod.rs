@@ -1,5 +1,5 @@
+use numera_telegram_mcp::state::State;
 use std::sync::Arc;
-use telegram_mcp::state::State;
 pub fn fixture() -> (tempfile::TempDir, Arc<State>) {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("installation/files")).unwrap();

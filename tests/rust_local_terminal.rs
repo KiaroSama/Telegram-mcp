@@ -1,7 +1,7 @@
 mod local_support;
 use local_support::fixture;
+use numera_telegram_mcp::{safeguard::approve_from_terminal, state::State};
 use std::sync::Arc;
-use telegram_mcp::{safeguard::approve_from_terminal, state::State};
 
 #[test]
 fn piped_input_cannot_authorize_a_pending_operation() {
@@ -43,6 +43,7 @@ fn piped_input_cannot_authorize_a_pending_operation() {
 #[cfg(unix)]
 mod unix {
     use super::*;
+    use numera_telegram_mcp::safeguard::{Decision, Safeguard};
     use serde_json::json;
     use std::{
         fs::File,
@@ -52,7 +53,6 @@ mod unix {
         process::Stdio,
         time::{Duration, Instant},
     };
-    use telegram_mcp::safeguard::{Decision, Safeguard};
     const NAME: &str = "unix::genuine_terminal_approval_is_single_use_or_scoped_durable";
 
     fn drain(master: &mut File, transcript: &mut Vec<u8>) {

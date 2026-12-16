@@ -407,7 +407,29 @@ async fn read_batch(
             },
         };
         if should_retire_connection(&error) || session.check_health().is_err() {
-            tracing::warn!("Telegram update stream stopped; its account connection is retired");
+            match &error {
+                InvocationError::Dropped(_) => tracing::warn!(
+                    "Telegram update stream stopped after sender pool or ingress refusal; account connection is retired"
+                ),
+                InvocationError::Authentication(_) => tracing::warn!(
+                    "Telegram update stream stopped on authentication failure; account connection is retired"
+                ),
+                InvocationError::Session(_) => tracing::warn!(
+                    "Telegram update stream stopped on session state failure; account connection is retired"
+                ),
+                InvocationError::Transport(_) => tracing::warn!(
+                    "Telegram update stream stopped on transport failure; account connection is retired"
+                ),
+                InvocationError::Rpc(_) => tracing::warn!(
+                    "Telegram update stream stopped on auth or session RPC error; account connection is retired"
+                ),
+                InvocationError::InvalidDc => tracing::warn!(
+                    "Telegram update stream stopped on invalid datacenter error; account connection is retired"
+                ),
+                _ => tracing::warn!(
+                    "Telegram update stream stopped; its account connection is retired"
+                ),
+            }
             return Err(StreamStop::Retire);
         }
         let Some(delay) = retry_delay(&error, failures) else {

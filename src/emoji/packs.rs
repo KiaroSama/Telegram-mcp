@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const ENV_VAR: &str = "TELEGRAM_MCP_EMOJI_PACKS";
+pub const ENV_VAR: &str = "NUMERA_TELEGRAM_MCP_EMOJI_PACKS";
 const MAX_JSON_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

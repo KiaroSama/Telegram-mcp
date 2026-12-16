@@ -1,25 +1,25 @@
 # Native Rust installation
 
-The native Telegram MCP server supports Windows and Linux on x64 and arm64. If you are replacing a Python installation, read the [migration notes](MIGRATION.md) before moving any account state. Keep existing private account and encryption stores intact.
+The native Numera Telegram mcp server supports Windows and Linux on x64 and arm64. If you are replacing a Python installation, read the [migration notes](MIGRATION.md) before moving any account state. Keep existing private account and encryption stores intact.
 
 ## Build or obtain a native artifact
 
-Choose the archive for your operating system and CPU on [GitHub Releases](https://github.com/KiaroSama/Telegram-mcp/releases). Replace `VERSION` below with the version in the release tag, without the leading `v`.
+Choose the archive for your operating system and CPU on [GitHub Releases](https://github.com/KiaroSama/Numera-Telegram-mcp/releases). Replace `VERSION` below with the version in the release tag, without the leading `v`.
 
 | System | Architecture | Archive |
 | --- | --- | --- |
-| Windows | x64 | `telegram-mcp-vVERSION-windows-x64.zip` |
-| Windows | arm64 | `telegram-mcp-vVERSION-windows-arm64.zip` |
-| Linux | x64 | `telegram-mcp-vVERSION-linux-x64.tar.gz` |
-| Linux | arm64 | `telegram-mcp-vVERSION-linux-arm64.tar.gz` |
+| Windows | x64 | `Numera-Telegram-mcp-vVERSION-windows-x64.zip` |
+| Windows | arm64 | `Numera-Telegram-mcp-vVERSION-windows-arm64.zip` |
+| Linux | x64 | `Numera-Telegram-mcp-vVERSION-linux-x64.tar.gz` |
+| Linux | arm64 | `Numera-Telegram-mcp-vVERSION-linux-arm64.tar.gz` |
 
-Each release includes a `.sha256` checksum and a detached `.sig` for each archive, along with `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem` and `publisher-key.pem`. Check the certificate and public key against [the pinned publisher metadata](signing/publisher.json) from a trusted copy of the repository. Before extracting, use the pinned public key to verify the archive's `.sig`, or verify `SHA256SUMS.sig` and compare the archive's hash with its entry in `SHA256SUMS`. To calculate the hash, use `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux, followed by the archive path. On Windows, verify the Authenticode signature on `bin/telegram-mcp.exe` against the pinned certificate. To check GitHub build provenance, run `gh attestation verify <archive> --repo KiaroSama/Telegram-mcp`.
+Each release includes a `.sha256` checksum and a detached `.sig` for each archive, along with `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem` and `publisher-key.pem`. Check the certificate and public key against [the pinned publisher metadata](signing/publisher.json) from a trusted copy of the repository. Before extracting, use the pinned public key to verify the archive's `.sig`, or verify `SHA256SUMS.sig` and compare the archive's hash with its entry in `SHA256SUMS`. To calculate the hash, use `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux, followed by the archive path. On Windows, verify the Authenticode signature on `bin/Numera-Telegram-mcp.exe` against the pinned certificate. To check GitHub build provenance, run `gh attestation verify <archive> --repo KiaroSama/Numera-Telegram-mcp`.
 
-Each archive has one executable: `bin/telegram-mcp.exe` on Windows or `bin/telegram-mcp` on Linux. Both helpers are subcommands: `telegram-mcp emoji-studio` and `telegram-mcp operator-plugin`. The Windows archive also includes the PowerShell 7 launchers `start-mcp.ps1` and `Manage-Accounts.ps1`. If extraction drops Linux executable permissions, run `chmod +x bin/telegram-mcp`.
+Each archive has one executable: `bin/Numera-Telegram-mcp.exe` on Windows or `bin/Numera-Telegram-mcp` on Linux. Both helpers are subcommands: `Numera-Telegram-mcp emoji-studio` and `Numera-Telegram-mcp operator-plugin`. The Windows archive also includes the PowerShell 7 launchers `start-mcp.ps1` and `Manage-Accounts.ps1`. If extraction drops Linux executable permissions, run `chmod +x bin/Numera-Telegram-mcp`.
 
-When upgrading, preserve your private configuration and state and keep the previous verified archive for rollback. Run `.\bin\telegram-mcp.exe --version` in PowerShell or `./bin/telegram-mcp --version` on Linux and compare the result with the signed release tag (for example, `v3.7.1` reports `telegram-mcp 3.7.1`). Confirm that your client can connect before retiring the rollback archive. The executable archive does not include the skill source; see [Telegram Operator setup](operator-plugin.md) for the matching source revision.
+When upgrading, preserve your private configuration and state and keep the previous verified archive for rollback. Run `.\bin\Numera-Telegram-mcp.exe --version` in PowerShell or `./bin/Numera-Telegram-mcp --version` on Linux and compare the result with the signed release tag (for example, `v3.8.0` reports `Numera-Telegram-mcp 3.8.0`). Confirm that your client can connect before retiring the rollback archive. The executable archive does not include the skill source; see [Numera Telegram Operator setup](operator-plugin.md) for the matching source revision.
 
-For the commands below, add the `bin/` directory to `PATH` or use the full path to the executable. The server does not require Python. The launchers use `bin/` by default; to use a different executable, set `TELEGRAM_MCP_BINARY` to its full path. See [CONTRIBUTING.md](../CONTRIBUTING.md) for hosted build and test details.
+For the commands below, add the `bin/` directory to `PATH` or use the full path to the executable. The server does not require Python. The launchers use `bin/` by default; to use a different executable, set `NUMERA_TELEGRAM_MCP_BINARY` to its full path. See [CONTRIBUTING.md](../CONTRIBUTING.md) for hosted build and test details.
 
 ### Optional media tools
 
@@ -42,9 +42,9 @@ directory. Login and account-manager flows also provide `--env-file` for their s
 transaction source.
 
 ```bash
-telegram-mcp --config .env login --account default
-telegram-mcp --config .env accounts --json
-telegram-mcp --config .env health --json
+Numera-Telegram-mcp --config .env login --account default
+Numera-Telegram-mcp --config .env accounts --json
+Numera-Telegram-mcp --config .env health --json
 ```
 
 Use another explicit label with `login --account work` for a second account. Select the
@@ -84,12 +84,12 @@ An explicit subcommand `--env-file` takes precedence over `--config` and
 `TELEGRAM_ENV_FILE`. Process configuration values continue to override file values.
 
 To retire an account, use
-`telegram-mcp remove-account --account LABEL --env-file FILE --key KEY`. This archives its private records and removes only that exact file-owned
+`Numera-Telegram-mcp remove-account --account LABEL --env-file FILE --key KEY`. This archives its private records and removes only that exact file-owned
 key. Original authorizations and encryption custody remain preserved. The command
 refuses active accounts and process-owned or ambiguous configuration sources.
 
-`telegram-mcp --config FILE bind-address` prints the same resolved address used by
-the shared service. Set `TELEGRAM_MCP_LOG_FILE=off` for stderr-only runtime logging;
+`Numera-Telegram-mcp --config FILE bind-address` prints the same resolved address used by
+the shared service. Set `NUMERA_TELEGRAM_MCP_LOG_FILE=off` for stderr-only runtime logging;
 this explicit sentinel also works in PowerShell versions that remove empty values.
 
 For the approval bot setup and its `/accounts`, `/bypass` and `/language` commands, see
@@ -98,13 +98,13 @@ but cannot override hard refusals.
 
 ## Persistent private state
 
-`telegram-mcp state-path` prints the actual private state directory without revealing
+`Numera-Telegram-mcp state-path` prints the actual private state directory without revealing
 its contents. Resolution follows:
 
 1. `TELEGRAM_STATE_DIR`, when explicitly configured;
-2. `XDG_STATE_HOME/telegram-mcp`;
-3. All operating systems: `$HOME/.local/state/telegram-mcp`, falling back to
-   `%USERPROFILE%/.local/state/telegram-mcp` when `HOME` is unavailable.
+2. `XDG_STATE_HOME/Numera-Telegram-mcp`;
+3. All operating systems: `$HOME/.local/state/Numera-Telegram-mcp`, falling back to
+   `%USERPROFILE%/.local/state/Numera-Telegram-mcp` when `HOME` is unavailable.
 
 The service stores authorization sessions, account-scoped data, pending approvals and
 logs there. Keep the directory private to the owner. Back it up only through a reviewed
@@ -130,15 +130,15 @@ Use the absolute path to the executable in `bin/`. Pass `serve` in the client's 
 ```json
 {
   "mcpServers": {
-    "telegram-mcp": {
-      "command": "/absolute/path/to/Telegram-mcp/bin/telegram-mcp",
+    "Numera-Telegram-mcp": {
+      "command": "/absolute/path/to/Numera-Telegram-mcp/bin/Numera-Telegram-mcp",
       "args": ["--config", "/absolute/path/to/private.env", "serve"]
     }
   }
 }
 ```
 
-On Windows, use a path such as `C:/path/to/Telegram-mcp/bin/telegram-mcp.exe`.
+On Windows, use a path such as `C:/path/to/Numera-Telegram-mcp/bin/Numera-Telegram-mcp.exe`.
 Replace the example path with the one on your machine. Use an explicit private configuration path or your client's supported secret environment
 configuration. Do not assume a client starts in the repository's working directory or
 discovers the repository's `.env`. Process values retain precedence over file values.
@@ -152,7 +152,7 @@ against the same account store.
 Start the service locally:
 
 ```bash
-telegram-mcp --config .env serve --http 127.0.0.1:8765
+Numera-Telegram-mcp --config .env serve --http 127.0.0.1:8765
 ```
 
 The MCP endpoint is `/mcp`. Configure the same private bearer token on clients. A
@@ -208,7 +208,7 @@ pwsh -NoProfile -File .\start-mcp.ps1
 pwsh -NoProfile -File .\Manage-Accounts.ps1
 ```
 
-`start-mcp.ps1` launches the compiled service. `Manage-Accounts.ps1` manages accounts through the native CLI and uses the `.env` beside the script. Set `TELEGRAM_MCP_BINARY` to the full path to `telegram-mcp.exe` when using a binary stored elsewhere. The Rust launcher tests run both scripts on Windows in CI.
+`start-mcp.ps1` launches the compiled service. `Manage-Accounts.ps1` manages accounts through the native CLI and uses the `.env` beside the script. Set `NUMERA_TELEGRAM_MCP_BINARY` to the full path to `Numera-Telegram-mcp.exe` when using a binary stored elsewhere. The Rust launcher tests run both scripts on Windows in CI.
 
 ## Docker
 
@@ -217,8 +217,8 @@ into a non-root Debian runtime with native FFmpeg/FFprobe. Persistent state reso
 under `/data/state`.
 
 ```bash
-docker build --tag telegram-mcp:local .
-docker run --rm -i --env-file .env --volume telegram-mcp-state:/data telegram-mcp:local serve
+docker build --tag Numera-Telegram-mcp:local .
+docker run --rm -i --env-file .env --volume Numera-Telegram-mcp-state:/data Numera-Telegram-mcp:local serve
 ```
 
 For the shared HTTPS service, replace `TELEGRAM_HTTP_TOKEN` in private `.env` with
@@ -237,10 +237,10 @@ you intentionally want to delete that state.
 ## Verify the installed revision
 
 ```bash
-telegram-mcp --version
-telegram-mcp --config .env state-path
-telegram-mcp --config .env accounts --json
-telegram-mcp --config .env health --json
+Numera-Telegram-mcp --version
+Numera-Telegram-mcp --config .env state-path
+Numera-Telegram-mcp --config .env accounts --json
+Numera-Telegram-mcp --config .env health --json
 ```
 
 Then verify MCP initialize, tools/list and an authorized read-only call on the selected

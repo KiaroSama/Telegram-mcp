@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const NATIVE: &str = env!("CARGO_BIN_EXE_telegram-mcp");
+const NATIVE: &str = env!("CARGO_BIN_EXE_Numera-Telegram-mcp");
 
 #[path = "rust_launchers/accounts.rs"]
 mod accounts;
@@ -161,7 +161,7 @@ fn portable_start_launcher_preserves_protocol_diagnostics_and_exit() {
     fs::write(
         &fixture,
         r#"
-        if ($args[0] -ne 'serve' -or $env:TELEGRAM_MCP_LOG_FILE -ne 'off') { exit 91 }
+        if ($args[0] -ne 'serve' -or $env:NUMERA_TELEGRAM_MCP_LOG_FILE -ne 'off') { exit 91 }
         [Console]::Out.WriteLine('synthetic protocol frame')
         [Console]::Error.WriteLine('synthetic diagnostic')
         exit 23
@@ -171,7 +171,7 @@ fn portable_start_launcher_preserves_protocol_diagnostics_and_exit() {
     let output = run(
         checkout
             .launcher_command("start-mcp.ps1")
-            .env("TELEGRAM_MCP_BINARY", &fixture)
+            .env("NUMERA_TELEGRAM_MCP_BINARY", &fixture)
             .arg("-NoLogToFile"),
         "",
     );
@@ -208,19 +208,19 @@ fn takeover_recognizes_global_config_and_preserves_unrelated_processes() {
         # Use a controlled Windows process inventory on every host; never stop real processes.
         Set-Variable -Name IsWindows -Value $true -Force
         $root = 'C:\synthetic checkout'
-        $binary = "$root\bin\telegram-mcp.exe"
+        $binary = "$root\bin\Numera-Telegram-mcp.exe"
         $launcher = "$root\start-mcp.ps1"
         $script:Killed = [Collections.Generic.List[int]]::new()
         $script:Inventory = @(
-            [pscustomobject]@{ ProcessId = 830001; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = "`"$binary`" --config `"C:\private config\account.env`" serve --http 127.0.0.1:8765" },
-            [pscustomobject]@{ ProcessId = 830002; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = "`"$binary`" --config=`"C:\private config\account.env`" serve" },
-            [pscustomobject]@{ ProcessId = 830003; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = "`"$binary`" `"--config=C:\private config\account.env`" serve" },
-            [pscustomobject]@{ ProcessId = 830004; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = "`"$binary`" serve --config account.env" },
-            [pscustomobject]@{ ProcessId = 830005; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = "`"$binary`" --config `"C:\private config\serve.env`" manage" },
-            [pscustomobject]@{ ProcessId = 830006; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = '"C:\another checkout\bin\telegram-mcp.exe" serve' },
-            [pscustomobject]@{ ProcessId = 830007; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = "`"C:\another checkout\telegram-mcp.exe`" --config `"$binary serve configuration.env`" manage" },
-            [pscustomobject]@{ ProcessId = 830008; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = "`"$binary`" --config `"C:\private serve configuration\account.env`" manage" },
-            [pscustomobject]@{ ProcessId = 830009; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = "`"$binary`" --config=`"C:\private serve configuration\account.env`" manage" },
+            [pscustomobject]@{ ProcessId = 830001; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = "`"$binary`" --config `"C:\private config\account.env`" serve --http 127.0.0.1:8765" },
+            [pscustomobject]@{ ProcessId = 830002; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = "`"$binary`" --config=`"C:\private config\account.env`" serve" },
+            [pscustomobject]@{ ProcessId = 830003; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = "`"$binary`" `"--config=C:\private config\account.env`" serve" },
+            [pscustomobject]@{ ProcessId = 830004; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = "`"$binary`" serve --config account.env" },
+            [pscustomobject]@{ ProcessId = 830005; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = "`"$binary`" --config `"C:\private config\serve.env`" manage" },
+            [pscustomobject]@{ ProcessId = 830006; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = '"C:\another checkout\bin\Numera-Telegram-mcp.exe" serve' },
+            [pscustomobject]@{ ProcessId = 830007; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = "`"C:\another checkout\Numera-Telegram-mcp.exe`" --config `"$binary serve configuration.env`" manage" },
+            [pscustomobject]@{ ProcessId = 830008; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = "`"$binary`" --config `"C:\private serve configuration\account.env`" manage" },
+            [pscustomobject]@{ ProcessId = 830009; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = "`"$binary`" --config=`"C:\private serve configuration\account.env`" manage" },
             [pscustomobject]@{ ProcessId = 830010; ParentProcessId = 0; Name = 'pwsh.exe'; CommandLine = "`"C:\Program Files\PowerShell\7\pwsh.exe`" -NoLogo -NoProfile -NonInteractive -File `"$launcher`" --config account.env" },
             [pscustomobject]@{ ProcessId = 830011; ParentProcessId = 0; Name = 'pwsh.exe'; CommandLine = "pwsh.exe -NoProfile -File `"$launcher`"" },
             [pscustomobject]@{ ProcessId = 830012; ParentProcessId = 0; Name = 'powershell.exe'; CommandLine = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$launcher`"" },
@@ -233,7 +233,7 @@ fn takeover_recognizes_global_config_and_preserves_unrelated_processes() {
             [pscustomobject]@{ ProcessId = 830024; ParentProcessId = 0; Name = 'pwsh.exe'; CommandLine = "pwsh.exe -File $launcher" },
             [pscustomobject]@{ ProcessId = 830025; ParentProcessId = 0; Name = 'pwsh.exe'; CommandLine = "pwsh.exe -Command & `"$launcher`"" },
             [pscustomobject]@{ ProcessId = 830026; ParentProcessId = 0; Name = 'pwsh.exe'; CommandLine = "pwsh.exe -WorkingDirectory `"$launcher`" -File C:\another\worker.ps1" },
-            [pscustomobject]@{ ProcessId = $PID; ParentProcessId = 0; Name = 'telegram-mcp.exe'; CommandLine = "`"$binary`" serve" }
+            [pscustomobject]@{ ProcessId = $PID; ParentProcessId = 0; Name = 'Numera-Telegram-mcp.exe'; CommandLine = "`"$binary`" serve" }
         )
         function Get-CimInstance { param($ClassName, $ErrorAction) $script:Inventory }
         function Get-Process { param($Id, $ErrorAction) }

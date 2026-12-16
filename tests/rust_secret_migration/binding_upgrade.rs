@@ -158,7 +158,7 @@ impl HistoricalFixture {
     }
 
     fn open(&self) -> anyhow::Result<Option<EncryptedIngressStorage>> {
-        telegram_mcp::secret::open_store_with_legacy(
+        numera_telegram_mcp::secret::open_store_with_legacy(
             self.directory.path(),
             LABEL,
             &binding(),
@@ -448,7 +448,7 @@ fn v1_binding_upgrade_refuses_wrong_proof_key_active_owner_and_corruption() {
             AuthorizationBinding::v2(
                 17,
                 3,
-                telegram_mcp::secret::auth_key_tag(&AUTH),
+                numera_telegram_mcp::secret::auth_key_tag(&AUTH),
                 "migration-test",
             )
             .unwrap()
@@ -481,7 +481,7 @@ fn v1_binding_upgrade_refuses_wrong_proof_key_active_owner_and_corruption() {
             (invalid == "active_owner").then(|| FileStorage::open(fixture.encrypted()).unwrap());
         let protected = fixture.protected_snapshot();
         let backups = fixture.backup_snapshot();
-        let result = telegram_mcp::secret::open_store_with_legacy(
+        let result = numera_telegram_mcp::secret::open_store_with_legacy(
             fixture.directory.path(),
             LABEL,
             &requested,
@@ -584,7 +584,7 @@ fn v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation() {
         let backups = fixture.backup_snapshot();
 
         for _ in 0..2 {
-            let result = telegram_mcp::secret::open_store_with_legacy(
+            let result = numera_telegram_mcp::secret::open_store_with_legacy(
                 fixture.directory.path(),
                 LABEL,
                 &binding(),
@@ -609,7 +609,7 @@ fn v1_binding_upgrade_preflights_hard_linked_consumer_backup_before_mutation() {
 
         // Removing only the invalid backup entry permits recovery in one open.
         fs::remove_file(&backup).unwrap();
-        let store = telegram_mcp::secret::open_store_with_legacy(
+        let store = numera_telegram_mcp::secret::open_store_with_legacy(
             fixture.directory.path(),
             LABEL,
             &binding(),

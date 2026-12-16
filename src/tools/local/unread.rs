@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 
 const MAX_BYTES: usize = 32 * 1024 * 1024;
-const FORMAT: &str = "telegram-mcp/unread-export-v1";
+const FORMAT: &str = "numera-telegram-mcp/unread-export-v1";
 const EXHAUSTED: &str = "history_changed_or_exhausted_before_snapshot";
 
 fn pretty_size<T: serde::Serialize + ?Sized>(value: &T, extra_indent: usize) -> Result<usize> {

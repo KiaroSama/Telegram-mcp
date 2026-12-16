@@ -86,6 +86,7 @@ pub(crate) fn session_binding(
     dc: i32,
     auth: &[u8; 256],
 ) -> Result<AuthorizationBinding> {
+    // Keep the on-disk custody binding format tag unchanged so existing secret stores remain readable.
     Ok(AuthorizationBinding::v2(
         user,
         dc,
@@ -101,6 +102,7 @@ pub(crate) fn legacy_session_binding(
 ) -> Result<LegacyAuthorizationBinding> {
     let digest = Zeroizing::new(<[u8; 20]>::from(Sha1::digest(auth)));
     let id = i64::from_le_bytes(digest[12..].try_into()?);
+    // Keep the on-disk legacy custody binding tag unchanged across rebrands.
     Ok(LegacyAuthorizationBinding::from_session_parts(
         user,
         id,

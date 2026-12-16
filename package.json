@@ -1,10 +1,10 @@
 {
-  "name": "telegram-operator",
-  "version": "3.7.1",
+  "name": "numera-telegram-operator",
+  "version": "3.8.0",
   "description": "Authorized Telegram reconstruction, bot cloning, migration, backup, access review and formatting workflows.",
   "private": true,
-  "homepage": "https://github.com/KiaroSama/Telegram-mcp",
-  "repository": "https://github.com/KiaroSama/Telegram-mcp",
+  "homepage": "https://github.com/KiaroSama/Numera-Telegram-mcp",
+  "repository": "https://github.com/KiaroSama/Numera-Telegram-mcp",
   "license": "GPL-3.0-or-later",
   "pi": { "skills": ["./skills"] }
 }

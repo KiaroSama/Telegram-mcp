@@ -1,7 +1,7 @@
 use image::{DynamicImage, Rgba, RgbaImage};
+use numera_telegram_mcp::emoji::{accuracy, packs, vision};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
-use telegram_mcp::emoji::{accuracy, packs, vision};
 
 fn thumb(path: &Path, colour: [u8; 4], size: u32) {
     DynamicImage::ImageRgba8(RgbaImage::from_pixel(size, size, Rgba(colour)))
@@ -195,7 +195,7 @@ async fn unchanged_thumb_refresh_updates_metadata_without_changing_fingerprint()
 }
 
 fn run_pack_command(root: &Path, cache: &Path, mode: &str, rebuild: bool) -> std::process::Output {
-    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"));
     command
         .arg("emoji-studio")
         .env_remove("TELEGRAM_ENV_FILE")

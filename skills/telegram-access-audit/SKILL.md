@@ -1,7 +1,7 @@
 ---
 name: telegram-access-audit
 description: Review Telegram account, channel or group access and settings read-only, with evidence and visibility gaps. Use for administrators, permissions, privacy, invite/join settings, logged-in devices or configuration review; recommend changes without automatically applying them.
-compatibility: Requires Telegram-mcp and explicit account/target scope; some checks require owner or administrator visibility.
+compatibility: Requires Numera-Telegram-mcp and explicit account/target scope; some checks require owner or administrator visibility.
 ---
 
 # Observe access; separate recommendations from changes

@@ -1,5 +1,5 @@
 use super::*;
-use telegram_mcp::secret::{open_store_with_legacy, restore_pre_upgrade_v2_snapshot};
+use numera_telegram_mcp::secret::{open_store_with_legacy, restore_pre_upgrade_v2_snapshot};
 
 #[path = "v080/capture.rs"]
 mod capture;

@@ -1,5 +1,5 @@
+use numera_telegram_mcp::export::rich;
 use serde_json::{Value, json};
-use telegram_mcp::export::rich;
 
 #[test]
 fn rich_paragraph_formats_nested_text_without_losing_unicode() {

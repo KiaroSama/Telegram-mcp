@@ -1,7 +1,7 @@
 //! Independent wire evidence against grammers' generated serializers.
 use grammers_tl_types::{self as tl, Serializable};
+use numera_telegram_mcp::{args, backend::parse_text, tl::Schema};
 use serde_json::json;
-use telegram_mcp::{args, backend::parse_text, tl::Schema};
 
 #[path = "rust_protocol/layer234.rs"]
 mod layer234;
@@ -10,7 +10,7 @@ mod tl_fixture;
 
 #[test]
 fn native_schema_layer_matches_transport_layer() {
-    assert_eq!(telegram_mcp::tl::LAYER, tl::LAYER);
+    assert_eq!(numera_telegram_mcp::tl::LAYER, tl::LAYER);
 }
 #[test]
 fn history_request_bytes_match_grammers() {
@@ -572,7 +572,7 @@ fn fixed_width_int128_rejects_wrong_length() {
 fn object_encoding_rejects_a_final_append_above_the_whole_message_budget() {
     let url = "u".repeat(14 * 1024 * 1024);
     let value = serde_json::json!({"_":"textWithEntities","text":"a","entities":(0..5).map(|_|serde_json::json!({"_":"messageEntityTextUrl","offset":0,"length":1,"url":url})).collect::<Vec<_>>()});
-    let result = telegram_mcp::tl::Schema::global().encode_object(&value);
+    let result = numera_telegram_mcp::tl::Schema::global().encode_object(&value);
     assert!(
         result.is_err(),
         "The final encoded buffer must not exceed64MiB"

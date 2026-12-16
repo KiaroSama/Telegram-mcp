@@ -2,13 +2,13 @@
 use anyhow::{Result, bail};
 use async_trait::async_trait;
 use base64::Engine as _;
+use numera_telegram_mcp::backend::Telegram;
 use serde_json::{Value, json};
 use std::{
     path::Path,
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
-use telegram_mcp::backend::Telegram;
 
 struct Wire {
     data: Vec<u8>,
@@ -135,7 +135,7 @@ fn fixture(root: &Path, webm: bool) -> Vec<u8> {
     std::fs::read(output).unwrap()
 }
 async fn preview(wire: &Wire, count: i64) -> Result<Value> {
-    telegram_mcp::tools::messaging::call(
+    numera_telegram_mcp::tools::messaging::call(
         wire,
         "get_custom_emoji",
         &json!({"document_ids":["99"],"max_dimension":64,"count":count}),
@@ -171,7 +171,7 @@ fn video_custom_emoji_returns_individual_alpha_preserving_vp9_frames_with_timest
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(content[1]["data"].as_str().unwrap())
             .unwrap();
-        let image = telegram_mcp::tools::visual::images::decode_image(&bytes)
+        let image = numera_telegram_mcp::tools::visual::images::decode_image(&bytes)
             .unwrap()
             .to_rgba8();
         assert!(image.width() <= 64 && image.height() <= 64);
@@ -198,7 +198,7 @@ fn mp4_emoji_single_frame_is_real_decoded_content_with_its_document_association(
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(result["content"][0]["data"].as_str().unwrap())
             .unwrap();
-        let image = telegram_mcp::tools::visual::images::decode_image(&bytes)
+        let image = numera_telegram_mcp::tools::visual::images::decode_image(&bytes)
             .unwrap()
             .to_rgba8();
         assert!(

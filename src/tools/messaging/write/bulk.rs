@@ -213,13 +213,15 @@ pub(super) async fn forward(api: &dyn Telegram, name: &str, a: &Value) -> Result
     if let Some(repeat) = repeat {
         req["schedule_repeat_period"] = json!(repeat);
     }
+    crate::tools::messaging::paid::apply_allow_paid_stars(&mut req, a)?;
     if message_ids.len() <= 100 {
         req["id"] = json!(message_ids);
         req["random_id"] = Value::Array(message_ids.iter().map(|_| args::random_id()).collect());
         return api
             .invoke("messages.forwardMessages", req)
             .await
-            .map(super::sent_ids);
+            .map(super::sent_ids)
+            .map_err(crate::tools::messaging::paid::format_paid_send_error);
     }
     let batches = forward_batches(api, &source, message_ids).await?;
     let mut progress = Progress::default();
@@ -233,11 +235,14 @@ pub(super) async fn forward(api: &dyn Telegram, name: &str, a: &Value) -> Result
         progress.submitted += batch.len();
         let response = match api.invoke("messages.forwardMessages", req.clone()).await {
             Ok(response) => response,
-            Err(error) => bail!(
-                "Forward stopped: {error}. {} acknowledged, {} submitted. Acknowledged source IDs: {acknowledged:?}. Destination IDs: {destinations:?}. Check the destination before retrying the unconfirmed batch: {batch:?}.",
-                progress.acknowledged,
-                progress.submitted
-            ),
+            Err(error) => {
+                let error = crate::tools::messaging::paid::format_paid_send_error(error);
+                bail!(
+                    "Forward stopped: {error}. {} acknowledged, {} submitted. Acknowledged source IDs: {acknowledged:?}. Destination IDs: {destinations:?}. Check the destination before retrying the unconfirmed batch: {batch:?}.",
+                    progress.acknowledged,
+                    progress.submitted
+                );
+            }
         };
         progress.acknowledged += batch.len();
         for (mid, nonce) in batch.into_iter().zip(&nonces) {

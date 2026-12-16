@@ -1,11 +1,11 @@
 use anyhow::{Result, bail};
 use async_trait::async_trait;
+use numera_telegram_mcp::{backend::Telegram, tools::local};
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
     sync::Mutex,
 };
-use telegram_mcp::{backend::Telegram, tools::local};
 
 /// Each subprocess owns its environment, cwd and synthetic state. It cannot
 /// change the parent test harness's process configuration or touch user data.
@@ -72,7 +72,7 @@ impl Api {
 impl Telegram for Api {
     async fn invoke(&self, method: &str, args: Value) -> Result<Value> {
         if !method.starts_with("local.") {
-            telegram_mcp::tl::Schema::global().encode_call(method, &args)?;
+            numera_telegram_mcp::tl::Schema::global().encode_call(method, &args)?;
         }
         self.calls.lock().unwrap().push((method.into(), args));
         if let Some(value) = self

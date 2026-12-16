@@ -12,10 +12,10 @@ fn legacy_bare_dollar_names_remain_literal_while_braced_names_expand() {
 #[test]
 fn shared_bind_address_resolves_selected_file_interpolation_and_process_precedence() {
     if let Some(path) = std::env::var_os("TG_TEST_BIND_CONFIG") {
-        telegram_mcp::account_manager::select_source(std::path::Path::new(&path)).unwrap();
-        telegram_mcp::account_manager::capture_process_config();
+        numera_telegram_mcp::account_manager::select_source(std::path::Path::new(&path)).unwrap();
+        numera_telegram_mcp::account_manager::capture_process_config();
         assert_eq!(
-            telegram_mcp::account_manager::bind_address()
+            numera_telegram_mcp::account_manager::bind_address()
                 .unwrap()
                 .to_string(),
             std::env::var("TG_TEST_BIND_EXPECTED").unwrap()
@@ -114,19 +114,19 @@ fn accepted_source_removal_never_becomes_a_successful_empty_snapshot() {
     let (dir, _state) = fixture();
     let path = dir.path().join("selected.env");
     std::fs::write(&path, "TELEGRAM_API_ID=12345\n").unwrap();
-    telegram_mcp::account_manager::select_source(&path).unwrap();
-    telegram_mcp::account_manager::capture_process_config();
+    numera_telegram_mcp::account_manager::select_source(&path).unwrap();
+    numera_telegram_mcp::account_manager::capture_process_config();
     assert_eq!(
-        telegram_mcp::account_manager::current_config()
+        numera_telegram_mcp::account_manager::current_config()
             .unwrap()
             .values["TELEGRAM_API_ID"],
         "12345"
     );
     std::fs::remove_file(&path).unwrap();
-    assert!(telegram_mcp::account_manager::current_config().is_err());
+    assert!(numera_telegram_mcp::account_manager::current_config().is_err());
     std::fs::write(&path, "OTHER=deliberately-empty-accounts\n").unwrap();
     assert_eq!(
-        telegram_mcp::account_manager::current_config()
+        numera_telegram_mcp::account_manager::current_config()
             .unwrap()
             .values["OTHER"],
         "deliberately-empty-accounts"

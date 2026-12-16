@@ -4,9 +4,9 @@ use grammers_session::{
     types::UpdatesState,
     updates::{MessageBoxes, UpdatesLike},
 };
+use numera_telegram_mcp::{backend::Telegram, server, tools};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, sync::Mutex};
-use telegram_mcp::{backend::Telegram, server, tools};
 
 #[derive(Default)]
 struct Fixture {
@@ -76,7 +76,7 @@ async fn message_read_reports_distinct_kinds_without_changing_text_or_utf16_enti
         json!(["bold", "custom_emoji", "strikethrough", "text_url"])
     );
     assert_eq!(rows[1], plain);
-    let public = telegram_mcp::sanitize::sanitize_value(result);
+    let public = numera_telegram_mcp::sanitize::sanitize_value(result);
     assert_eq!(public["messages"][0]["message"], text.trim());
     assert_eq!(public["messages"][0]["entities"][1]["offset"], 5);
     assert_eq!(public["messages"][0]["entities"][1]["length"], 2);
@@ -109,7 +109,7 @@ async fn message_read_rebases_utf16_and_links_the_message_peer() {
     );
     assert_eq!(rows[0]["reply_to"]["quote_text"], "AB");
     assert_eq!(rows[0]["reply_to"]["quote_entities"][0]["offset"], 1);
-    let host = telegram_mcp::permalinks::link_domain();
+    let host = numera_telegram_mcp::permalinks::link_domain();
     assert_eq!(rows[0]["permalink"], format!("https://{host}/publicchat/9"));
     assert_eq!(
         rows[1]["permalink"],

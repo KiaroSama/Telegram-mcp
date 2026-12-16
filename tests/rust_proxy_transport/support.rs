@@ -1,12 +1,6 @@
 #![allow(dead_code)]
 use anyhow::{Context, Result, ensure};
-use serde_json::{Value, json};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    net::{Ipv4Addr, SocketAddr},
-    sync::{Arc, Mutex},
-};
-use telegram_mcp::{
+use numera_telegram_mcp::{
     account_manager::ConfigSnapshot,
     proxy::{
         self,
@@ -14,6 +8,12 @@ use telegram_mcp::{
     },
     state::State,
     tools::local::proxies::Proxy,
+};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    net::{Ipv4Addr, SocketAddr},
+    sync::{Arc, Mutex},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},

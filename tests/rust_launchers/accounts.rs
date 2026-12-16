@@ -1,5 +1,5 @@
 use super::*;
-use telegram_mcp::account_manager::{read_config, session_validate};
+use numera_telegram_mcp::account_manager::{read_config, session_validate};
 
 const CONFIG: &str = "# Keep this: café\r\nTELEGRAM_STATE_DIR='local state'\r\nTELEGRAM_SESSION_NAME_WORK=native\r\n# TELEGRAM_SESSION_STRING_OLD=inactive\r\nTELEGRAM_SESSION_STRING=invalid-fixture\r\nUNRELATED_SETTING='keep me'\r\n";
 
@@ -60,7 +60,12 @@ fn first_use_respects_decline_eof_and_acceptance() {
             .contains("Approval requires an interactive owner terminal")
     );
     assert!(checkout.state().is_dir());
-    assert!(!checkout.root().join("xdg state/telegram-mcp").exists());
+    assert!(
+        !checkout
+            .root()
+            .join("xdg state/Numera-Telegram-mcp")
+            .exists()
+    );
     let (path, _) = success(checkout.native(&["--config", "selected.env", "state-path"], ""));
     assert_eq!(
         Path::new(path.trim()),

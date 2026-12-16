@@ -1,6 +1,6 @@
 # Rust migration scope and evidence
 
-The Rust rewrite started from `KiaroSama/Telegram-mcp` commit
+The Rust rewrite started from `KiaroSama/Numera-Telegram-mcp` commit
 `bd4b454c5392ef084ab265b92ca89ebc04d596df`. The core rewrite shipped in `v3.0.0`.
 The native secret-chat integration for `v3.1.0` has since merged into `main`.
 
@@ -17,13 +17,13 @@ The native secret-chat integration for `v3.1.0` has since merged into `main`.
   exact commit. Build success alone does not establish runtime behavior.
 - Review upstream changes and dependency documentation.
 - Use the [locked `grammers-secret-chat` backend](../Cargo.lock) for native MTProto 2.0 secret chats, without the legacy
-  Python runtime. The native server exposes 396 tools: 361 cloud tools and all
+  Python runtime. The native server exposes 401 tools: 366 cloud tools and all
   35 [secret-chat tools](COMMANDS.md#secret-chat-tools), including `accept_secret_chat`
   and automatic incoming `ChatRequested` acceptance.
 
 ## Approval channels and owner controls
 
-The native service sends approval prompts through the owner approval bot, MCP elicitation dialogs, Saved Messages, or `telegram-mcp approve`. See [owner approvals](../README.md#owner-approvals) for setup. The bot adds `/bypass` (`1h`, `6h`, `1d`, `7d`, `30d`, `inf`, `custom`, `off`) and `/accounts`, persists `bypass.json`, seals approval codes and prompts in tool output, and keeps hard refusals active even during bypass. The bot uses the same private grant store as `telegram-mcp approve`; no grant migration is needed. The terminal workflow stays available when the bot is unset or cannot deliver a prompt. The bot's folder menu can revoke recorded grants and does not add new file roots.
+The native service sends approval prompts through the owner approval bot, MCP elicitation dialogs, Saved Messages, or `Numera-Telegram-mcp approve`. See [owner approvals](../README.md#owner-approvals) for setup. The bot adds `/bypass` (`1h`, `6h`, `1d`, `7d`, `30d`, `inf`, `custom`, `off`) and `/accounts`, persists `bypass.json`, seals approval codes and prompts in tool output, and keeps hard refusals active even during bypass. The bot uses the same private grant store as `Numera-Telegram-mcp approve`; no grant migration is needed. The terminal workflow stays available when the bot is unset or cannot deliver a prompt. The bot's folder menu can revoke recorded grants and does not add new file roots.
 
 ## Source revisions reviewed
 
@@ -114,13 +114,13 @@ Release builds run before behavioral gates. Artifacts can exist for a commit who
 other checks failed; read the full exact-head status set. Cancelled, skipped, missing,
 wrong-commit or stale-attempt evidence never produces a successful custom status.
 Each of the four Windows and Linux CI artifacts contains one executable under
-`bin/`, plus `build.json` with the `binaries.telegram-mcp` SHA-256, executable size,
+`bin/`, plus `build.json` with the `binaries.Numera-Telegram-mcp` SHA-256, executable size,
 and commit, compiler and lockfile provenance. Signed [GitHub Release archives](INSTALL.md)
 use the same `bin/` layout with archive checksums, detached signatures and GitHub
 attestations. They do not contain the CI artifact's `build.json`. Case reports record
 the actual OS, CPU architecture and compiler host; all base and renderer legs are required.
 
-From v3.6.0, call `telegram-mcp emoji-studio` or `telegram-mcp operator-plugin`
+From v3.6.0, call `Numera-Telegram-mcp emoji-studio` or `Numera-Telegram-mcp operator-plugin`
 instead of invoking either retired helper executable. Update scripts and shortcuts
 before removing the old copies. The Docker executable has the same subcommands;
 installing operator skills still requires an explicit source and destination.
@@ -295,7 +295,7 @@ or an arbitrary pool entry cannot replace it.
    private backup of the selected configuration and the complete state directory,
    including native sessions, `secret-chats`, store keys and all sidecars. Keep
    those credential-bearing backups outside repositories, exports and support
-   attachments. `telegram-mcp --config PATH state-path` identifies the configured
+   attachments. `Numera-Telegram-mcp --config PATH state-path` identifies the configured
    state directory without printing authorization material.
 2. Inspect the original configuration or its private backup together with the
    matching native pool record. The record's `authorization_source` identifies
@@ -313,13 +313,13 @@ or an arbitrary pool entry cannot replace it.
    default source takes precedence. Ensure the service's process environment
    agrees, because process values override file values. Do not run the login or
    repair flow to generate a replacement authorization for this recovery.
-4. Check `telegram-mcp --config PATH accounts --json`: the `default` entry must
+4. Check `Numera-Telegram-mcp --config PATH accounts --json`: the `default` entry must
    name `TELEGRAM_SESSION_STRING`. Start the owned service with that same
    configuration and state directory, then open `default` with the read-only
    `get_secret_backend_status` tool. Startup verifies an uncached self identity
    before normal update consumption and must successfully open the existing
    authorization-bound store. After the account is connected, use
-   `telegram-mcp session-health --env-file PATH --key TELEGRAM_SESSION_STRING --json`
+   `Numera-Telegram-mcp session-health --env-file PATH --key TELEGRAM_SESSION_STRING --json`
    and `check_secret_custody`, and confirm the expected secret chats and retained
    history. A syntax-only `session-validate` result or a disconnected `unknown`
    health result is insufficient evidence of recovery.
@@ -336,9 +336,9 @@ refusal without changing the old files, then reopens the original store and
 history through the supported singular default source. Live authorization
 validity and server responses still require the owner's checks above.
 
-## Telegram Operator plugin upgrade
+## Numera Telegram Operator plugin upgrade
 
-[`telegram-operator`](../plugin.json) contains skills only. Upgrading removes obsolete bundled
+[`numera-telegram-operator`](../plugin.json) contains skills only. Upgrading removes obsolete bundled
 MCP configuration. If your client used that configuration, [add the MCP server
 separately](../README.md#connect-an-mcp-client).
 
@@ -409,7 +409,7 @@ features, permissions, network routing and server responses remain untested.
 - [Locked dependency versions and exact grammers and secret-chat revisions](../Cargo.lock)
 - [Grammers Secret Chat source](https://github.com/KiaroSama/Grammers-Secret-Chat)
 - [Official Rust MCP SDK](https://github.com/modelcontextprotocol/rust-sdk)
-- [Current upstream Telegram MCP](https://github.com/chigwell/telegram-mcp)
+- [Current upstream Numera Telegram mcp](https://github.com/chigwell/telegram-mcp)
 - [CodeQL Rust build-mode support](https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages#building-rust)
 - [CodeQL 2.27.2 Rust improvements](https://codeql.github.com/docs/codeql-overview/codeql-changelog/codeql-cli-2.27.2/#rust)
 

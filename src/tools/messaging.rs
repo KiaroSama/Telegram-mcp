@@ -3,6 +3,7 @@ pub mod helpers;
 mod inspect;
 mod keyboard;
 pub mod media;
+pub mod paid;
 mod read;
 pub mod rich_quote;
 mod state;
@@ -32,6 +33,9 @@ pub async fn call(api: &dyn Telegram, name: &str, args: &Value) -> Option<Result
     if let Some(result) = inspect::call(api, name, args).await {
         return Some(result);
     }
+    if let Some(result) = paid::call(api, name, args).await {
+        return Some(result);
+    }
     media::call(api, name, args).await
 }
 
@@ -45,6 +49,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "rate_voice_transcription",
     "get_send_as",
     "answer_reply_button",
+    "buy_paid_media",
     "cancel_scheduled_message",
     "clear_draft",
     "click_button",
@@ -72,6 +77,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "get_message_read_by",
     "get_message_views",
     "get_messages",
+    "get_paid_message_requirement",
     "get_photo_sheet",
     "get_pinned_messages",
     "get_scheduled_messages",
@@ -80,6 +86,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "inspect_custom_emoji",
     "inspect_message",
     "inspect_messages",
+    "inspect_paid_media",
     "list_calls",
     "list_disappearing_media",
     "list_inline_buttons",

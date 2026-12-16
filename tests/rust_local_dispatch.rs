@@ -1,7 +1,7 @@
 mod local_dispatch_support;
 use local_dispatch_support::{Api, call, isolated};
+use numera_telegram_mcp::state::{IncomingEvent, State};
 use serde_json::json;
-use telegram_mcp::state::{IncomingEvent, State};
 
 #[tokio::test]
 async fn account_alias_settings_and_grant_status_are_durable_through_local_dispatch() {
@@ -172,7 +172,7 @@ async fn account_alias_settings_and_grant_status_are_durable_through_local_dispa
     );
     assert!(state.approval_is_granted("personal", "delete_message", &json!(42)));
     assert!(
-        telegram_mcp::tools::local::call(&api, "not_a_local_tool", &json!({}))
+        numera_telegram_mcp::tools::local::call(&api, "not_a_local_tool", &json!({}))
             .await
             .is_none()
     );
@@ -184,7 +184,7 @@ async fn server_status_observes_live_bypass_and_request_channels() {
         return;
     }
     let state = State::global().unwrap();
-    let server = telegram_mcp::server::Mcp::new().unwrap();
+    let server = numera_telegram_mcp::server::Mcp::new().unwrap();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -270,7 +270,7 @@ async fn mcp_folder_dialog_is_one_call_and_never_uses_legacy_on_new_protocol() {
     std::fs::create_dir(&outside).unwrap();
     let path = outside.join("owner choice.wav");
     std::fs::write(&path, b"owned audio fixture").unwrap();
-    let server = telegram_mcp::server::Mcp::new().unwrap();
+    let server = numera_telegram_mcp::server::Mcp::new().unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
     for (protocol, action, expected, prompts) in [
         (
@@ -513,7 +513,7 @@ async fn incoming_feed_rotates_private_metadata_and_retains_pending_bursts_on_co
         &path,
         format!(
             "{}\n",
-            json!({"ts":telegram_mcp::time::now_unix_seconds(),"padding":"x".repeat(600)})
+            json!({"ts":numera_telegram_mcp::time::now_unix_seconds(),"padding":"x".repeat(600)})
         ),
     )
     .unwrap();

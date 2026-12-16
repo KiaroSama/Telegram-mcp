@@ -9,16 +9,16 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 $OutputEncoding = $utf8
 
 function Get-NativeBinary {
-    if ($env:TELEGRAM_MCP_BINARY) {
-        if (-not (Test-Path -LiteralPath $env:TELEGRAM_MCP_BINARY -PathType Leaf)) {
-            throw 'TELEGRAM_MCP_BINARY does not name an existing native executable.'
+    if ($env:NUMERA_TELEGRAM_MCP_BINARY) {
+        if (-not (Test-Path -LiteralPath $env:NUMERA_TELEGRAM_MCP_BINARY -PathType Leaf)) {
+            throw 'NUMERA_TELEGRAM_MCP_BINARY does not name an existing native executable.'
         }
-        return (Get-Item -LiteralPath $env:TELEGRAM_MCP_BINARY).FullName
+        return (Get-Item -LiteralPath $env:NUMERA_TELEGRAM_MCP_BINARY).FullName
     }
-    $name = if ($IsWindows) { 'telegram-mcp.exe' } else { 'telegram-mcp' }
+    $name = if ($IsWindows) { 'Numera-Telegram-mcp.exe' } else { 'Numera-Telegram-mcp' }
     $candidate = Join-Path $PSScriptRoot "bin/$name"
     if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
-    throw "Cannot find bin/$name. Install the signed release or set TELEGRAM_MCP_BINARY."
+    throw "Cannot find bin/$name. Install the signed release or set NUMERA_TELEGRAM_MCP_BINARY."
 }
 
 try {

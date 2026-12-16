@@ -2,11 +2,11 @@
 //! process-wide environment mutation in Rust's parallel test runner.
 
 use anyhow::{Result, bail};
+use numera_telegram_mcp::backend::Telegram;
+use numera_telegram_mcp::export::media;
+use numera_telegram_mcp::export::{self, settings::Settings};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
-use telegram_mcp::backend::Telegram;
-use telegram_mcp::export::media;
-use telegram_mcp::export::{self, settings::Settings};
 #[path = "rust_visual_export/access.rs"]
 mod access;
 #[path = "rust_visual_export/media.rs"]

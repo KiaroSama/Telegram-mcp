@@ -1,11 +1,11 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use telegram_mcp::emoji;
+use numera_telegram_mcp::emoji;
 
 mod cli;
 
 #[derive(Parser)]
-#[command(version, about = "Native Rust Telegram MCP server")]
+#[command(version, about = "Native Rust Numera Telegram mcp server")]
 struct Cli {
     /// Read one explicit UTF-8 configuration file (process values take precedence).
     #[arg(long, global = true, env = "TELEGRAM_ENV_FILE")]
@@ -99,7 +99,7 @@ enum Command {
     /// Choose custom emoji from their images and compose UTF-16-safe messages.
     #[command(version)]
     EmojiStudio(emoji::cli::Cli),
-    /// Install or package the Telegram operator skills.
+    /// Install or package the Numera Telegram operator skills.
     #[command(version)]
     OperatorPlugin(cli::operator::Cli),
 }
@@ -108,7 +108,7 @@ fn main() -> Result<()> {
         .nth(1)
         .is_some_and(|value| value == "__document-worker")
     {
-        return telegram_mcp::documents::worker_entry();
+        return numera_telegram_mcp::documents::worker_entry();
     }
     if std::env::args_os()
         .nth(1)
@@ -118,7 +118,7 @@ fn main() -> Result<()> {
             .enable_all()
             .build()?
             .block_on(async {
-                telegram_mcp::tools::visual::capture::worker_entry().await?;
+                numera_telegram_mcp::tools::visual::capture::worker_entry().await?;
                 Ok(())
             });
     }
@@ -159,9 +159,9 @@ fn main() -> Result<()> {
         }) => *selected = Some(env_file.clone()),
         _ => {}
     }
-    telegram_mcp::account_manager::select_source(&env_file)?;
-    telegram_mcp::account_manager::capture_process_config();
-    let mut snapshot = telegram_mcp::account_manager::read_config(&env_file)?;
+    numera_telegram_mcp::account_manager::select_source(&env_file)?;
+    numera_telegram_mcp::account_manager::capture_process_config();
+    let mut snapshot = numera_telegram_mcp::account_manager::read_config(&env_file)?;
     if matches!(
         &cli.command,
         Some(
@@ -170,7 +170,7 @@ fn main() -> Result<()> {
     ) && !snapshot.values.contains_key("TELEGRAM_STATE_DIR")
         && std::env::var_os("TELEGRAM_STATE_DIR").is_none()
         && let Some(value) =
-            telegram_mcp::account_manager::interactive::checkout_state_dir(&env_file)?
+            numera_telegram_mcp::account_manager::interactive::checkout_state_dir(&env_file)?
     {
         snapshot
             .values
@@ -199,7 +199,7 @@ fn main() -> Result<()> {
         {
             "stdio" => {}
             "http" | "streamable-http" => {
-                *http = Some(telegram_mcp::account_manager::bind_address()?);
+                *http = Some(numera_telegram_mcp::account_manager::bind_address()?);
             }
             _ => anyhow::bail!("MCP_TRANSPORT must be stdio or http"),
         }
@@ -222,16 +222,28 @@ async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]
             anyhow::bail!("Helper commands must run before server configuration");
         }
         Command::Manage => {
-            telegram_mcp::account_manager::interactive::run_with_loaded_env(env_file, loaded_env)
-                .await?
+            numera_telegram_mcp::account_manager::interactive::run_with_loaded_env(
+                env_file, loaded_env,
+            )
+            .await?
         }
-        Command::Bridge => telegram_mcp::server::bridge::run().await?,
+        Command::Bridge => numera_telegram_mcp::server::bridge::run().await?,
         Command::StatePath => {
-            println!("{}", telegram_mcp::state::State::global()?.root().display())
+            println!(
+                "{}",
+                numera_telegram_mcp::state::State::global()?
+                    .root()
+                    .display()
+            )
         }
-        Command::BindAddress => println!("{}", telegram_mcp::account_manager::bind_address()?),
+        Command::BindAddress => {
+            println!("{}", numera_telegram_mcp::account_manager::bind_address()?)
+        }
         Command::Accounts { .. } => {
-            println!("{}", telegram_mcp::backend::public_configuration_json()?)
+            println!(
+                "{}",
+                numera_telegram_mcp::backend::public_configuration_json()?
+            )
         }
         Command::Login {
             account,
@@ -241,7 +253,7 @@ async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]
             expected_config_digest,
             ..
         } => {
-            let result = telegram_mcp::backend::login_transaction(
+            let result = numera_telegram_mcp::backend::login_transaction(
                 &account,
                 &env_file.context("The selected configuration file is missing")?,
                 replace_key.as_deref(),
@@ -260,7 +272,7 @@ async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]
                 if value.len() > 4096 {
                     "invalid"
                 } else {
-                    telegram_mcp::account_manager::session_validate(&value)
+                    numera_telegram_mcp::account_manager::session_validate(&value)
                 }
             );
         }
@@ -272,9 +284,9 @@ async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]
         } => {
             let path = env_file.context("The selected configuration file is missing")?;
             let answer = if probe {
-                telegram_mcp::account_manager::session_health_probe(&path, &key).await?
+                numera_telegram_mcp::account_manager::session_health_probe(&path, &key).await?
             } else {
-                telegram_mcp::account_manager::session_health(&path, &key).await?
+                numera_telegram_mcp::account_manager::session_health(&path, &key).await?
             };
             println!("{answer}");
         }
@@ -286,17 +298,19 @@ async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]
             state_dir,
         } => {
             let state = if let Some(root) = state_dir {
-                std::sync::Arc::new(telegram_mcp::state::State::at(root, Vec::new())?)
+                std::sync::Arc::new(numera_telegram_mcp::state::State::at(root, Vec::new())?)
             } else {
-                telegram_mcp::state::State::global()?
+                numera_telegram_mcp::state::State::global()?
             };
             let moved = match (env_file, key) {
                 (Some(file), Some(key)) => {
-                    telegram_mcp::account_manager::rename_configured_account(
+                    numera_telegram_mcp::account_manager::rename_configured_account(
                         &state, &from, &to, &file, &key,
                     )?
                 }
-                (None, None) => telegram_mcp::account_manager::rename_account(&state, &from, &to)?,
+                (None, None) => {
+                    numera_telegram_mcp::account_manager::rename_account(&state, &from, &to)?
+                }
                 _ => anyhow::bail!("Configured rename requires both --env-file and --key"),
             };
             println!(
@@ -311,11 +325,11 @@ async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]
             state_dir,
         } => {
             let state = if let Some(root) = state_dir {
-                std::sync::Arc::new(telegram_mcp::state::State::at(root, Vec::new())?)
+                std::sync::Arc::new(numera_telegram_mcp::state::State::at(root, Vec::new())?)
             } else {
-                telegram_mcp::state::State::global()?
+                numera_telegram_mcp::state::State::global()?
             };
-            let report = telegram_mcp::account_manager::removal_report(
+            let report = numera_telegram_mcp::account_manager::removal_report(
                 &state,
                 &account,
                 &env_file.context("The selected configuration file is missing")?,
@@ -323,14 +337,17 @@ async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]
             )?;
             println!("{}", serde_json::to_string(&report)?);
         }
-        Command::Approve { fingerprint } => telegram_mcp::safeguard::approve_from_terminal(
-            telegram_mcp::state::State::global()?,
+        Command::Approve { fingerprint } => numera_telegram_mcp::safeguard::approve_from_terminal(
+            numera_telegram_mcp::state::State::global()?,
             &fingerprint,
         )?,
         Command::Health { account, .. } => {
-            println!("{}", telegram_mcp::backend::health(account.as_deref())?)
+            println!(
+                "{}",
+                numera_telegram_mcp::backend::health(account.as_deref())?
+            )
         }
-        Command::Serve { http } => telegram_mcp::server::serve(http).await?,
+        Command::Serve { http } => numera_telegram_mcp::server::serve(http).await?,
     }
     Ok(())
 }

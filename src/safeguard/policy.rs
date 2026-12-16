@@ -149,7 +149,7 @@ pub fn decide(
         if text
             .replace('\\', "/")
             .to_lowercase()
-            .contains("telegram_mcp/safeguard")
+            .contains("numera_telegram_mcp/safeguard")
         {
             return !facts.protected_paths.is_empty();
         }
@@ -183,6 +183,14 @@ pub fn decide(
     }
     if name == "set_ghost_mode" && args.get("enabled") == Some(&json!(false)) {
         reasons.push("ghost_off".to_owned());
+    }
+    let allow_paid = args
+        .get("allow_paid_stars")
+        .filter(|v| !v.is_null())
+        .and_then(|v| v.as_i64().or_else(|| v.as_str()?.parse::<i64>().ok()))
+        .is_some_and(|n| n > 0);
+    if name == "buy_paid_media" || allow_paid {
+        reasons.push("paid_stars_spend".to_owned());
     }
     if category == Category::Send {
         if facts.first_message {

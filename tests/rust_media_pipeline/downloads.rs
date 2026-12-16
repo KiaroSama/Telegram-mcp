@@ -1,9 +1,9 @@
 use crate::{local_support, support::*};
+use numera_telegram_mcp::tools::messaging::media::downloads;
 use serde_json::{Value, json};
-use telegram_mcp::tools::messaging::media::downloads;
 async fn save(
     w: &MediaWire,
-    s: &telegram_mcp::state::State,
+    s: &numera_telegram_mcp::state::State,
     name: &str,
     a: Value,
 ) -> anyhow::Result<Value> {
@@ -349,7 +349,7 @@ async fn disappearing_download_never_issues_a_read_or_listened_acknowledgement()
 #[tokio::test]
 async fn disappearing_save_refuses_decoded_absent_or_disabled_ttl_before_transfer() {
     let (_dir, state) = local_support::fixture();
-    let schema = telegram_mcp::tl::Schema::global();
+    let schema = numera_telegram_mcp::tl::Schema::global();
     for (index, media) in [
         json!({"_":"messageMediaPhoto","photo":photo(3)}),
         json!({"_":"messageMediaPhoto","photo":photo(3),"ttl_seconds":0}),
@@ -446,7 +446,7 @@ fn chosen_download_directory_numbers_collisions_without_overwrite() {
         "https://example.org/a",
     ] {
         assert!(
-            telegram_mcp::tools::identity::invite_link_qr_in(&state, &json!({"link":link}))
+            numera_telegram_mcp::tools::identity::invite_link_qr_in(&state, &json!({"link":link}))
                 .is_err()
         );
     }

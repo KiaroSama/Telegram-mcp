@@ -115,12 +115,27 @@ fn gift_result_projection_preserves_opaque_offsets_and_sanitizes_titles() {
 fn all_catalogue_tools_have_native_implementations() {
     let tools = catalogue().unwrap();
     let actual: std::collections::BTreeSet<_> = tools.iter().map(|t| t.name.to_string()).collect();
-    assert_eq!(actual.len(), 396);
-    assert_eq!(actual.len() - crate::tools::secret::TOOL_NAMES.len(), 361);
+    assert_eq!(actual.len(), 401);
+    assert_eq!(actual.len() - crate::tools::secret::TOOL_NAMES.len(), 366);
     assert_eq!(actual.len(), tools.len());
     assert!(actual.contains("send_message"));
     assert!(actual.contains("get_history"));
     assert!(actual.contains("get_poll_results"));
+    assert!(actual.contains("get_user_saved_music"));
+    assert!(actual.contains("download_user_saved_music"));
+    assert!(actual.contains("get_paid_message_requirement"));
+    assert!(actual.contains("inspect_paid_media"));
+    assert!(actual.contains("buy_paid_media"));
+    let ro_names: std::collections::BTreeSet<_> = catalogue_for_mode("read-only")
+        .unwrap()
+        .into_iter()
+        .map(|t| t.name.to_string())
+        .collect();
+    assert!(ro_names.contains("get_user_saved_music"));
+    assert!(ro_names.contains("get_paid_message_requirement"));
+    assert!(ro_names.contains("inspect_paid_media"));
+    assert!(!ro_names.contains("download_user_saved_music"));
+    assert!(!ro_names.contains("buy_paid_media"));
     // The same catalogue serves cloud and secret chats.
     for secret_tool in [
         "create_secret_chat",

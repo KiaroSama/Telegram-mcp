@@ -1,7 +1,7 @@
 ---
 name: telegram-format-reconstruction
 description: Reproduce Telegram text, entities, rich blocks and premium custom emoji faithfully. Use for formatted message copying, banner reconstruction, RTL preservation or replacing emoji by visual equivalence; inspect actual images rather than trusting fallback glyphs.
-compatibility: Requires Telegram-mcp inspection/render tools; Premium and rich sending depend on actual account entitlement and target support.
+compatibility: Requires Numera-Telegram-mcp inspection/render tools; Premium and rich sending depend on actual account entitlement and target support.
 ---
 
 # Preserve text, entities and actual emoji appearance

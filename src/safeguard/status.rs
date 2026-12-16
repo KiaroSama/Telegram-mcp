@@ -62,7 +62,7 @@ pub(super) fn status_value(
     let folder_refs: Vec<_> = paths.iter().map(|row| &row["directory_ref"]).collect();
     json!({"installed":true,"bypass":bypass.is_active(now),"bypass_description":bypass.describe(now),"bypass_until":until,
         "bypass_state":{"mode":mode,"expires_at_unix":until},"secret_chat_integration":"native",
-        "channels":{"owner_terminal":"available through telegram-mcp approve",
+        "channels":{"owner_terminal":"available through Numera-Telegram-mcp approve",
             "telegram_bot":config.map(bot::Config::status).unwrap_or_else(|| json!("not configured")),
             "dialog":"unknown","saved_messages":observed},
         "approval_timeout_seconds":config.map_or(bot::DEFAULT_TIMEOUT, |config| config.timeout.as_secs()),

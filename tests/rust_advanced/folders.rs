@@ -159,7 +159,7 @@ struct FolderStore(std::sync::Mutex<Value>);
 #[async_trait]
 impl Telegram for FolderStore {
     async fn invoke(&self, method: &str, params: Value) -> Result<Value> {
-        telegram_mcp::tl::Schema::global().encode_call(method, &params)?;
+        numera_telegram_mcp::tl::Schema::global().encode_call(method, &params)?;
         match method {
             "messages.getDialogFilters" => {
                 let snapshot = self.0.lock().unwrap().clone();

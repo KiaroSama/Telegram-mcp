@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 #[tokio::test]
 async fn bare_title_cannot_inherit_a_username_grant_for_an_unrelated_dialog() {
-    use telegram_mcp::server::access::AccessPolicy;
+    use numera_telegram_mcp::server::access::AccessPolicy;
     let api = Mock::new();
     api.set_peer(
         "optional",
@@ -457,15 +457,18 @@ fn new_identity_metadata_has_real_routes_and_explicit_effect_annotations() {
     assert_eq!(metadata.len(), added.len());
     for tool in metadata {
         let name = tool["name"].as_str().unwrap();
-        assert!(telegram_mcp::tools::identity::TOOL_NAMES.contains(&name));
+        assert!(numera_telegram_mcp::tools::identity::TOOL_NAMES.contains(&name));
         assert_eq!(tool["annotations"]["readOnlyHint"], name == "resolve_phone");
         assert_eq!(
             tool["annotations"]["destructiveHint"],
             name != "resolve_phone"
         );
     }
-    let names = telegram_mcp::tools::identity::names();
-    assert_eq!(names.len(), telegram_mcp::tools::identity::TOOL_NAMES.len());
+    let names = numera_telegram_mcp::tools::identity::names();
+    assert_eq!(
+        names.len(),
+        numera_telegram_mcp::tools::identity::TOOL_NAMES.len()
+    );
     assert_eq!(
         names
             .iter()

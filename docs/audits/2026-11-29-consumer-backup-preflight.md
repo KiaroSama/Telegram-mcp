@@ -31,10 +31,10 @@ but a prerequisite known before migration was rejected after durable mutation.
 ### Practical baseline proof
 
 The unmodified Linux x86_64 CI package for the reviewed main was downloaded from
-[native run 46199617178](https://github.com/KiaroSama/Telegram-mcp/actions/runs/46199617178).
+[native run 46199617178](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/runs/46199617178).
 Its artifact ZIP SHA-256 is
 `865c88110c9a9d67bb4cc8d652e0237ecb17c4a9f090d366f18946de26630849`;
-the `telegram-mcp` binary SHA-256 is
+the `Numera-Telegram-mcp` binary SHA-256 is
 `b6701cd19874eb12d5d8ecaca1ff773a09f1b67082d087eb83b2bd1719b7964f`.
 The embedded build manifest identifies the same commit, Rust 1.100.1, and
 lockfile SHA-256

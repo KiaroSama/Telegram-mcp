@@ -1,6 +1,6 @@
 # Native tool catalogue
 
-The catalogue lists 396 native tools: 361 cloud tools and 35 [secret-chat tools](#secret-chat-tools).
+The catalogue lists 401 native tools: 366 cloud tools and 35 [secret-chat tools](#secret-chat-tools).
 MCP `tools/list` returns the schema for tools available to the client after exposure filters.
 Use that schema for optional fields and defaults. Account access, owner approvals,
 Telegram permissions and file-root restrictions apply regardless of tool annotations.
@@ -9,30 +9,30 @@ Telegram permissions and file-root restrictions apply regardless of tool annotat
 
 | Command | Purpose |
 | --- | --- |
-| `telegram-mcp serve` | MCP over stdio |
-| `telegram-mcp --config PATH ...` | Explicit private configuration for headless clients |
-| `telegram-mcp login --env-file PATH --account LABEL` | Staged login bound to its selected configuration |
-| `telegram-mcp session-validate` | Validate a legacy authorization read from stdin without network |
-| `telegram-mcp session-health --env-file PATH --key KEY --json [--probe]` | Check an open session through the shared service. `--probe` also checks unopened accounts and uses a locked, read-only Telegram connection if the service is absent or refuses the connection. |
-| `telegram-mcp rename-account --from LABEL --to LABEL` | Recoverable private-state rename |
-| `telegram-mcp rename-account --from LABEL --to LABEL --env-file FILE --key KEY` | Rename the exact configuration key and private state in one recoverable transaction |
-| `telegram-mcp remove-account --account LABEL --env-file FILE --key KEY` | Archive private account records and remove the exact file-owned configuration key |
-| `telegram-mcp serve --http 127.0.0.1:8765` | Authenticated shared `/mcp` service |
-| `telegram-mcp bridge` | Attach a stdio client to the shared service |
-| `telegram-mcp login --account LABEL` | Interactive native authorization |
-| `telegram-mcp accounts --json` | Credential-free account inventory |
-| `telegram-mcp health --json` | Local readiness evidence |
-| `telegram-mcp state-path` | Actual private state directory |
-| `telegram-mcp bind-address` | Resolved shared-service address from the selected configuration |
-| `telegram-mcp approve FINGERPRINT` | Separate human-terminal approval |
-| `telegram-mcp emoji-studio sheet`, `gif`, `index`, `refresh`, `nearest` | Actual emoji images, animation and visual search |
-| `telegram-mcp emoji-studio lines`, `insert` | Inspect and compose messages through authenticated MCP |
-| `telegram-mcp emoji-studio accuracy --catalog PATH` | Read-only local accuracy measurement |
-| `telegram-mcp operator-plugin --source PATH install ...` | Explicit standalone skill copy |
-| `telegram-mcp operator-plugin --source PATH package ...` | Allowlisted guidance-only ZIP |
+| `Numera-Telegram-mcp serve` | MCP over stdio |
+| `Numera-Telegram-mcp --config PATH ...` | Explicit private configuration for headless clients |
+| `Numera-Telegram-mcp login --env-file PATH --account LABEL` | Staged login bound to its selected configuration |
+| `Numera-Telegram-mcp session-validate` | Validate a legacy authorization read from stdin without network |
+| `Numera-Telegram-mcp session-health --env-file PATH --key KEY --json [--probe]` | Check an open session through the shared service. `--probe` also checks unopened accounts and uses a locked, read-only Telegram connection if the service is absent or refuses the connection. |
+| `Numera-Telegram-mcp rename-account --from LABEL --to LABEL` | Recoverable private-state rename |
+| `Numera-Telegram-mcp rename-account --from LABEL --to LABEL --env-file FILE --key KEY` | Rename the exact configuration key and private state in one recoverable transaction |
+| `Numera-Telegram-mcp remove-account --account LABEL --env-file FILE --key KEY` | Archive private account records and remove the exact file-owned configuration key |
+| `Numera-Telegram-mcp serve --http 127.0.0.1:8765` | Authenticated shared `/mcp` service |
+| `Numera-Telegram-mcp bridge` | Attach a stdio client to the shared service |
+| `Numera-Telegram-mcp login --account LABEL` | Interactive native authorization |
+| `Numera-Telegram-mcp accounts --json` | Credential-free account inventory |
+| `Numera-Telegram-mcp health --json` | Local readiness evidence |
+| `Numera-Telegram-mcp state-path` | Actual private state directory |
+| `Numera-Telegram-mcp bind-address` | Resolved shared-service address from the selected configuration |
+| `Numera-Telegram-mcp approve FINGERPRINT` | Separate human-terminal approval |
+| `Numera-Telegram-mcp emoji-studio sheet`, `gif`, `index`, `refresh`, `nearest` | Actual emoji images, animation and visual search |
+| `Numera-Telegram-mcp emoji-studio lines`, `insert` | Inspect and compose messages through authenticated MCP |
+| `Numera-Telegram-mcp emoji-studio accuracy --catalog PATH` | Read-only local accuracy measurement |
+| `Numera-Telegram-mcp operator-plugin --source PATH install ...` | Explicit standalone skill copy |
+| `Numera-Telegram-mcp operator-plugin --source PATH package ...` | Allowlisted guidance-only ZIP |
 
 Check the installed binary's `--help` for CLI arguments. Both helpers bypass the server `.env` and do not acquire an account lease. The
-[`telegram-operator` plugin](../plugin.json) installs skills only. [Configure the MCP server separately](../README.md#connect-an-mcp-client).
+[`numera-telegram-operator` plugin](../plugin.json) installs skills only. [Configure the MCP server separately](../README.md#connect-an-mcp-client).
 
 ## MCP tools
 
@@ -172,6 +172,7 @@ Check the installed binary's `--help` for CLI arguments. Both helpers bypass the
 | `delete_profile_photo` | None | No |
 | `delete_revoked_invite_links` | `chat_id` | No |
 | `demote_admin` | `group_id`, `user_id` | No |
+| `download_user_saved_music` | `user_id` | No |
 | `edit_admin_rights` | `chat_id`, `user_id` | No |
 | `edit_admin_rights_channel` | `channel_id`, `user_id` | No |
 | `edit_admin_rights_community` | `community`, `user_id` | No |
@@ -208,6 +209,7 @@ Check the installed binary's `--help` for CLI arguments. Both helpers bypass the
 | `get_recent_actions` | `chat_id` | Yes |
 | `get_similar_channels` | `chat_id` | Yes |
 | `get_user_photos` | `user_id` | Yes |
+| `get_user_saved_music` | `user_id` | Yes |
 | `get_user_status` | `user_id` | Yes |
 | `import_chat_invite` | `hash` | No |
 | `import_contacts` | `contacts` | No |
@@ -355,6 +357,7 @@ list contains distinct entity kinds and leaves the original text and UTF-16 offs
 | Tool | Required arguments | Read only |
 | --- | --- | --- |
 | `answer_reply_button` | `chat_id`, `button_index`, `expect_text` | No |
+| `buy_paid_media` | `chat_id` + `message_id` or `message_link` | No |
 | `cancel_scheduled_message` | `chat_id`, `message_id` | No |
 | `clear_draft` | `chat_id` | No |
 | `click_button` | `chat_id`, `message_id`, `button_index` | No |
@@ -382,6 +385,7 @@ list contains distinct entity kinds and leaves the original text and UTF-16 offs
 | `get_message_read_by` | `chat_id`, `message_id` | Yes |
 | `get_message_views` | `chat_id`, `message_ids` | Yes |
 | `get_messages` | `chat_id` | Yes |
+| `get_paid_message_requirement` | `chat_id` | Yes |
 | `get_photo_sheet` | `chat_id` | Yes |
 | `get_pinned_messages` | `chat_id` | Yes |
 | `get_scheduled_messages` | `chat_id` | Yes |
@@ -391,6 +395,7 @@ list contains distinct entity kinds and leaves the original text and UTF-16 offs
 | `inspect_custom_emoji` | `chat_id`, `message_id` | Yes |
 | `inspect_message` | `chat_id`, `message_id` | Yes |
 | `inspect_messages` | `chat_id` | Yes |
+| `inspect_paid_media` | `chat_id` + `message_id` or `message_link` | Yes |
 | `list_calls` | None | Yes |
 | `list_disappearing_media` | `chat_id` | Yes |
 | `list_inline_buttons` | `chat_id` | Yes |

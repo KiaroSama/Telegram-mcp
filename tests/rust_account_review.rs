@@ -1,20 +1,20 @@
 //! Account publication, legacy configuration and cross-writer regressions.
 mod local_support;
 use local_support::fixture;
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
-use telegram_mcp::{
+use numera_telegram_mcp::{
     account_manager::{
         begin_login, config_digest, parse_config, read_config, recover_logins, recover_rename,
         remove_account, rename_configured_account, write_env_value,
     },
     state::State,
 };
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 fn snapshot(user: i64, key: u8) -> Value {
     let mut data = grammers_session::SessionData::default();
     data.dc_options.get_mut(&data.home_dc).unwrap().auth_key = Some([key; 256]);
-    use telegram_mcp::session::wire;
+    use numera_telegram_mcp::session::wire;
     let options: Vec<_> = data.dc_options.into_values().collect();
     let peers = [grammers_session::types::PeerInfo::User {
         id: user,

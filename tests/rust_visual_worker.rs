@@ -17,7 +17,8 @@ fn worker_response(request: &Value) -> Value {
         .block_on(async {
             let root = tempfile::tempdir().unwrap();
             std::fs::write(root.path().join(".env"), [0xff, 0xfe]).unwrap();
-            let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_telegram-mcp"));
+            let mut command =
+                tokio::process::Command::new(env!("CARGO_BIN_EXE_Numera-Telegram-mcp"));
             command
                 .arg("__capture-worker")
                 .current_dir(root.path())
@@ -92,7 +93,7 @@ fn native_visual_worker_drains_responses_larger_than_pipe_capacity() {
         .unwrap();
     assert!(data.len() > 64 * 1024);
     assert_eq!(
-        telegram_mcp::tools::visual::images::decode_image(&data)
+        numera_telegram_mcp::tools::visual::images::decode_image(&data)
             .unwrap()
             .to_rgba8(),
         expected
@@ -118,7 +119,7 @@ fn native_visual_worker_returns_actual_fixture_pixels_without_stdout_noise() {
         let data = base64::engine::general_purpose::STANDARD
             .decode(result["content"][1]["data"].as_str().unwrap())
             .unwrap();
-        let image = telegram_mcp::tools::visual::images::decode_image(&data).unwrap();
+        let image = numera_telegram_mcp::tools::visual::images::decode_image(&data).unwrap();
         assert!(image.width() > 0 && image.width() <= 256);
         assert!(image.height() > 0 && image.height() <= 256);
         assert_eq!(
@@ -203,10 +204,10 @@ fn native_visual_worker_returns_actual_fixture_pixels_without_stdout_noise() {
         let last = base64::engine::general_purpose::STANDARD
             .decode(frames[1]["data"].as_str().unwrap())
             .unwrap();
-        let first = telegram_mcp::tools::visual::images::decode_image(&first)
+        let first = numera_telegram_mcp::tools::visual::images::decode_image(&first)
             .unwrap()
             .to_rgba8();
-        let last = telegram_mcp::tools::visual::images::decode_image(&last)
+        let last = numera_telegram_mcp::tools::visual::images::decode_image(&last)
             .unwrap()
             .to_rgba8();
         assert_eq!(first.dimensions(), (16, 16));

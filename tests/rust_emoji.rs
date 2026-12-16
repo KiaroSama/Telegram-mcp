@@ -1,11 +1,11 @@
 use image::{DynamicImage, Rgba, RgbaImage};
+use numera_telegram_mcp::emoji::{compose, vision};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
-use telegram_mcp::emoji::{compose, vision};
 
 struct EmojiWire;
 #[async_trait::async_trait]
-impl telegram_mcp::backend::Telegram for EmojiWire {
+impl numera_telegram_mcp::backend::Telegram for EmojiWire {
     async fn invoke(
         &self,
         method: &str,
@@ -34,7 +34,7 @@ impl telegram_mcp::backend::Telegram for EmojiWire {
         } else {
             [0, 0, 255, 255]
         };
-        Ok(telegram_mcp::tools::visual::images::encode_image(
+        Ok(numera_telegram_mcp::tools::visual::images::encode_image(
             &DynamicImage::ImageRgba8(RgbaImage::from_pixel(12, 12, Rgba(colour))),
             "webp",
             64,
@@ -47,17 +47,17 @@ impl telegram_mcp::backend::Telegram for EmojiWire {
 
 #[tokio::test]
 async fn native_emoji_preview_keeps_individual_document_pixels_and_metadata() {
-    let result = telegram_mcp::tools::messaging::call(
+    let result = numera_telegram_mcp::tools::messaging::call(
         &EmojiWire, "get_custom_emoji",
         &json!({"document_ids":["9007199254740993","9007199254740994"],"count":3,"max_dimension":64})
     ).await.unwrap().unwrap();
     assert_eq!(result["content"].as_array().unwrap().len(), 2);
     assert_eq!(result["metadata"]["emoji"][0]["placeholder"], "🔴");
-    let reply = telegram_mcp::emoji::studio::ToolReply::parse(json!({
+    let reply = numera_telegram_mcp::emoji::studio::ToolReply::parse(json!({
         "content":result["content"], "structuredContent":result
     }))
     .unwrap();
-    let (frames, metadata) = telegram_mcp::emoji::studio::group_frames(&reply).unwrap();
+    let (frames, metadata) = numera_telegram_mcp::emoji::studio::group_frames(&reply).unwrap();
     assert_eq!(metadata.len(), 2);
     for (id, expected) in [
         ("9007199254740993", [255, 0, 0, 255]),
@@ -68,7 +68,7 @@ async fn native_emoji_preview_keeps_individual_document_pixels_and_metadata() {
             1,
             "A static image is one real frame regardless of requested samples"
         );
-        let image = telegram_mcp::tools::visual::images::decode_image(&frames[id][0].0)
+        let image = numera_telegram_mcp::tools::visual::images::decode_image(&frames[id][0].0)
             .unwrap()
             .to_rgba8();
         assert_eq!(image.dimensions(), (12, 12));
@@ -432,7 +432,7 @@ fn utf16_line_lookup_counts_trailing_empty_lines() {
 #[test]
 fn studio_payload_groups_each_documents_actual_frames_without_reordering() {
     use base64::Engine as _;
-    use telegram_mcp::emoji::studio::{ToolReply, group_frames};
+    use numera_telegram_mcp::emoji::studio::{ToolReply, group_frames};
     let content = vec![
         json!({"type":"image","data":base64::engine::general_purpose::STANDARD.encode(b"first")}),
         json!({"type":"image","data":base64::engine::general_purpose::STANDARD.encode(b"second")}),
@@ -446,7 +446,7 @@ fn studio_payload_groups_each_documents_actual_frames_without_reordering() {
 }
 #[test]
 fn studio_refuses_image_count_mismatches_and_mcp_errors() {
-    use telegram_mcp::emoji::studio::{ToolReply, group_frames};
+    use numera_telegram_mcp::emoji::studio::{ToolReply, group_frames};
     let reply=ToolReply::parse(json!({"structuredContent":{"metadata":{"emoji":[{"document_id":"1","preview":[{},{}]}]}},"content":[]})).unwrap();
     assert!(group_frames(&reply).is_err());
     assert!(ToolReply::parse(json!({"isError":true,"content":[{"text":"refused"}]})).is_err());

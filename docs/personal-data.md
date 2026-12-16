@@ -1,9 +1,9 @@
 # Personal data and private state
 
 The Rust runtime separates install files, private account state and explicitly allowed
-content files. Use `telegram-mcp state-path` to inspect the actual state location.
-`TELEGRAM_STATE_DIR` overrides it directly; otherwise `XDG_STATE_HOME/telegram-mcp`,
-`$HOME/.local/state/telegram-mcp` on all platforms, falling back to `USERPROFILE`
+content files. Use `Numera-Telegram-mcp state-path` to inspect the actual state location.
+`TELEGRAM_STATE_DIR` overrides it directly; otherwise `XDG_STATE_HOME/numera-telegram-mcp`,
+`$HOME/.local/state/numera-telegram-mcp` on all platforms, falling back to `USERPROFILE`
 when `HOME` is unavailable, preserves the existing installation’s state location.
 
 Authorization sessions, account configuration, aliases, pending approvals, private event

@@ -2,13 +2,7 @@ mod local_support;
 use anyhow::{Result, bail};
 use async_trait::async_trait;
 use local_support::fixture;
-use serde_json::{Value, json};
-use std::{
-    collections::{HashMap, VecDeque},
-    sync::Mutex,
-    time::Duration,
-};
-use telegram_mcp::{
+use numera_telegram_mcp::{
     backend::Telegram,
     server::access::AccessPolicy,
     state::EventQuery,
@@ -17,6 +11,12 @@ use telegram_mcp::{
         export_unread_with_state,
         upstream_events::{get_messages_after, get_messages_after_batch_with_policy},
     },
+};
+use serde_json::{Value, json};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::Mutex,
+    time::Duration,
 };
 #[path = "rust_local_upstream/unread_review.rs"]
 mod unread_review;
@@ -439,7 +439,7 @@ async fn unread_export_refuses_unrelated_or_malformed_existing_files_before_rpc(
     let (dir, state) = fixture();
     let output = dir.path().join("allowed/unread.json");
     let api = Api::default();
-    for text in ["unrelated text".to_owned(),json!({"format":"telegram-mcp/unread-export-v1","account":"work","chats":{"42":{"messages":"corrupt"}}}).to_string()]{std::fs::write(&output,&text).unwrap();assert!(export_unread_with_state(&api,&state,&json!({"chat_ids":[42],"output_path":output,"account":"work"})).await.is_err());assert_eq!(std::fs::read_to_string(&output).unwrap(),text);assert!(api.calls().is_empty());}
+    for text in ["unrelated text".to_owned(),json!({"format":"Numera-Telegram-mcp/unread-export-v1","account":"work","chats":{"42":{"messages":"corrupt"}}}).to_string()]{std::fs::write(&output,&text).unwrap();assert!(export_unread_with_state(&api,&state,&json!({"chat_ids":[42],"output_path":output,"account":"work"})).await.is_err());assert_eq!(std::fs::read_to_string(&output).unwrap(),text);assert!(api.calls().is_empty());}
 }
 #[tokio::test]
 async fn unread_export_uses_dialog_inbox_boundary_and_excludes_outgoing_messages() {
@@ -514,7 +514,7 @@ async fn unread_export_with_zero_unread_never_requests_message_history() {
 
 #[test]
 fn forum_topics_distinguish_membership_from_real_message_replies() {
-    use telegram_mcp::tools::local::upstream_events::{message_reply_id, message_topic_id};
+    use numera_telegram_mcp::tools::local::upstream_events::{message_reply_id, message_topic_id};
     let membership = json!({"id":11,"reply_to":{"forum_topic":true,"reply_to_msg_id":7}});
     assert_eq!(message_topic_id(&membership, true), Some(7));
     assert_eq!(message_reply_id(&membership), None);

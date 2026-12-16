@@ -407,7 +407,7 @@ pub fn package(target: &str) -> Result<()> {
     let metadata = serde_json::json!({"commit":process::git(&["rev-parse","HEAD"])?.trim(),"target":target,"lock_sha256":process::digest(Path::new("Cargo.lock"))?,"rustc":process::text(Command::new("rustc").arg("--version"),15)?.trim()});
     package_files(&source, &destination, Path::new("."), suffix, metadata)?;
     summary(&format!(
-        "Packaged the actual `{target}` telegram-mcp executable with its SHA-256 and commit/lock/compiler provenance."
+        "Packaged the actual `{target}` Numera-Telegram-mcp executable with its SHA-256 and commit/lock/compiler provenance."
     ))
 }
 
@@ -425,7 +425,7 @@ fn package_files(
     let target = metadata["target"]
         .as_str()
         .context("Release package provenance has no target triple")?;
-    let filename = format!("telegram-mcp{suffix}");
+    let filename = format!("Numera-Telegram-mcp{suffix}");
     let path = source.join(&filename);
     let file =
         fs::symlink_metadata(&path).context("A required native release executable is missing")?;
@@ -445,7 +445,7 @@ fn package_files(
         let executable = name.ends_with(".exe")
             || matches!(
                 name.as_str(),
-                "emoji-studio" | "operator-plugin" | "ci" | "telegram-mcp"
+                "emoji-studio" | "operator-plugin" | "ci" | "numera-telegram-mcp"
             );
         #[cfg(unix)]
         let executable = {
@@ -466,7 +466,7 @@ fn package_files(
         fs::copy(repository.join(file), destination.join(file))?;
     }
     metadata["binaries"] = serde_json::json!({
-        "telegram-mcp": {"filename": filename, "sha256": sha256, "bytes": file.len()}
+        "Numera-Telegram-mcp": {"filename": filename, "sha256": sha256, "bytes": file.len()}
     });
     fs::write(
         destination.join("build.json"),

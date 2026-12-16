@@ -68,6 +68,7 @@ impl Default for ApprovalDetails {
         ] {
             registry.register(tool, secret_settings);
         }
+        registry.register("buy_paid_media", paid_media_purchase);
         registry
     }
 }
@@ -209,6 +210,20 @@ fn secret_settings(input: DetailInput<'_>) -> Vec<ApprovalDetailEntry> {
             "delete_both_sides",
             "revoke",
             "mode",
+        ]
+        .contains(&key)
+    })
+}
+
+fn paid_media_purchase(input: DetailInput<'_>) -> Vec<ApprovalDetailEntry> {
+    projected(input, "Paid media Stars purchase", &[], |key| {
+        [
+            "message_id",
+            "message_link",
+            "max_stars",
+            "download",
+            "media_index",
+            "max_bytes",
         ]
         .contains(&key)
     })

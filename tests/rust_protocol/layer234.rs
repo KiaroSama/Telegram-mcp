@@ -1,5 +1,5 @@
 use super::{Schema, Serializable, json, tl, tl_fixture};
-use telegram_mcp::export::render::{html_message, json_message};
+use numera_telegram_mcp::export::render::{html_message, json_message};
 
 #[test]
 fn forum_topic_filters_match_layer234_wire_bytes() {

@@ -1,7 +1,7 @@
 //! Generic request wrappers must preserve the actual nested return type.
 use grammers_tl_types::{self as tl, Serializable};
+use numera_telegram_mcp::tl::Schema;
 use serde_json::{Value, json};
-use telegram_mcp::tl::Schema;
 
 fn wrapped(query: Value) -> Value {
     json!({"takeout_id":"123456789","query":query})

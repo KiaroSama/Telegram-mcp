@@ -7,7 +7,7 @@ param(
     [switch] $LogToFile,
 
     # The opt-OUT. A run that must leave nothing on disk asks for that here, or
-    # sets TELEGRAM_MCP_LAUNCHER_LOG to 0/false/no/off.
+    # sets NUMERA_TELEGRAM_MCP_LAUNCHER_LOG to 0/false/no/off.
     [switch] $NoLogToFile,
 
     [Parameter(ValueFromRemainingArguments = $true)]
@@ -46,8 +46,8 @@ $script:LogDisabledReason = $null
 if ($NoLogToFile.IsPresent) {
     $script:LogDisabledReason = 'disabled by -NoLogToFile'
 }
-elseif ($env:TELEGRAM_MCP_LAUNCHER_LOG -in @('0', 'false', 'no', 'off')) {
-    $script:LogDisabledReason = 'disabled by TELEGRAM_MCP_LAUNCHER_LOG'
+elseif ($env:NUMERA_TELEGRAM_MCP_LAUNCHER_LOG -in @('0', 'false', 'no', 'off')) {
+    $script:LogDisabledReason = 'disabled by NUMERA_TELEGRAM_MCP_LAUNCHER_LOG'
 }
 $script:LogEnabled = -not $script:LogDisabledReason
 
@@ -59,16 +59,16 @@ $script:LogMaxBytes = 5MB
 
 function Get-NativeBinary {
     param([string] $Root = $script:ProjectRoot)
-    if ($env:TELEGRAM_MCP_BINARY) {
-        if (-not (Test-Path -LiteralPath $env:TELEGRAM_MCP_BINARY -PathType Leaf)) {
-            throw 'TELEGRAM_MCP_BINARY does not name an existing native executable.'
+    if ($env:NUMERA_TELEGRAM_MCP_BINARY) {
+        if (-not (Test-Path -LiteralPath $env:NUMERA_TELEGRAM_MCP_BINARY -PathType Leaf)) {
+            throw 'NUMERA_TELEGRAM_MCP_BINARY does not name an existing native executable.'
         }
-        return (Get-Item -LiteralPath $env:TELEGRAM_MCP_BINARY).FullName
+        return (Get-Item -LiteralPath $env:NUMERA_TELEGRAM_MCP_BINARY).FullName
     }
-    $name = if ($IsWindows) { 'telegram-mcp.exe' } else { 'telegram-mcp' }
+    $name = if ($IsWindows) { 'Numera-Telegram-mcp.exe' } else { 'Numera-Telegram-mcp' }
     $candidate = Join-Path $Root "bin/$name"
     if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
-    throw "Cannot find bin/$name. Install the signed release or set TELEGRAM_MCP_BINARY."
+    throw "Cannot find bin/$name. Install the signed release or set NUMERA_TELEGRAM_MCP_BINARY."
 }
 
 function Get-StateDirectory {
@@ -114,8 +114,8 @@ function Get-StateDirectory {
     # This permits diagnostics before the executable is installed. Serving itself
     # still requires native discovery and cannot proceed through this fallback.
     if ($env:TELEGRAM_STATE_DIR) { return $env:TELEGRAM_STATE_DIR }
-    if ($env:XDG_STATE_HOME) { return Join-Path $env:XDG_STATE_HOME 'telegram-mcp' }
-    return Join-Path (Join-Path $HOME '.local/state') 'telegram-mcp'
+    if ($env:XDG_STATE_HOME) { return Join-Path $env:XDG_STATE_HOME 'Numera-Telegram-mcp' }
+    return Join-Path (Join-Path $HOME '.local/state') 'Numera-Telegram-mcp'
 }
 
 function Set-OwnerOnlyAcl {
@@ -283,9 +283,9 @@ function Stop-OtherInstances {
     # Match the executable at the start, never a checkout path mentioned in an argument.
     # Clap accepts the global config selector before serve, including quoted --config=value.
     $configPattern = '(?:--config(?:=|\s+)(?:"[^"]*"|[^\s"]+)|"--config=[^"]*")'
-    $nativePattern = '^"?' + $checkout + '[\\/](?:(?:bin|target[\\/](?:release|debug))[\\/])?telegram-mcp(?:\.exe)?"?\s+' +
+    $nativePattern = '^"?' + $checkout + '[\\/](?:(?:bin|target[\\/](?:release|debug))[\\/])?Numera-Telegram-mcp(?:\.exe)?"?\s+' +
         '(?:' + $configPattern + '\s+)*serve(?:\s|$)'
-    $nativeRunners = 'telegram-mcp.exe', 'telegram-mcp'
+    $nativeRunners = 'Numera-Telegram-mcp.exe', 'Numera-Telegram-mcp'
     $runners = @('pwsh.exe', 'powershell.exe') + $nativeRunners
     $targets = @($processes | Where-Object {
             $_.CommandLine -and $_.Name -in $runners -and
@@ -330,7 +330,7 @@ try {
         try { $digest = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($canonical)) }
         finally { $sha.Dispose() }
         $key = ([BitConverter]::ToString($digest)).Replace('-', '').ToLowerInvariant().Substring(0, 24)
-        $launchMutex = [Threading.Mutex]::new($false, "Local\telegram-mcp-launch-$key")
+        $launchMutex = [Threading.Mutex]::new($false, "Local\Numera-Telegram-mcp-launch-$key")
         try { $launchMutexHeld = $launchMutex.WaitOne(30000) }
         catch [Threading.AbandonedMutexException] { $launchMutexHeld = $true }
         if (-not $launchMutexHeld) { throw 'Another launcher owns startup; no process was stopped.' }
@@ -414,7 +414,7 @@ try {
     elseif ($script:LogFailure) { "FAILED ($script:LogFailure)" }
     elseif ($script:LogDisabledReason) { $script:LogDisabledReason }
     else { 'none' }
-    $startMessage = "[$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss UTC'))] [INFO] [launcher] Starting: telegram-mcp serve; log=$logDisplay"
+    $startMessage = "[$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss UTC'))] [INFO] [launcher] Starting: Numera-Telegram-mcp serve; log=$logDisplay"
     # stderr, not Write-Host: the host stream is stdout once redirected, and the
     # client reads this process's stdout as the MCP protocol.
     [Console]::Error.WriteLine($startMessage)
@@ -431,15 +431,15 @@ try {
 
     # The native server writes filtered diagnostic records itself. stdout stays
     # connected directly to the MCP client and never passes through a tee.
-    $previousLogFile = $env:TELEGRAM_MCP_LOG_FILE
-    $previousLogLimit = $env:TELEGRAM_MCP_LOG_MAX_BYTES
+    $previousLogFile = $env:NUMERA_TELEGRAM_MCP_LOG_FILE
+    $previousLogLimit = $env:NUMERA_TELEGRAM_MCP_LOG_MAX_BYTES
     $previousStateDirectory = $env:TELEGRAM_STATE_DIR
     # Keep serve and diagnostics on the same native-resolved .env state when logging is enabled.
     if ($null -eq $previousStateDirectory -and $logPath -and $stateDirectory) {
         $env:TELEGRAM_STATE_DIR = $stateDirectory
     }
-    $env:TELEGRAM_MCP_LOG_FILE = if ($logPath) { $logPath } else { 'off' }
-    $env:TELEGRAM_MCP_LOG_MAX_BYTES = "$script:LogMaxBytes"
+    $env:NUMERA_TELEGRAM_MCP_LOG_FILE = if ($logPath) { $logPath } else { 'off' }
+    $env:NUMERA_TELEGRAM_MCP_LOG_MAX_BYTES = "$script:LogMaxBytes"
     Push-Location -LiteralPath $PSScriptRoot
     try {
         & $native serve @ServerArguments
@@ -448,8 +448,8 @@ try {
     }
     finally {
         Pop-Location
-        $env:TELEGRAM_MCP_LOG_FILE = $previousLogFile
-        $env:TELEGRAM_MCP_LOG_MAX_BYTES = $previousLogLimit
+        $env:NUMERA_TELEGRAM_MCP_LOG_FILE = $previousLogFile
+        $env:NUMERA_TELEGRAM_MCP_LOG_MAX_BYTES = $previousLogLimit
         $env:TELEGRAM_STATE_DIR = $previousStateDirectory
     }
 
@@ -459,7 +459,7 @@ try {
     # for both. That is the server working, not failing - and it is the most
     # common way this launcher is run wrongly, so it gets a sentence of its own.
     # It used to leave through the same `exit 1` as a crash, and the last thing
-    # an operator read was "telegram-mcp exited with code 1", which blames a toolchain that is not involved in runtime startup.
+    # an operator read was "Numera-Telegram-mcp exited with code 1", which blames a toolchain that is not involved in runtime startup.
     if ($exitCode -eq $script:ExitSessionHeld) {
         $heldMessage = "[$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss UTC'))] [INFO] " +
         '[launcher] Not started: another instance of this server is already connected ' +
@@ -471,7 +471,7 @@ try {
         }
     }
     elseif ($exitCode -ne 0) {
-        Write-Error "telegram-mcp exited with code $exitCode." -ErrorAction Continue
+        Write-Error "Numera-Telegram-mcp exited with code $exitCode." -ErrorAction Continue
     }
 }
 catch {

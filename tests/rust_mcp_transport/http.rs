@@ -432,7 +432,7 @@ async fn real_health_v2_proofs_bind_nonce_target_body_and_rotating_generation_cr
         body: &[u8],
     ) -> String {
         let mut wire =
-            format!("telegram-mcp-health-v2\0{purpose}\0{nonce}\0{target}\0").into_bytes();
+            format!("Numera-Telegram-mcp-health-v2\0{purpose}\0{nonce}\0{target}\0").into_bytes();
         wire.extend_from_slice(&status.to_be_bytes());
         wire.extend_from_slice(body);
         let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).unwrap();

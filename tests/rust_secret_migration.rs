@@ -4,9 +4,9 @@ use grammers_secret_chat::{
     ingress::EncryptedIngressStorage,
     storage::Storage,
 };
+use numera_telegram_mcp::secret::migrate_legacy;
 use serde_json::{Value, json};
 use std::{fs, path::Path};
-use telegram_mcp::secret::migrate_legacy;
 
 #[path = "rust_secret_migration/binding_upgrade.rs"]
 mod binding_upgrade;
@@ -21,7 +21,7 @@ fn binding() -> AuthorizationBinding {
     AuthorizationBinding::v2(
         17,
         2,
-        telegram_mcp::secret::auth_key_tag(&AUTH),
+        numera_telegram_mcp::secret::auth_key_tag(&AUTH),
         "migration-test",
     )
     .unwrap()
@@ -216,7 +216,7 @@ fn empty_store_migrates_once_with_a_readonly_byte_identical_backup() {
 
 #[test]
 fn renamed_migrated_account_reopens_without_changing_historical_backup() {
-    use telegram_mcp::{account_manager::rename_account, state::State};
+    use numera_telegram_mcp::{account_manager::rename_account, state::State};
 
     let (dir, _) = fixture(&json!({"chats":{},"in":{},"out":{},"settings":{"fixture":true}}));
     let custody = dir.path().join("secret-chats");
@@ -489,7 +489,7 @@ fn refuses_linked_legacy_sidecar_and_path_escape() {
 
 #[tokio::test]
 async fn deleted_chat_export_requires_choices_and_resolves_the_supplied_user() {
-    use telegram_mcp::{backend::Telegram, tools};
+    use numera_telegram_mcp::{backend::Telegram, tools};
     struct Archive;
     #[async_trait::async_trait]
     impl Telegram for Archive {
@@ -545,7 +545,7 @@ fn auth_key_tag_matches_grammers_client_vector_and_v2_reopen_is_idempotent() {
 
     let key: [u8; 256] = std::array::from_fn(|i| i as u8);
     assert_eq!(
-        telegram_mcp::secret::auth_key_tag(&key),
+        numera_telegram_mcp::secret::auth_key_tag(&key),
         [
             0x75, 0x61, 0xe9, 0x28, 0x04, 0xb6, 0x93, 0x58, 0x48, 0xbd, 0x6b, 0x8b, 0xc3, 0x68,
             0x37, 0xa4, 0xd3, 0x0c, 0xe6, 0x31, 0x9f, 0x19, 0xb4, 0xc3, 0x21, 0x9c, 0x9c, 0x29,
@@ -558,15 +558,25 @@ fn auth_key_tag_matches_grammers_client_vector_and_v2_reopen_is_idempotent() {
     let legacy_id = i64::from_le_bytes(Sha1::digest(AUTH)[12..].try_into().unwrap());
     let v1 =
         LegacyAuthorizationBinding::from_session_parts(17, legacy_id, 2, "migration-test").unwrap();
-    let first =
-        telegram_mcp::secret::open_store_with_legacy(dir.path(), LABEL, &v2, Some(&v1), true)
-            .unwrap()
-            .unwrap();
+    let first = numera_telegram_mcp::secret::open_store_with_legacy(
+        dir.path(),
+        LABEL,
+        &v2,
+        Some(&v1),
+        true,
+    )
+    .unwrap()
+    .unwrap();
     drop(first);
-    let second =
-        telegram_mcp::secret::open_store_with_legacy(dir.path(), LABEL, &v2, Some(&v1), true)
-            .unwrap()
-            .unwrap();
+    let second = numera_telegram_mcp::secret::open_store_with_legacy(
+        dir.path(),
+        LABEL,
+        &v2,
+        Some(&v1),
+        true,
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(second.load().unwrap().unwrap().authorization, v2.digest());
 }
 
@@ -594,10 +604,15 @@ fn interrupted_v1_receipt_resumes_to_v2_in_one_open() {
         fs::write(&manifest, serde_json::to_vec(&receipt).unwrap()).unwrap();
         fs::remove_file(&encrypted).unwrap();
 
-        let store =
-            telegram_mcp::secret::open_store_with_legacy(dir.path(), LABEL, &v2, Some(&v1), create)
-                .expect("a valid interrupted v1 migration must complete in one open")
-                .unwrap();
+        let store = numera_telegram_mcp::secret::open_store_with_legacy(
+            dir.path(),
+            LABEL,
+            &v2,
+            Some(&v1),
+            create,
+        )
+        .expect("a valid interrupted v1 migration must complete in one open")
+        .unwrap();
         let state = store.load().unwrap().unwrap();
         assert_eq!(state.authorization, v2.digest());
         assert_eq!(state.settings["retained"], true);
@@ -607,9 +622,15 @@ fn interrupted_v1_receipt_resumes_to_v2_in_one_open() {
         let ciphertext = fs::read(&encrypted).unwrap();
         let receipt_bytes = fs::read(&manifest).unwrap();
         drop(
-            telegram_mcp::secret::open_store_with_legacy(dir.path(), LABEL, &v2, Some(&v1), create)
-                .unwrap()
-                .unwrap(),
+            numera_telegram_mcp::secret::open_store_with_legacy(
+                dir.path(),
+                LABEL,
+                &v2,
+                Some(&v1),
+                create,
+            )
+            .unwrap()
+            .unwrap(),
         );
         assert_eq!(fs::read(&encrypted).unwrap(), ciphertext);
         assert_eq!(fs::read(&manifest).unwrap(), receipt_bytes);

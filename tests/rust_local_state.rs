@@ -1,8 +1,8 @@
 mod local_support;
 use local_support::fixture;
+use numera_telegram_mcp::state::{FileAccess, State, alias_key, identifier_like};
 use serde_json::{Value, json};
 use std::path::Path;
-use telegram_mcp::state::{FileAccess, State, alias_key, identifier_like};
 
 #[test]
 fn private_json_roundtrips_unicode_without_replacement() {

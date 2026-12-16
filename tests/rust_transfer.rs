@@ -1,9 +1,9 @@
 //! Capability/file boundaries exercised without Telegram credentials.
 #[path = "local_support/mod.rs"]
 mod local_support;
+use numera_telegram_mcp::transfer::{Transfers, validate_base, validate_filename};
 use serde_json::json;
 use std::path::Path;
-use telegram_mcp::transfer::{Transfers, validate_base, validate_filename};
 
 #[tokio::test]
 async fn download_body_ownership_bounds_open_streams_and_returns_permits() {
@@ -29,7 +29,7 @@ async fn download_body_ownership_bounds_open_streams_and_returns_permits() {
     let mut held = Vec::new();
     let mut rejected = false;
     for _ in 0..65 {
-        let response = telegram_mcp::transfer::http::download(
+        let response = numera_telegram_mcp::transfer::http::download(
             State(transfers.clone()),
             AxumPath(token.clone()),
         )
@@ -47,15 +47,18 @@ async fn download_body_ownership_bounds_open_streams_and_returns_permits() {
     );
     assert!(!held.is_empty());
     drop(held.pop());
-    let response =
-        telegram_mcp::transfer::http::download(State(transfers.clone()), AxumPath(token.clone()))
-            .await;
+    let response = numera_telegram_mcp::transfer::http::download(
+        State(transfers.clone()),
+        AxumPath(token.clone()),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let bytes = axum::body::to_bytes(response.into_body(), 64)
         .await
         .unwrap();
     assert_eq!(bytes.as_ref(), b"owned stream bytes");
-    let response = telegram_mcp::transfer::http::download(State(transfers), AxumPath(token)).await;
+    let response =
+        numera_telegram_mcp::transfer::http::download(State(transfers), AxumPath(token)).await;
     assert_eq!(
         response.status(),
         StatusCode::OK,
@@ -197,7 +200,7 @@ fn download_capabilities_refuse_private_state_repository_and_parent_paths() {
 fn missing_file_roots_cannot_create_upload_destinations() {
     let (dir, _state) = local_support::fixture();
     let state = std::sync::Arc::new(
-        telegram_mcp::state::State::at_with_installation(
+        numera_telegram_mcp::state::State::at_with_installation(
             dir.path().join("other-private"),
             vec![],
             dir.path().join("installation"),
@@ -252,7 +255,7 @@ fn stale_http_discovery_never_publishes_a_url_for_another_process() {
         json!({"url":"http://127.0.0.1:12345/mcp","pid":-1}),
     ] {
         state.write_json("http-service.json", &record).unwrap();
-        assert!(telegram_mcp::transfer::base_url(&state).is_err());
+        assert!(numera_telegram_mcp::transfer::base_url(&state).is_err());
     }
 }
 

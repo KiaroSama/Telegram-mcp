@@ -44,14 +44,14 @@ impl State {
         let root = if let Some(path) = std::env::var_os("TELEGRAM_STATE_DIR") {
             PathBuf::from(path)
         } else if let Some(path) = std::env::var_os("XDG_STATE_HOME") {
-            PathBuf::from(path).join("telegram-mcp")
+            PathBuf::from(path).join("numera-telegram-mcp")
         } else {
             PathBuf::from(
                 std::env::var_os("HOME")
                     .or_else(|| std::env::var_os("USERPROFILE"))
                     .context("HOME or USERPROFILE is not set")?,
             )
-            .join(".local/state/telegram-mcp")
+            .join(".local/state/numera-telegram-mcp")
         };
         let installation =
             std::env::current_dir().context("Cannot resolve installation directory")?;

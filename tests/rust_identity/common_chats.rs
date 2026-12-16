@@ -1,6 +1,6 @@
 use super::common::{Mock, run};
+use numera_telegram_mcp::server::access::AccessPolicy;
 use serde_json::{Value, json};
-use telegram_mcp::server::access::AccessPolicy;
 
 #[tokio::test]
 async fn common_chats_keeps_raw_default_and_validates_lossless_bare_cursors() {

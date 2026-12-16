@@ -1,6 +1,6 @@
 # Native API coverage
 
-The native catalogue has 396 tools: 361 cloud tools and 35 secret-chat tools.
+The native catalogue has 401 tools: 366 cloud tools and 35 secret-chat tools.
 Before startup, the server checks that every advertised tool has a native dispatch
 route. The Rust tests exercise requests, responses and failures. The route check
 alone does not establish parity.
@@ -9,9 +9,9 @@ alone does not establish parity.
 | --- | --- |
 | `advanced` | 94 |
 | `documents and upload preparation` | 2 |
-| `identity` | 151 |
+| `identity` | 153 |
 | `local` | 25 |
-| `messaging` | 81 |
+| `messaging` | 84 |
 | `visual` | 8 |
 | [Secret chats](COMMANDS.md#secret-chat-tools) | 35 |
 
@@ -55,7 +55,7 @@ reviewing the assertions or for authorized live Telegram checks.
 
 ## Secret chats
 
-[Grammers Secret Chat](https://github.com/KiaroSama/Grammers-Secret-Chat) (`grammers-secret-chat` v0.8.1) handles
+[Grammers Secret Chat](https://github.com/KiaroSama/Grammers-Secret-Chat) (`grammers-secret-chat` v0.8.2) handles
 native MTProto 2.0 secret chats over the existing account connection. The server
 commits incoming encrypted updates to durable storage before acknowledging them.
 On first open, it creates a read-only backup of a supported legacy secret-chat store
@@ -85,6 +85,11 @@ and server-side acceptance need real authorized credentials/inputs. Offline CI d
 claim those checks ran.
 
 ## Upstream sync
+
+### Upstream sync (2026-12-16, v3.8.0)
+
+- Keep [Lonami/grammers `11e13a989a75`](https://codeberg.org/Lonami/grammers/commit/11e13a989a754f9cf01a798480a2e20ce9e5b1fd) on Layer 234 and advance [Grammers Secret Chat v0.8.2 `1423c09dc062`](https://github.com/KiaroSama/Grammers-Secret-Chat/commit/1423c09dc062a3856a38984cf2dc7fe2132b3569) to recover cloud `pts` on monotonic `updates.differenceTooLong` while preserving the secret-chat `qts` frontier.
+- Added profile saved music detection and download (`get_user_saved_music`, `download_user_saved_music`), paid Stars message requirement inspection and `allow_paid_stars` sends (`get_paid_message_requirement`), and Stars paid media inspection, purchase, and download (`inspect_paid_media`, `buy_paid_media`, `download_media`).
 
 ### Upstream sync (2026-12-14, v3.7.1)
 
