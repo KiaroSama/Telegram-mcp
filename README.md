@@ -6,16 +6,15 @@
 
 **Use your own Telegram account from an MCP client.**
 
-[![CI status on main](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/workflows/tests.yml)
+[![CI status on main](https://img.shields.io/github/actions/workflow/status/KiaroSama/Numera-Telegram-mcp/tests.yml?branch=main&style=flat-square&label=CI)](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/workflows/tests.yml)
 [![GPL-3.0-or-later license](https://img.shields.io/badge/license-GPL--3.0--or--later-2563eb?style=flat-square)](#license)
 [![Latest release tag](https://img.shields.io/github/v/tag/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=ea580c&label=tag)](#releases-and-tags)
-[![Core test coverage floor 85 percent](https://img.shields.io/badge/coverage-85%25%2B%20core-0d9488?style=flat-square)](docs/api-coverage.md)
-[![Built with Rust 1.100.1](https://img.shields.io/badge/rust-1.100.1-8b5cf6?style=flat-square)](Cargo.toml)<br>
+[![Core test coverage floor 85 percent](https://img.shields.io/badge/coverage-85%25%2B%20core-0d9488?style=flat-square)](docs/api-coverage.md)<br>
+[![Built with Rust 1.100.1](https://img.shields.io/badge/rust-1.100.1-8b5cf6?style=flat-square)](Cargo.toml)
 [![Runs on Windows and Linux 64-bit](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%2064--bit-0891b2?style=flat-square)](.github/workflows/release.yml)
 [![Install from GitHub Releases](https://img.shields.io/badge/install-signed%20release-4f46e5?style=flat-square)](docs/INSTALL.md)
-[![Command and migration documentation](https://img.shields.io/badge/docs-commands%20%7C%20migration-0284c7?style=flat-square)](docs/COMMANDS.md)
-[![Repository size](https://img.shields.io/github/repo-size/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=ca8a04&label=size)](#development)<br>
-[![MCP Badge](https://badge.mcpx.dev)](https://modelcontextprotocol.io)<br>
+[![Command and migration documentation](https://img.shields.io/badge/docs-commands%20%7C%20migration-0284c7?style=flat-square)](docs/COMMANDS.md)<br>
+[![Repository size](https://img.shields.io/github/repo-size/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=ca8a04&label=size)](#development)
 [![grammers 0.12 on Telegram layer 234](https://img.shields.io/badge/grammers-0.12%20%7C%20layer%20234-15803d?style=flat-square)](docs/MIGRATION.md)
 [![401 native MCP tools](https://img.shields.io/badge/tools-401%20native-7c3aed?style=flat-square)](docs/api-coverage.md)
 [![Support donations](https://img.shields.io/badge/Support-donations-d04a9a?style=flat-square)](#donate)
@@ -26,9 +25,7 @@ Numera Telegram mcp reads and searches chats, sends messages, handles media, and
 
 ## Releases and tags
 
-The tag badge updates automatically from [GitHub tags](https://github.com/KiaroSama/Numera-Telegram-mcp/tags). [GitHub Releases](https://github.com/KiaroSama/Numera-Telegram-mcp/releases) hosts the signed archives, each with a `.sha256` checksum and a `.sig` signature. Each release also includes `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem`, and `publisher-key.pem`. GitHub records build provenance attestations for the archives and signed checksum files. See the [installation guide](docs/INSTALL.md#build-or-obtain-a-native-artifact) for verification instructions.
-
-The `3.8.0` release builds on `3.7.1` with [Grammers Secret Chat v0.8.2](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.2) (`updates.differenceTooLong` cloud `pts` recovery under durable ingress), categorized update-stream stop warnings, profile saved music detection and download (`get_user_saved_music`, `download_user_saved_music`), paid Stars message checks and `allow_paid_stars` sends (`get_paid_message_requirement`), and Stars paid media inspection, purchase, and download (`inspect_paid_media`, `buy_paid_media`, `download_media`).
+The tag badge follows [GitHub tags](https://github.com/KiaroSama/Numera-Telegram-mcp/tags), and [GitHub Releases](https://github.com/KiaroSama/Numera-Telegram-mcp/releases) publishes signed platform archives with checksums, signatures, and build provenance ([verification steps](docs/INSTALL.md#build-or-obtain-a-native-artifact)). Release `3.8.0` updates secret chats to [Grammers Secret Chat v0.8.2](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.2) and adds categorized update-stream warnings, profile saved music detection and download, paid Stars message checks, and Stars paid media inspection and purchase.
 
 ## Install
 
