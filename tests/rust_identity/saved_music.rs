@@ -140,6 +140,7 @@ async fn download_user_saved_music_downloads_with_fallback_name_and_enforces_cap
     let mock = MusicMock::new(
         vec![
             json!({"_": "users.savedMusic", "count": 2, "documents": [doc1.clone(), doc2.clone()]}),
+            json!({"_": "users.savedMusic", "count": 1, "documents": [doc1.clone()]}),
             json!({"_": "users.savedMusic", "count": 1, "documents": [doc1]}),
         ],
         b"ID3-audio-bytes!".to_vec(),

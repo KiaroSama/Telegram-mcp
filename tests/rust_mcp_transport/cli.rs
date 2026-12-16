@@ -20,7 +20,7 @@ async fn cli_help_and_version_need_no_config_credentials_or_state() {
     assert!(version.status.success());
     assert_eq!(
         String::from_utf8(version.stdout).unwrap().trim(),
-        format!("Numera-Telegram-mcp {}", env!("CARGO_PKG_VERSION"))
+        format!("numera-telegram-mcp {}", env!("CARGO_PKG_VERSION"))
     );
     assert!(!fixture.state.exists());
 }

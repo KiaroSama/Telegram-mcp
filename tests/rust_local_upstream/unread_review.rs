@@ -1,7 +1,7 @@
 use super::*;
 
 fn snapshot() -> Value {
-    json!({"format":"Numera-Telegram-mcp/unread-export-v1","account":"work","telegram_user_id":"9","chats":{"42":{
+    json!({"format":"numera-telegram-mcp/unread-export-v1","account":"work","telegram_user_id":"9","chats":{"42":{
         "chat_id":"42","unread_count_at_export":3,"snapshot_top_message":3,
         "messages_exported":1,"messages":[{"id":1,"text":"previous user's message"}],
         "next_after_id":1,"complete":false,"incomplete_reason":"message_limit"
