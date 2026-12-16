@@ -53,7 +53,7 @@ rustls = { version = "=0.23.49", default-features = false, features = ["std", "a
 rustls-platform-verifier = "=0.7.1"
 rmcp = { version = "3.12.1", default-features = false, features = ["base64", "client", "elicitation", "macros", "server", "transport-io", "transport-streamable-http-client-reqwest", "transport-streamable-http-server"] }
 roxmltree = "0.21"
-rusqlite = { version = "0.43", default-features = false, features = ["bundled", "limits", "hooks"] }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "limits", "hooks"] }
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
