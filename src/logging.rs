@@ -177,7 +177,9 @@ pub fn initialize() -> Result<()> {
     })));
     tracing_subscriber::fmt()
         .with_ansi(false)
-        .with_env_filter("off,numera_telegram_mcp=info,operator_plugin=info")
+        .with_env_filter(
+            "off,numera_telegram_mcp=info,Numera_Telegram_mcp=info,operator_plugin=info",
+        )
         .with_writer(writer)
         .try_init()
         .map_err(|_| anyhow::anyhow!("Runtime logging could not be initialized"))?;
