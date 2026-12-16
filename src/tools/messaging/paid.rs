@@ -604,14 +604,13 @@ pub async fn buy_with_state(api: &dyn Telegram, state: &State, a: &Value) -> Res
         ),
     }
     let mut unlocked = find_extended_in_updates(&payment["updates"], mid).unwrap_or_default();
-    if unlocked.is_empty() {
-        if let Ok(ext) = api
+    if unlocked.is_empty()
+        && let Ok(ext) = api
             .invoke("messages.getExtendedMedia", json!({"peer": p, "id": [mid]}))
             .await
-            && let Some(items) = find_extended_in_updates(&ext, mid)
-        {
-            unlocked = items;
-        }
+        && let Some(items) = find_extended_in_updates(&ext, mid)
+    {
+        unlocked = items;
     }
     if unlocked.is_empty()
         && let Ok(refetched) = fetch(api, &p, mid).await

@@ -53,10 +53,14 @@ async fn connect_verified(
         let config = match tls_config {
             Some(config) => config,
             None => Arc::new(
-                rustls::ClientConfig::builder()
-                    .with_platform_verifier()
-                    .context("The operating system TLS trust store is unavailable")?
-                    .with_no_client_auth(),
+                rustls::ClientConfig::builder_with_provider(Arc::new(
+                    rustls::crypto::aws_lc_rs::default_provider(),
+                ))
+                .with_safe_default_protocol_versions()
+                .context("Failed to select safe default TLS protocol versions")?
+                .with_platform_verifier()
+                .context("The operating system TLS trust store is unavailable")?
+                .with_no_client_auth(),
             ),
         };
         let name = rustls::pki_types::ServerName::try_from(proxy.host.clone())

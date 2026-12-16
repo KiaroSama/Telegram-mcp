@@ -311,6 +311,10 @@ fn shipped_takeover_distinguishes_manual_and_automatic_starts() {
         $result = Stop-OtherInstances -Root $env:FIXTURE_ROOT
         if ($result.Survived.Count -or $result.Stopped -notcontains [int]$env:FIXTURE_PID) { throw 'Checkout process did not stop' }
     "#]).env("FIXTURE_LAUNCHER", shipped).env("FIXTURE_ROOT", checkout.root()).env("FIXTURE_PID", own.0.id().to_string()), ""));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while own.0.try_wait().unwrap().is_none() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(25));
+    }
     assert!(own.0.try_wait().unwrap().is_some());
     assert!(foreign.0.try_wait().unwrap().is_none());
 }

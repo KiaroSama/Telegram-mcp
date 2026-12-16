@@ -126,11 +126,12 @@ fn all_catalogue_tools_have_native_implementations() {
     assert!(actual.contains("get_paid_message_requirement"));
     assert!(actual.contains("inspect_paid_media"));
     assert!(actual.contains("buy_paid_media"));
-    let ro_names: std::collections::BTreeSet<_> = catalogue_for_mode("read-only")
-        .unwrap()
-        .into_iter()
-        .map(|t| t.name.to_string())
-        .collect();
+    let ro_names: std::collections::BTreeSet<_> =
+        crate::server::catalogue::catalogue_for_mode("read-only")
+            .unwrap()
+            .into_iter()
+            .map(|t| t.name.to_string())
+            .collect();
     assert!(ro_names.contains("get_user_saved_music"));
     assert!(ro_names.contains("get_paid_message_requirement"));
     assert!(ro_names.contains("inspect_paid_media"));

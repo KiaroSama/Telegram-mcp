@@ -158,14 +158,18 @@ async fn https_connect_requires_a_trusted_certificate_and_matching_server_name()
         ])
         .unwrap();
         let certificate = material.cert.der().clone();
-        let server = rustls::ServerConfig::builder()
-            .with_no_client_auth()
-            .with_single_cert(
-                vec![certificate.clone()],
-                rustls::pki_types::PrivatePkcs8KeyDer::from(material.signing_key.serialize_der())
-                    .into(),
-            )
-            .unwrap();
+        let server = rustls::ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![certificate.clone()],
+            rustls::pki_types::PrivatePkcs8KeyDer::from(material.signing_key.serialize_der())
+                .into(),
+        )
+        .unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let task = tokio::spawn(async move {
@@ -191,9 +195,13 @@ async fn https_connect_requires_a_trusted_certificate_and_matching_server_name()
             roots.add(certificate).unwrap();
         }
         let config = Arc::new(
-            rustls::ClientConfig::builder()
-                .with_root_certificates(roots)
-                .with_no_client_auth(),
+            rustls::ClientConfig::builder_with_provider(Arc::new(
+                rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth(),
         );
         let mut proxy = proxy("https", address);
         proxy.username = Some("synthetic-user".into());
