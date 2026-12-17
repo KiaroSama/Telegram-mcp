@@ -42,7 +42,7 @@ const RESPONSE_GRACE: Duration = Duration::from_secs(10);
 struct DiscoveryIdentity(Value);
 
 struct BridgeSession {
-    remote: RunningService<RoleClient, ()>,
+    remote: RunningService<RoleClient, ClientConfig>,
     identity: DiscoveryIdentity,
     tools: Vec<Tool>,
     instructions: Option<String>,
@@ -305,10 +305,12 @@ impl ServerHandler for Bridge {
         }
     }
 }
-pub async fn connect_shared() -> Result<RunningService<RoleClient, ()>> {
+pub async fn connect_shared() -> Result<RunningService<RoleClient, ClientConfig>> {
     connect_shared_at(None).await
 }
-pub async fn connect_shared_at(requested: Option<&str>) -> Result<RunningService<RoleClient, ()>> {
+pub async fn connect_shared_at(
+    requested: Option<&str>,
+) -> Result<RunningService<RoleClient, ClientConfig>> {
     let state = State::global()?;
     let record = state.read_json(DISCOVERY, Value::Null)?;
     connect_record(&record, requested).await
@@ -317,7 +319,7 @@ pub async fn connect_shared_at(requested: Option<&str>) -> Result<RunningService
 async fn connect_record(
     record: &Value,
     requested: Option<&str>,
-) -> Result<RunningService<RoleClient, ()>> {
+) -> Result<RunningService<RoleClient, ClientConfig>> {
     let (parsed, token, pid) = descriptor(record, requested)?;
     let mut health_url = parsed.clone();
     health_url.set_path("/health");
@@ -333,11 +335,16 @@ async fn connect_record(
         client,
         client_configuration(parsed.as_ref(), token),
     );
-    let remote = tokio::time::timeout(Duration::from_secs(10), ().serve(transport))
+    let remote = tokio::time::timeout(Duration::from_secs(10), client_config().serve(transport))
         .await
         .context("Shared MCP initialization exceeded its time bound")?
         .context("Cannot connect to the shared Numera Telegram mcp service")?;
     Ok(remote)
+}
+pub(crate) fn client_config() -> ClientConfig {
+    // Negotiate a session-scoped protocol version so HTTP session expiry (404)
+    // still triggers transparent bridge reinitialization under rmcp 3.14+.
+    ClientConfig::default().with_protocol_version(ProtocolVersion::LATEST_WITH_INITIALIZE)
 }
 fn client_configuration(uri: &str, token: &str) -> StreamableHttpClientTransportConfig {
     let mut config = StreamableHttpClientTransportConfig::with_uri(uri).auth_header(token);

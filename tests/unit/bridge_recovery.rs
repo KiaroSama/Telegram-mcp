@@ -81,7 +81,7 @@ fn record(url: &str) -> Value {
 
 async fn bridge_for(state: Arc<State>, owner: &HttpFixture, record: Value) -> Bridge {
     state.write_json(DISCOVERY, &record).unwrap();
-    let remote = ()
+    let remote = client_config()
         .serve(StreamableHttpClientTransport::with_client(
             http::local_http_client(None).unwrap(),
             client_configuration(&owner.url, TEST_TOKEN),
@@ -337,6 +337,22 @@ async fn duplex_client<S: ServerHandler + Send + Sync + 'static>(
     let (server_io, client_io) = tokio::io::duplex(64 * 1024);
     let serving = tokio::spawn(async move { handler.serve(server_io).await.unwrap() });
     let client = tokio::time::timeout(LIMIT, ().serve(client_io))
+        .await
+        .unwrap()
+        .unwrap();
+    let server = tokio::time::timeout(LIMIT, serving).await.unwrap().unwrap();
+    (client, server)
+}
+
+async fn duplex_bridge_client<S: ServerHandler + Send + Sync + 'static>(
+    handler: S,
+) -> (
+    RunningService<RoleClient, ClientConfig>,
+    RunningService<RoleServer, S>,
+) {
+    let (server_io, client_io) = tokio::io::duplex(64 * 1024);
+    let serving = tokio::spawn(async move { handler.serve(server_io).await.unwrap() });
+    let client = tokio::time::timeout(LIMIT, client_config().serve(client_io))
         .await
         .unwrap()
         .unwrap();

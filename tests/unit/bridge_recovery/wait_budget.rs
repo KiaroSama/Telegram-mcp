@@ -52,7 +52,7 @@ impl WaitingFixture {
     async fn with_policy(policy: Option<Value>) -> Self {
         let (temporary, state) = state();
         let control = Arc::new(WaitingControl::default());
-        let (remote, owner) = duplex_client(WaitingOwner(Arc::clone(&control))).await;
+        let (remote, owner) = duplex_bridge_client(WaitingOwner(Arc::clone(&control))).await;
         let mut identity = record("http://127.0.0.1:1/mcp");
         if let Some(policy) = policy {
             identity["request_timeouts"] = policy;

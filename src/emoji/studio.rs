@@ -3,7 +3,7 @@ use anyhow::{Context, Result, ensure};
 use base64::Engine as _;
 use image::DynamicImage;
 use rmcp::{
-    model::{CallToolRequestParams, CallToolResponse},
+    model::{CallToolRequestParams, CallToolResponse, ClientConfig},
     service::{RoleClient, RunningService},
 };
 use serde_json::{Value, json};
@@ -106,7 +106,7 @@ pub fn group_frames(reply: &ToolReply) -> Result<(Frames, Metadata)> {
 }
 
 pub struct Studio {
-    remote: RunningService<RoleClient, ()>,
+    remote: RunningService<RoleClient, ClientConfig>,
     account: Option<String>,
 }
 

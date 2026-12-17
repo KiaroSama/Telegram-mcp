@@ -100,7 +100,10 @@ async fn connect() -> (Studio, Calls, tokio::task::JoinHandle<()>) {
         let service = fixture.serve(server_io).await.unwrap();
         let _ = service.waiting().await;
     });
-    let remote = ().serve(client_io).await.unwrap();
+    let remote = crate::server::bridge::client_config()
+        .serve(client_io)
+        .await
+        .unwrap();
     (
         Studio {
             remote,
