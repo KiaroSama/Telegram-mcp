@@ -2,7 +2,7 @@
 use super::{AccessPolicy, SECRET_CHAT_PREFIX, key, marked_peer};
 use crate::backend::Telegram;
 use anyhow::{Context, Result, bail, ensure};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::collections::BTreeSet;
 
 #[cfg(test)]
@@ -62,7 +62,7 @@ impl AccessPolicy {
         Ok(policy.with_read_status(read_status))
     }
 
-    fn with_read_status(mut self, raw: Option<&str>) -> Self {
+    pub(super) fn with_read_status(mut self, raw: Option<&str>) -> Self {
         // Invalid lists disable receipts as a group, never unrelated reads.
         self.read_status = raw.map(|raw| {
             raw.split(',')

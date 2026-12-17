@@ -58,7 +58,8 @@ fn posix_shell_launcher_args<'a>(root: &Path, mut args: &'a [OsString]) -> Optio
 /// Returns `Some(forwarded_args)` when `image` + `args` is a checkout-owned MCP server
 /// (`Numera-Telegram-mcp serve|supervise`, `start-mcp.ps1`, or `start-mcp.sh`).
 pub fn service_args<'a>(root: &Path, image: &Path, args: &'a [OsString]) -> Option<&'a [OsString]> {
-    let name = image.file_name()?.to_str()?.to_ascii_lowercase();
+    let raw_name = image.file_name()?;
+    let name = raw_name.to_str()?.to_ascii_lowercase();
     let args = args.get(1..)?;
     match name.as_str() {
         "pwsh.exe" | "powershell.exe" | "pwsh" => powershell_launcher_args(root, args),
@@ -74,7 +75,7 @@ pub fn service_args<'a>(root: &Path, image: &Path, args: &'a [OsString]) -> Opti
                 .is_some_and(|c| matches!(c, "serve" | "supervise"))
                 && ["", "bin", "target/release", "target/debug"]
                     .into_iter()
-                    .any(|dir| same_path(&root.join(dir).join(&name), image)))
+                    .any(|dir| same_path(&root.join(dir).join(raw_name), image)))
             .then_some(args)
         }
         _ => None,

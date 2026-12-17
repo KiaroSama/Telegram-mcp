@@ -79,7 +79,7 @@ async fn run(api: &dyn Telegram, name: &str, args: &Value) -> Result<Value> {
     }
     if name == "list_stories" && args.get("chat_id").is_none_or(Value::is_null) {
         let mut req = json!({});
-        copy_optional(&mut req, args, &["next", "hidden", "state"]);
+        copy_optional(args, &mut req, &["next", "hidden", "state"]);
         let limit = a::limit(args, "limit", 50, 100)? as usize;
         let result = api.invoke("stories.getAllStories", req).await?;
         let mut records = Vec::new();
@@ -107,7 +107,7 @@ async fn run(api: &dyn Telegram, name: &str, args: &Value) -> Result<Value> {
     }
     if name == "get_stories_feed" {
         let mut req = json!({"hidden": a::boolean(args, "hidden", false)?});
-        copy_optional(&mut req, args, &["next", "state"]);
+        copy_optional(args, &mut req, &["next", "state"]);
         let result = api.invoke("stories.getAllStories", req).await?;
         return Ok(json!({
             "feed": result["peer_stories"],
