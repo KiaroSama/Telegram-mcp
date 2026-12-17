@@ -117,16 +117,23 @@ async fn expired_idle_session_returns_404_and_bridge_reinitializes_once() {
         StreamableHttpServerConfig::default(),
     );
     let expires = Arc::new(AtomicUsize::new(0));
+    let inits = Arc::new(AtomicUsize::new(0));
     let count = Arc::clone(&expires);
+    let init_count = Arc::clone(&inits);
     let router = Router::new()
         .nest_service("/mcp", service)
         .layer(middleware::from_fn(
             move |request: Request, next: middleware::Next| {
                 let count = Arc::clone(&count);
+                let init_count = Arc::clone(&init_count);
                 async move {
                     let is_post = request.method() == axum::http::Method::POST;
+                    let is_mcp_request = is_post || request.method() == axum::http::Method::GET;
+                    if is_post && !request.headers().contains_key("mcp-session-id") {
+                        init_count.fetch_add(1, Ordering::Relaxed);
+                    }
                     let response = next.run(request).await;
-                    if is_post && response.status() == StatusCode::NOT_FOUND {
+                    if is_mcp_request && response.status() == StatusCode::NOT_FOUND {
                         count.fetch_add(1, Ordering::Relaxed);
                     }
                     response
@@ -146,13 +153,17 @@ async fn expired_idle_session_returns_404_and_bridge_reinitializes_once() {
         .await
         .expect("original MCP session did not close")
         .unwrap();
-    assert!(manager.sessions.read().await.is_empty());
+    assert!(!manager.sessions.read().await.contains_key(&original));
 
     let result = bridge
         .forward(call("test"), Some(Instant::now() + LIMIT))
         .await;
     assert!(result.is_ok(), "{result:?}");
-    assert_eq!(expires.load(Ordering::Relaxed), 1);
+    // In rmcp 3.14+, closing the session drops the standalone GET stream before
+    // close_session returns, so the 404 that triggers reinitialization can occur
+    // on either the reconnecting GET listener or the next POST.
+    assert!(expires.load(Ordering::Relaxed) >= 1);
+    assert_eq!(inits.load(Ordering::Relaxed), 2);
     let replacements = manager.sessions.read().await;
     assert_eq!(replacements.len(), 1);
     assert!(!replacements.contains_key(&original));
