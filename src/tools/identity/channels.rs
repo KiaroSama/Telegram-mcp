@@ -27,6 +27,7 @@ pub const NAMES: &[&str] = &[
     "set_autotranslation",
     "check_channel_username",
     "set_channel_username",
+    "set_chat_username",
     "get_similar_channels",
     "set_discussion_group",
 ];
@@ -44,7 +45,12 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
             info["broadcast"] == true,
             "channel_id must name a broadcast channel"
         );
-        let group = if let Some(v) = a.get("group_id").filter(|v| !v.is_null()) {
+        let group = if let Some(v) = a.get("group_id").filter(|v| {
+            !v.is_null()
+                && v.as_i64() != Some(0)
+                && v.as_str()
+                    .is_none_or(|s| !s.trim().is_empty() && s.trim() != "0")
+        }) {
             let p = api.resolve_peer(v).await?;
             let info = chat_info(api, &p).await?;
             ensure!(info["megagroup"] == true, "group_id must name a supergroup");
@@ -60,10 +66,13 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
             .await;
     }
     // Validate form and range before resolution, which may itself perform network I/O.
-    let normalized = if matches!(name, "set_channel_username" | "check_channel_username") {
+    let normalized = if matches!(
+        name,
+        "set_channel_username" | "set_chat_username" | "check_channel_username"
+    ) {
         Some(username(
             text(a, "username")?,
-            name == "set_channel_username",
+            matches!(name, "set_channel_username" | "set_chat_username"),
         )?)
     } else {
         None
@@ -165,7 +174,7 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         "set_channel_location" => "channels.editLocation",
         "set_autotranslation" => "channels.toggleAutotranslation",
         "check_channel_username" => "channels.checkUsername",
-        "set_channel_username" => "channels.updateUsername",
+        "set_channel_username" | "set_chat_username" => "channels.updateUsername",
         "get_similar_channels" => "channels.getChannelRecommendations",
         _ => unreachable!(),
     };
@@ -242,12 +251,14 @@ pub async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
             request["geo_point"] = json!({"_":"inputGeoPoint","lat":lat,"long":lon});
             request["address"] = address.into();
         }
-        "check_channel_username" | "set_channel_username" => {
+        "check_channel_username" | "set_channel_username" | "set_chat_username" => {
             request["username"] = json!(normalized)
         }
         _ => {}
     }
-    if name == "set_channel_username" && normalized.as_ref().is_some_and(|v| !v.is_empty()) {
+    if matches!(name, "set_channel_username" | "set_chat_username")
+        && normalized.as_ref().is_some_and(|v| !v.is_empty())
+    {
         let free = api
             .invoke(
                 "channels.checkUsername",

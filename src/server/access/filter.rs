@@ -161,7 +161,7 @@ impl AccessPolicy {
                             .map(key)
                             .unwrap_or_else(|| row["id"].to_string())
                     });
-                    self.chats.contains_key(&id)
+                    self.allows_listed_id(&id)
                 });
             }
         }
@@ -185,15 +185,15 @@ impl AccessPolicy {
                                     .is_some_and(|id| self.secret_chats.contains(&id))
                             });
                     }
-                    if let Some(peer) = value.get("peer_id")
+                    if let Some(peer) = value.get("peer_id").or_else(|| value.get("peer"))
                         && let Some(id) = marked_peer(peer)
                     {
-                        return self.chats.contains_key(&id);
+                        return self.allows_listed_id(&id);
                     }
                     if let Some(id) = value.get("chat_id").filter(|id| !id.is_null()) {
-                        return self
-                            .chats
-                            .contains_key(&id.as_str().map(key).unwrap_or_else(|| id.to_string()));
+                        return self.allows_listed_id(
+                            &id.as_str().map(key).unwrap_or_else(|| id.to_string()),
+                        );
                     }
                     true
                 });
@@ -214,7 +214,7 @@ impl AccessPolicy {
                                     .map(key)
                                     .unwrap_or_else(|| row["id"].to_string())
                             });
-                            self.chats.contains_key(&id)
+                            self.allows_listed_id(&id)
                         });
                     }
                     self.filter_value(values, depth + 1, secret);

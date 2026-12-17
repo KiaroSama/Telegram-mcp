@@ -15,9 +15,9 @@ Choose the archive for your operating system and CPU on [GitHub Releases](https:
 
 Each release includes a `.sha256` checksum and a detached `.sig` for each archive, along with `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem` and `publisher-key.pem`. Check the certificate and public key against [the pinned publisher metadata](signing/publisher.json) from a trusted copy of the repository. Before extracting, use the pinned public key to verify the archive's `.sig`, or verify `SHA256SUMS.sig` and compare the archive's hash with its entry in `SHA256SUMS`. To calculate the hash, use `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux, followed by the archive path. On Windows, verify the Authenticode signature on `bin/Numera-Telegram-mcp.exe` against the pinned certificate. To check GitHub build provenance, run `gh attestation verify <archive> --repo KiaroSama/Numera-Telegram-mcp`.
 
-Each archive has one executable: `bin/Numera-Telegram-mcp.exe` on Windows or `bin/Numera-Telegram-mcp` on Linux. Both helpers are subcommands: `Numera-Telegram-mcp emoji-studio` and `Numera-Telegram-mcp operator-plugin`. The Windows archive also includes the PowerShell 7 launchers `start-mcp.ps1` and `Manage-Accounts.ps1`. If extraction drops Linux executable permissions, run `chmod +x bin/Numera-Telegram-mcp`.
+Each archive has one executable: `bin/Numera-Telegram-mcp.exe` on Windows or `bin/Numera-Telegram-mcp` on Linux. All helpers and supervisors are subcommands of that binary: `emoji-studio`, `operator-plugin`, `manage`, and `supervise`. The Windows archive includes ultra-thin PowerShell 7 shims (`start-mcp.ps1` and `Manage-Accounts.ps1`), and the Linux archive includes matching ultra-thin POSIX shell shims (`start-mcp.sh` and `manage-accounts.sh`). If extraction drops Linux executable permissions, run `chmod +x bin/Numera-Telegram-mcp start-mcp.sh manage-accounts.sh`.
 
-When upgrading, preserve your private configuration and state and keep the previous verified archive for rollback. Run `.\bin\Numera-Telegram-mcp.exe --version` in PowerShell or `./bin/Numera-Telegram-mcp --version` on Linux and compare the result with the signed release tag (for example, `v3.8.0` reports `Numera-Telegram-mcp 3.8.0`). Confirm that your client can connect before retiring the rollback archive. The executable archive does not include the skill source; see [Numera Telegram Operator setup](operator-plugin.md) for the matching source revision.
+When upgrading, preserve your private configuration and state and keep the previous verified archive for rollback. Run `.\bin\Numera-Telegram-mcp.exe --version` in PowerShell or `./bin/Numera-Telegram-mcp --version` on Linux and compare the result with the signed release tag (for example, `v3.9.0` reports `Numera-Telegram-mcp 3.9.0`). Confirm that your client can connect before retiring the rollback archive. The executable archive does not include the skill source; see [Numera Telegram Operator setup](operator-plugin.md) for the matching source revision.
 
 For the commands below, add the `bin/` directory to `PATH` or use the full path to the executable. The server does not require Python. The launchers use `bin/` by default; to use a different executable, set `NUMERA_TELEGRAM_MCP_BINARY` to its full path. See [CONTRIBUTING.md](../CONTRIBUTING.md) for hosted build and test details.
 
@@ -199,16 +199,21 @@ configuration. Repository examples show endpoint shape only and do not embed tok
 A successful TCP/HTTP response establishes transport reachability, not Telegram account
 connectivity. Verify actual MCP initialize and tools/list plus the intended account.
 
-## Windows launchers
+## Windows and Linux launchers
 
-From PowerShell 7, run these in the extracted Windows archive or in a source checkout with a release build:
+From PowerShell 7 on Windows or POSIX `sh` on Linux in an extracted archive or source checkout:
 
 ```powershell
 pwsh -NoProfile -File .\start-mcp.ps1
 pwsh -NoProfile -File .\Manage-Accounts.ps1
 ```
 
-`start-mcp.ps1` launches the compiled service. `Manage-Accounts.ps1` manages accounts through the native CLI and uses the `.env` beside the script. Set `NUMERA_TELEGRAM_MCP_BINARY` to the full path to `Numera-Telegram-mcp.exe` when using a binary stored elsewhere. The Rust launcher tests run both scripts on Windows in CI.
+```bash
+./start-mcp.sh
+./manage-accounts.sh
+```
+
+`start-mcp.ps1` / `start-mcp.sh` forward to `Numera-Telegram-mcp supervise`, and `Manage-Accounts.ps1` / `manage-accounts.sh` forward to `Numera-Telegram-mcp manage`, using the `.env` beside the script. Set `NUMERA_TELEGRAM_MCP_BINARY` to the full executable path when using a binary stored elsewhere.
 
 ## Docker
 

@@ -1,6 +1,6 @@
 # Native tool catalogue
 
-The catalogue lists 401 native tools: 366 cloud tools and 35 [secret-chat tools](#secret-chat-tools).
+The catalogue lists 406 native tools: 371 cloud tools and 35 [secret-chat tools](#secret-chat-tools).
 MCP `tools/list` returns the schema for tools available to the client after exposure filters.
 Use that schema for optional fields and defaults. Account access, owner approvals,
 Telegram permissions and file-root restrictions apply regardless of tool annotations.
@@ -83,6 +83,7 @@ Check the installed binary's `--help` for CLI arguments. Both helpers bypass the
 | `get_stars_receipt` | `message_id` | Yes |
 | `get_sticker_sets` | None | Yes |
 | `get_stories` | `chat_id`, `story_ids` | Yes |
+| `get_stories_feed` | None | Yes |
 | `inspect_sticker_set` | None | Yes |
 | `install_sticker_set` | None | No |
 | `list_business_chat_links` | None | Yes |
@@ -90,6 +91,7 @@ Check the installed binary's `--help` for CLI arguments. Both helpers bypass the
 | `list_forum_topic_icons` | None | Yes |
 | `list_message_effects` | None | Yes |
 | `list_peer_stories` | `chat_id` | Yes |
+| `list_stories` | None | Yes |
 | `list_quick_replies` | None | Yes |
 | `list_saved_dialogs` | None | Yes |
 | `list_saved_gifs` | None | Yes |
@@ -268,6 +270,7 @@ Check the installed binary's `--help` for CLI arguments. Both helpers bypass the
 | `set_channel_location` | `chat_id`, `latitude`, `longitude`, `address` | No |
 | `set_channel_stickers` | `chat_id`, `set_short_name` | No |
 | `set_channel_username` | `chat_id`, `username` | No |
+| `set_chat_username` | `chat_id`, `username` | No |
 | `set_chat_sound_disabled` | `chat`, `disabled` | No |
 | `set_chat_tone` | `chat` | No |
 | `set_community_photo` | `community`, `file_path` | No |
@@ -388,6 +391,7 @@ list contains distinct entity kinds and leaves the original text and UTF-16 offs
 | `get_paid_message_requirement` | `chat_id` | Yes |
 | `get_photo_sheet` | `chat_id` | Yes |
 | `get_pinned_messages` | `chat_id` | Yes |
+| `get_post_comments` | `chat_id`, `message_id` | Yes |
 | `get_scheduled_messages` | `chat_id` | Yes |
 | `get_send_as` | `chat_id` | Yes |
 | `inline_query` | `bot`, `query` | Yes |
@@ -417,7 +421,7 @@ list contains distinct entity kinds and leaves the original text and UTF-16 offs
 | `report_spam` | `chat_id` | No |
 | `save_disappearing_media` | `chat_id`, `message_id` | No |
 | `save_draft` | `chat_id`, `message` | No |
-| `schedule_message` | `chat_id`, `message`, `when` | No |
+| `schedule_message` | `chat_id`, `message` | No |
 | `search_global` | None | Yes |
 | `search_messages` | `chat_id` | Yes |
 | `search_posts` | None | Yes |
@@ -428,7 +432,8 @@ list contains distinct entity kinds and leaves the original text and UTF-16 offs
 | `send_inline_result` | `chat_id`, `result_id` | No |
 | `send_message` | `chat_id`, `message` | No |
 | `send_reaction` | `chat_id`, `message_id` | No |
-| `send_scheduled_message` | `chat_id`, `message`, `schedule_date` | No |
+| `send_scheduled_message` | `chat_id`, `message` | No |
+| `send_scheduled_messages_now` | `chat_id`, `message_ids` | No |
 | `send_sticker` | `chat_id`, `file_path` | No |
 | `send_typing` | `chat_id` | No |
 | `send_voice` | `chat_id`, `file_path` | No |

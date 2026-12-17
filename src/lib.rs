@@ -15,6 +15,7 @@ pub mod secret;
 pub mod server;
 pub mod session;
 pub mod state;
+pub mod supervisor;
 pub mod text_fidelity;
 pub mod time;
 pub mod tl;

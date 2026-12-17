@@ -174,6 +174,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "set_channel_location",
     "set_channel_stickers",
     "set_channel_username",
+    "set_chat_username",
     "set_chat_sound_disabled",
     "set_chat_tone",
     "set_community_photo",

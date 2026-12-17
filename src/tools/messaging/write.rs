@@ -30,6 +30,7 @@ pub async fn call(api: &dyn Telegram, name: &str, a: &Value) -> Option<Result<Va
         | "get_drafts"
         | "get_scheduled_messages"
         | "list_scheduled_messages"
+        | "send_scheduled_messages_now"
         | "delete_scheduled_message"
         | "cancel_scheduled_message" => Some(queue(api, name, a).await),
         _ => None,
@@ -69,10 +70,10 @@ async fn send(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
     } else {
         "when"
     };
-    let when = schedule(a, schedule_key)?;
+    let (when, when_online) = schedule_or_when_online(a, schedule_key)?;
     ensure!(
         !matches!(name, "send_scheduled_message" | "schedule_message") || when.is_some(),
-        "A scheduled send requires a future date"
+        "A scheduled send requires a future date or when_online=true"
     );
     let repeat = repeat(a)?;
     let mut request = json!({"message":message});
@@ -132,6 +133,7 @@ async fn send(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         "Message text exceeds Telegram's 4096 UTF-16 unit limit"
     );
     let p = args::peer(api, a, "chat_id").await?;
+    validate_when_online(&p, when_online, repeat)?;
     request["peer"] = p.clone();
     if name == "edit_scheduled_message" {
         preserve_scheduled(
@@ -332,7 +334,10 @@ async fn send(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
         Err(error) if edit && error.to_string().contains("MESSAGE_NOT_MODIFIED") => {
             Ok(json!({"edited_message_id":mid,"not_modified":true}))
         }
-        Err(error) if !edit => Err(super::paid::format_paid_send_error(error)),
+        Err(error) if !edit => Err(format_schedule_error(super::paid::format_paid_send_error(
+            error,
+        ))),
+        Err(error) => Err(format_schedule_error(error)),
         response => response,
     }
 }
@@ -466,8 +471,23 @@ async fn queue(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
     }
     let p = args::peer(api, a, "chat_id").await?;
     match name {
-        "list_scheduled_messages"|"get_scheduled_messages"=>api.invoke("messages.getScheduledHistory",json!({"peer":p,"hash":"0"})).await,
-        "delete_scheduled_message"|"cancel_scheduled_message"=>api.invoke("messages.deleteScheduledMessages",json!({"peer":p,"id":ids(a,if name=="cancel_scheduled_message"{"message_id"}else{"message_ids"})?})).await,
+        "list_scheduled_messages" | "get_scheduled_messages" => api
+            .invoke("messages.getScheduledHistory", json!({"peer":p,"hash":"0"}))
+            .await
+            .map(annotate_scheduled_history),
+        "send_scheduled_messages_now" => api
+            .invoke(
+                "messages.sendScheduledMessages",
+                json!({"peer":p,"id":ids(a,"message_ids")?}),
+            )
+            .await
+            .map(sent_ids),
+        "delete_scheduled_message" | "cancel_scheduled_message" => api
+            .invoke(
+                "messages.deleteScheduledMessages",
+                json!({"peer":p,"id":ids(a,if name=="cancel_scheduled_message"{"message_id"}else{"message_ids"})?}),
+            )
+            .await,
         _=>{
             let message=if name=="clear_draft"{""}else{args::text(a,"message")?};
             let mut req=json!({"peer":p,"message":message,"no_webpage":args::boolean(a,"no_webpage",false)?});

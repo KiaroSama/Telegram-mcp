@@ -1,22 +1,22 @@
 # Native API coverage
 
-The native catalogue has 401 tools: 366 cloud tools and 35 secret-chat tools.
+The native catalogue has 406 tools: 371 cloud tools and 35 secret-chat tools.
 Before startup, the server checks that every advertised tool has a native dispatch
 route. The Rust tests exercise requests, responses and failures. The route check
 alone does not establish parity.
 
 | Native domain | Catalogue tools |
 | --- | --- |
-| `advanced` | 94 |
+| `advanced` | 96 |
 | `documents and upload preparation` | 2 |
-| `identity` | 153 |
+| `identity` | 154 |
 | `local` | 25 |
-| `messaging` | 84 |
+| `messaging` | 86 |
 | `visual` | 8 |
 | [Secret chats](COMMANDS.md#secret-chat-tools) | 35 |
 
 See [COMMANDS.md](COMMANDS.md) for exact tool names and the runtime schema for current
-arguments/defaults. Telegram API layer 234 is pinned with grammers 0.12.0. Where grammers lacks a high-level helper, the native adapters validate raw
+arguments/defaults. Telegram API layer 237 is pinned with grammers 0.12.0. Where grammers lacks a high-level helper, the native adapters validate raw
 requests against the TL schema. The pinned grammers sender
 requests missed updates on the existing account pool after a home-DC disconnect.
 If a non-retryable channel or decoding error stops the update stream, ordinary RPCs
@@ -85,6 +85,11 @@ and server-side acceptance need real authorized credentials/inputs. Offline CI d
 claim those checks ran.
 
 ## Upstream sync
+
+### Upstream sync (2026-12-17, v3.9.0)
+
+- Advance [Lonami/grammers `24326e69044e`](https://codeberg.org/Lonami/grammers/commit/24326e69044e08bd66e6eb3175f65903be6d1a10) to Layer 237 and [Grammers Secret Chat v0.8.3](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.3) to allow initial `GetState` on pristine zero checkpoints (`date == 0`), avoid `channelDifferenceTooLong` panics, and log `DurableIngress` refusal stages.
+- Adopt `chigwell/telegram-mcp` `#629`, `#631`, `#632`, `#633`, `#634`, `#635`, `#636`, and `#641`: `page`/`page_size >= 1`, `TELEGRAM_ALLOWED_FOLDERS` live refresh + `TELEGRAM_BLOCKED_CHAT_IDS`, filtered `export_contacts`, `send_scheduled_messages_now`, `edit_message_media` `force_document`, `list_stories`/`get_stories_feed`, `set_chat_username`, `get_post_comments`, and `set_discussion_group` unlinking, plus extended recurring schedules and 1-on-1 send-when-online (`0x7FFFFFFE`).
 
 ### Upstream sync (2026-12-16, v3.8.0)
 

@@ -1,5 +1,6 @@
 //! Chat and forum-topic restrictions ported from the latest upstream policy.
 mod filter;
+mod folders;
 
 pub(crate) use super::recipient::peer_selector;
 use super::recipient::{
@@ -15,10 +16,13 @@ mod tests;
 
 #[derive(Default, Clone)]
 pub struct AccessPolicy {
-    enabled: bool,
-    chats: BTreeMap<String, Option<BTreeSet<i64>>>,
-    secret_chats: BTreeSet<i32>,
-    read_status: Option<BTreeSet<i64>>,
+    pub(super) enabled: bool,
+    pub(super) has_allowlist: bool,
+    pub(super) chats: BTreeMap<String, Option<BTreeSet<i64>>>,
+    pub(super) blocked: BTreeSet<String>,
+    pub(super) allowed_folders: Vec<String>,
+    pub(super) secret_chats: BTreeSet<i32>,
+    pub(super) read_status: Option<BTreeSet<i64>>,
     id_read_peer: Option<String>,
     id_read_general_verified: bool,
 }
@@ -84,95 +88,38 @@ async fn verify_forum(api: &dyn Telegram, peer: &Value, marked: Option<&str>) ->
 }
 
 impl AccessPolicy {
-    pub fn from_environment() -> Result<Self> {
-        let allowed = std::env::var_os("TELEGRAM_ALLOWED_CHAT_IDS");
-        let allowed = allowed
-            .as_ref()
-            .map(|s| {
-                s.to_str()
-                    .context("Invalid TELEGRAM_ALLOWED_CHAT_IDS encoding")
-            })
-            .transpose()?;
-        let receipts = std::env::var_os("TELEGRAM_READ_STATUS_CHAT_IDS");
-        Ok(Self::parse(allowed)?
-            .with_read_status(receipts.as_ref().map(|s| s.to_str().unwrap_or_default())))
-    }
-    fn with_read_status(mut self, raw: Option<&str>) -> Self {
-        // Invalid lists disable receipts as a group, never unrelated reads.
-        self.read_status = raw.map(|raw| {
-            raw.split(',')
-                .map(|token| {
-                    let token = token.trim();
-                    let digits = token.strip_prefix('-').unwrap_or(token);
-                    if digits.len() > 19 || !digits.bytes().all(|c| c.is_ascii_digit()) {
-                        return None;
-                    }
-                    token.parse::<i64>().ok().filter(|id| *id != 0)
-                })
-                .collect::<Option<BTreeSet<_>>>()
-                .unwrap_or_default()
-        });
-        self
-    }
-    pub fn parse(raw: Option<&str>) -> Result<Self> {
-        let Some(raw) = raw.filter(|s| !s.trim().is_empty()) else {
-            return Ok(Self::default());
-        };
-        let mut policy = Self {
-            enabled: true,
-            ..Self::default()
-        };
-        for item in raw.split(',') {
-            let item = item.trim();
-            if item.is_empty() {
-                bail!("Empty chat allowlist entry");
-            }
-            if let Some(id) = item.strip_prefix(SECRET_CHAT_PREFIX) {
-                let id = id.parse::<i32>().ok().filter(|id| *id != 0).context(
-                    "Secret-chat allowlist entries must use secret/<non-zero signed 32-bit wire ID>",
-                )?;
-                policy.secret_chats.insert(id);
-                continue;
-            }
-            let (chat, topic) = if let Some((chat, topic)) = item.split_once(':') {
-                ensure!(
-                    !topic.starts_with('0') && topic.bytes().all(|c| c.is_ascii_digit()),
-                    "Expected chat:topic with a positive decimal topic ID"
-                );
-                let topic = topic
-                    .parse::<i32>()
-                    .context("Topic ID must fit a positive 32-bit integer")?;
-                (chat, Some(i64::from(topic)))
-            } else {
-                (item, None)
-            };
-            let chat = key(chat);
-            if chat.is_empty() {
-                bail!("Chat allowlist entry has no chat");
-            }
-            let entry = policy
-                .chats
-                .entry(chat)
-                .or_insert_with(|| Some(BTreeSet::new()));
-            match topic {
-                None => *entry = None,
-                Some(id) => {
-                    if let Some(ids) = entry {
-                        ids.insert(id);
-                    }
-                }
-            }
-        }
-        Ok(policy)
-    }
     pub fn enabled(&self) -> bool {
         self.enabled
     }
+    pub fn allows_listed_id(&self, candidate: &str) -> bool {
+        if !self.enabled {
+            return true;
+        }
+        if folders::matches_blocked(&self.blocked, candidate) {
+            return false;
+        }
+        !self.has_allowlist || self.chats.contains_key(&key(candidate))
+    }
     pub fn allows_event(&self, chat: &str) -> bool {
-        !self.enabled || self.chats.get(&key(chat)).is_some_and(Option::is_none)
+        if !self.enabled {
+            return true;
+        }
+        if folders::matches_blocked(&self.blocked, chat) {
+            return false;
+        }
+        !self.has_allowlist || self.chats.get(&key(chat)).is_some_and(Option::is_none)
     }
     pub fn allows_event_peer(&self, chat: &str, username: Option<&str>) -> bool {
-        self.allows_event(chat)
+        if !self.enabled {
+            return true;
+        }
+        if folders::matches_blocked(&self.blocked, chat)
+            || username.is_some_and(|u| folders::matches_blocked(&self.blocked, u))
+        {
+            return false;
+        }
+        !self.has_allowlist
+            || self.chats.get(&key(chat)).is_some_and(Option::is_none)
             || username
                 .is_some_and(|username| self.chats.get(&key(username)).is_some_and(Option::is_none))
     }
@@ -183,6 +130,14 @@ impl AccessPolicy {
         topic: Option<i64>,
     ) -> bool {
         if !self.enabled {
+            return true;
+        }
+        if folders::matches_blocked(&self.blocked, chat)
+            || username.is_some_and(|u| folders::matches_blocked(&self.blocked, u))
+        {
+            return false;
+        }
+        if !self.has_allowlist {
             return true;
         }
         [Some(chat), username].into_iter().flatten().any(|name| {
@@ -236,6 +191,24 @@ impl AccessPolicy {
             return self.scoped_secret(name, args, api).await;
         }
         let mut scoped = self.clone();
+        if !self.allowed_folders.is_empty() {
+            for peer_id in folders::resolve_folder_peers(api, &self.allowed_folders).await? {
+                scoped.bind(Some(peer_id), &None);
+            }
+            scoped.has_allowlist = true;
+        }
+        if !self.blocked.is_empty() {
+            for entry in &self.blocked {
+                if entry.parse::<i64>().is_ok() {
+                    continue;
+                }
+                if let Ok(peer) = api.resolve_peer(&json!(format!("@{entry}"))).await
+                    && let Some(id) = marked_peer(&peer).or_else(|| api.pinned_identity(&peer))
+                {
+                    scoped.blocked.insert(id);
+                }
+            }
+        }
         let whole_chat_lookup = matches!(
             name,
             "get_common_chats" | "get_contact_chats" | "list_peer_gifts"
@@ -315,7 +288,11 @@ impl AccessPolicy {
             if !self.enabled {
                 continue;
             }
-            let lookup_policy = if whole_chat_lookup { &scoped } else { self };
+            let lookup_policy = if whole_chat_lookup || !scoped.allowed_folders.is_empty() {
+                &scoped
+            } else {
+                self
+            };
             let entry = lookup_policy
                 .resolved_scope(value, &literal, marked.as_deref(), api)
                 .await
@@ -520,26 +497,29 @@ impl AccessPolicy {
                 .context("Peer lookup is outside the configured chat scope")?;
             scoped.bind(marked, &entry);
         }
-        if matches!(
-            name,
-            "search_global"
-                | "search_posts"
-                | "search_public_posts"
-                | "search_all_messages"
-                | "list_calls"
-                | "get_recent_actions"
-                | "export_recent_actions"
-                | "get_folder_snapshot"
-                | "list_folders"
-                | "get_folder"
-                | "update_folder"
-                | "get_contact_ids"
-                | "get_blocked_users"
-                | "import_contacts"
-                | "resolve_phone"
-                | "enable_incoming_feed"
-                | "incoming_feed_status"
-        ) {
+        if scoped.has_allowlist
+            && (matches!(
+                name,
+                "search_global"
+                    | "search_posts"
+                    | "search_public_posts"
+                    | "search_all_messages"
+                    | "list_calls"
+                    | "get_recent_actions"
+                    | "export_recent_actions"
+                    | "get_folder_snapshot"
+                    | "list_folders"
+                    | "get_folder"
+                    | "update_folder"
+                    | "get_contact_ids"
+                    | "get_blocked_users"
+                    | "import_contacts"
+                    | "resolve_phone"
+                    | "enable_incoming_feed"
+                    | "incoming_feed_status"
+                    | "get_stories_feed"
+            ) || (name == "list_stories" && args.get("chat_id").is_none_or(Value::is_null)))
+        {
             bail!("This account-wide operation is unavailable while a chat allowlist is active");
         }
         if name == "ban_community_member" && args["also_from_chats"] == true {
@@ -576,6 +556,24 @@ impl AccessPolicy {
             );
         }
         let mut scoped = self.clone();
+        if !self.allowed_folders.is_empty() {
+            for peer_id in folders::resolve_folder_peers(api, &self.allowed_folders).await? {
+                scoped.bind(Some(peer_id), &None);
+            }
+            scoped.has_allowlist = true;
+        }
+        if !self.blocked.is_empty() {
+            for entry in &self.blocked {
+                if entry.parse::<i64>().is_ok() {
+                    continue;
+                }
+                if let Ok(peer) = api.resolve_peer(&json!(format!("@{entry}"))).await
+                    && let Some(id) = marked_peer(&peer).or_else(|| api.pinned_identity(&peer))
+                {
+                    scoped.blocked.insert(id);
+                }
+            }
+        }
         scoped.secret_chats.clear();
         for &field in fields {
             let id = args
@@ -620,6 +618,14 @@ impl AccessPolicy {
         api: &dyn Telegram,
     ) -> Option<Option<BTreeSet<i64>>> {
         let marked = marked?;
+        if folders::matches_blocked(&self.blocked, marked)
+            || folders::matches_blocked(&self.blocked, literal)
+        {
+            return None;
+        }
+        if !self.has_allowlist {
+            return Some(None);
+        }
         if let Ok(requested) = literal.parse::<i64>() {
             // Some callers supply a bare group ID. Only the resolved marked ID
             // can grant access, and it must refer to the same numeric peer.

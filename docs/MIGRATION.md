@@ -7,7 +7,7 @@ The native secret-chat integration for `v3.1.0` has since merged into `main`.
 ## Authorized scope
 
 - Rewrite the application, local helpers and automated behavior tests in Rust.
-- Retain `Manage-Accounts.ps1` and `start-mcp.ps1` as the only PowerShell launchers.
+- Keep `Manage-Accounts.ps1`/`start-mcp.ps1` (Windows) and `manage-accounts.sh`/`start-mcp.sh` (Linux) as ultra-thin shims delegating directly to the native `manage` and `supervise` subcommands.
   The account manager helpers are native Rust, and the launcher tests are in
   `tests/rust_launchers.rs` and its modules.
 - Use grammers for Telegram access and implement missing application adapters locally.
@@ -17,7 +17,7 @@ The native secret-chat integration for `v3.1.0` has since merged into `main`.
   exact commit. Build success alone does not establish runtime behavior.
 - Review upstream changes and dependency documentation.
 - Use the [locked `grammers-secret-chat` backend](../Cargo.lock) for native MTProto 2.0 secret chats, without the legacy
-  Python runtime. The native server exposes 401 tools: 366 cloud tools and all
+  Python runtime. The native server exposes 406 tools: 371 cloud tools and all
   35 [secret-chat tools](COMMANDS.md#secret-chat-tools), including `accept_secret_chat`
   and automatic incoming `ChatRequested` acceptance.
 

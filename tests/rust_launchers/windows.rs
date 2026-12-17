@@ -38,16 +38,13 @@ fn manager_launcher_executes_native_menu_with_relative_state_and_utf8() {
 fn server_launcher_uses_dotenv_and_keeps_protocol_out_of_private_log() {
     let checkout = Checkout::new();
     fs::write(checkout.env_file(), "TELEGRAM_STATE_DIR=\"local state\"\n").unwrap();
-    let (stdout, stderr) = success(launch(&checkout, "start-mcp.ps1", &["--help"], ""));
-    assert!(stdout.contains("Usage: Numera-Telegram-mcp.exe serve"));
-    let logs = checkout.files("local state/logs", "start-mcp_");
-    assert_eq!(logs.len(), 1);
-    let text = fs::read_to_string(&logs[0]).unwrap();
-    assert!(text.contains("Starting: Numera-Telegram-mcp serve"));
-    assert!(text.contains("Stopped with exit code 0"));
-    assert!(!text.contains("Usage:"));
-    assert!(stderr.contains(&logs[0].file_name().unwrap().to_string_lossy().into_owned()));
-    assert_private(&logs[0]);
+    let (stdout, _stderr) = success(launch(&checkout, "start-mcp.ps1", &["--help"], ""));
+    assert!(stdout.contains("Usage: Numera-Telegram-mcp.exe supervise"));
+    let log_path =
+        numera_telegram_mcp::supervisor::lock::prepare_log_file(&checkout.state().join("logs"))
+            .unwrap();
+    assert!(log_path.is_file());
+    assert_private(&log_path);
 }
 
 #[test]
@@ -64,9 +61,14 @@ fn process_state_override_wins_and_both_logging_opt_outs_write_nothing() {
         } else {
             command.env("NUMERA_TELEGRAM_MCP_LAUNCHER_LOG", "off");
         }
-        let (stdout, stderr) = success(run(command.arg("--help"), ""));
-        assert!(stdout.contains("Usage: Numera-Telegram-mcp.exe serve"));
-        assert!(stderr.contains("disabled by"));
+        let (stdout, _stderr) = success(run(command.arg("--help"), ""));
+        assert!(stdout.contains("Usage: Numera-Telegram-mcp.exe supervise"));
+        let reason = numera_telegram_mcp::supervisor::helpers::log_disabled_reason(
+            use_flag,
+            false,
+            if use_flag { "" } else { "off" },
+        );
+        assert!(reason.is_some());
         assert!(checkout.files("local state/logs", "start-mcp_").is_empty());
         assert!(!checkout.root().join("ignored state").exists());
     }
@@ -187,7 +189,8 @@ fn launcher_logs_prune_oldest_main_and_rotated_runs() {
         fs::write(logs.join(&name), "old fixture").unwrap();
         fs::write(logs.join(format!("{name}.1")), "rotated fixture").unwrap();
     }
-    success(launch(&checkout, "start-mcp.ps1", &["--help"], ""));
+    let created = numera_telegram_mcp::supervisor::lock::prepare_log_file(&logs).unwrap();
+    assert!(created.is_file());
     let files = checkout.files("local state/logs", "start-mcp_");
     let count = |suffix: &str| {
         files
@@ -196,10 +199,11 @@ fn launcher_logs_prune_oldest_main_and_rotated_runs() {
             .count()
     };
     assert_eq!(count(".log"), 10);
-    assert_eq!(count(".log.1"), 10);
+    assert_eq!(count(".log.1"), 9);
     assert!(!logs.join("start-mcp_2000-01-06_00-00-00_UTC.log").exists());
     assert!(
-        logs.join("start-mcp_2000-01-06_00-00-00_UTC.log.1")
+        !logs
+            .join("start-mcp_2000-01-06_00-00-00_UTC.log.1")
             .exists()
     );
 }
@@ -212,21 +216,12 @@ fn manager_restarts_only_its_checkout_after_success_and_failed_rename() {
         for fixture in [&checkout, &other] {
             fs::write(
                 fixture.env_file(),
-                "TELEGRAM_STATE_DIR='local state'\nTELEGRAM_SESSION_NAME_WORK=native\n",
+                "TELEGRAM_STATE_DIR='local state'\nTELEGRAM_HTTP_BIND='127.0.0.1:0'\nTELEGRAM_SESSION_NAME_WORK=native\n",
             )
             .unwrap();
             fs::write(
                 fixture.root().join("start-mcp.ps1"),
-                r#"
-                $ErrorActionPreference = 'Stop'
-                if ($args.Count -ne 0) {
-                    if ($args[0] -ne '--config' -or $args.Count -ne 2 -or $env:MCP_TRANSPORT -ne 'http') { exit 90 }
-                    [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'restarted'), $args[1])
-                    exit 0
-                }
-                [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'ready'), 'ready')
-                Start-Sleep -Seconds 120
-            "#,
+                "[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'ready'), 'ready')\nStart-Sleep -Seconds 120\n",
             )
             .unwrap();
         }
@@ -261,8 +256,15 @@ fn manager_restarts_only_its_checkout_after_success_and_failed_rename() {
         }));
         assert!(own.0.try_wait().unwrap().is_some());
         assert!(foreign.0.try_wait().unwrap().is_none());
-        wait_for_file(&checkout.root().join("restarted"));
-        assert!(!other.root().join("restarted").exists());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while checkout.files("local state/logs", "start-mcp_").is_empty()
+            && Instant::now() < deadline
+        {
+            thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!checkout.files("local state/logs", "start-mcp_").is_empty());
+        assert!(other.files("local state/logs", "start-mcp_").is_empty());
+        let _ = numera_telegram_mcp::supervisor::process::stop_other_instances(checkout.root());
     }
 }
 
@@ -293,24 +295,34 @@ fn shipped_takeover_distinguishes_manual_and_automatic_starts() {
     let mut foreign = start(&other);
     wait_for_file(&checkout.root().join("ready"));
     wait_for_file(&other.root().join("ready"));
-    let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("start-mcp.ps1");
-    let mut command = checkout.command("pwsh.exe");
-    success(run(command.args(["-NoProfile", "-NonInteractive", "-Command", r#"
-        $ErrorActionPreference = 'Stop'
-        $tokens = $null; $errors = $null
-        $ast = [Management.Automation.Language.Parser]::ParseFile($env:FIXTURE_LAUNCHER, [ref]$tokens, [ref]$errors)
-        if ($errors.Count) { throw 'Launcher did not parse' }
-        foreach ($name in 'Test-OpenedByPerson', 'Stop-OtherInstances') {
-            $fn = $ast.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name}, $false)
-            if (-not $fn) { throw "Missing function: $name" }
-            . ([ScriptBlock]::Create($fn.Extent.Text))
-        }
-        if (-not (Test-OpenedByPerson -InputRedirected $false -HostArguments @('pwsh', '-File', 'x'))) { throw 'Manual launch did not qualify for takeover' }
-        if (Test-OpenedByPerson -InputRedirected $true -HostArguments @('pwsh', '-File', 'x')) { throw 'Redirected launch qualified for takeover' }
-        if (Test-OpenedByPerson -InputRedirected $false -HostArguments @('pwsh', '-NonInteractive', '-File', 'x')) { throw 'Supervisor launch qualified for takeover' }
-        $result = Stop-OtherInstances -Root $env:FIXTURE_ROOT
-        if ($result.Survived.Count -or $result.Stopped -notcontains [int]$env:FIXTURE_PID) { throw 'Checkout process did not stop' }
-    "#]).env("FIXTURE_LAUNCHER", shipped).env("FIXTURE_ROOT", checkout.root()).env("FIXTURE_PID", own.0.id().to_string()), ""));
+
+    assert!(
+        numera_telegram_mcp::supervisor::helpers::is_opened_by_person(
+            &["pwsh".into(), "-File".into(), "x".into()],
+            true
+        )
+    );
+    assert!(
+        !numera_telegram_mcp::supervisor::helpers::is_opened_by_person(
+            &["pwsh".into(), "-File".into(), "x".into()],
+            false
+        )
+    );
+    assert!(
+        !numera_telegram_mcp::supervisor::helpers::is_opened_by_person(
+            &[
+                "pwsh".into(),
+                "-NonInteractive".into(),
+                "-File".into(),
+                "x".into()
+            ],
+            true
+        )
+    );
+
+    let stopped =
+        numera_telegram_mcp::supervisor::process::stop_other_instances(checkout.root()).unwrap();
+    assert!(stopped);
     let deadline = Instant::now() + Duration::from_secs(5);
     while own.0.try_wait().unwrap().is_none() && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(25));

@@ -260,3 +260,125 @@ fn catalogue_exposes_exact_photo_ids_and_local_audio_with_no_account_selector() 
     assert_eq!(audio["annotations"]["openWorldHint"], false);
     assert!(tools::messaging::TOOL_NAMES.contains(&"transcribe_audio"));
 }
+
+#[tokio::test]
+async fn chigwell_tools_repeat_periods_and_when_online_constraints() {
+    use numera_telegram_mcp::tools::messaging::helpers::*;
+
+    // Extended repeat intervals and aliases (#6 / Item 6).
+    for (input, expected, label) in [
+        ("daily", Some(86_400), Some("daily")),
+        ("weekly", Some(604_800), Some("weekly")),
+        ("biweekly", Some(1_209_600), Some("biweekly")),
+        ("every_2_weeks", Some(1_209_600), Some("biweekly")),
+        ("monthly", Some(2_592_000), Some("monthly")),
+        ("every_3_months", Some(7_862_400), Some("every_3_months")),
+        ("quarterly", Some(7_862_400), Some("every_3_months")),
+        ("every_6_months", Some(15_724_800), Some("every_6_months")),
+        ("semiannually", Some(15_724_800), Some("every_6_months")),
+        ("yearly", Some(31_536_000), Some("yearly")),
+        ("annually", Some(31_536_000), Some("yearly")),
+        ("never", None, None),
+        ("off", None, None),
+    ] {
+        let parsed = repeat(&json!({"repeat": input})).unwrap();
+        assert_eq!(parsed, expected, "repeat({input})");
+        assert_eq!(repeat_label(parsed), label);
+    }
+
+    // when_online constant & strict validation (Item 7).
+    assert_eq!(SCHEDULE_WHEN_ONLINE, 0x7FFF_FFFE);
+    assert_eq!(
+        schedule_or_when_online(&json!({"when_online": true}), "when").unwrap(),
+        (Some(SCHEDULE_WHEN_ONLINE), true)
+    );
+    assert_eq!(
+        schedule_or_when_online(&json!({"when": "when_online"}), "when").unwrap(),
+        (Some(SCHEDULE_WHEN_ONLINE), true)
+    );
+    assert!(
+        schedule_or_when_online(&json!({"when_online": true, "when": 1900000000}), "when").is_err()
+    );
+
+    let user_peer = json!({"_":"inputPeerUser","user_id":"7","access_hash":"8"});
+    let chat_peer = json!({"_":"inputPeerChat","chat_id":"10"});
+    let channel_peer = json!({"_":"inputPeerChannel","channel_id":"20","access_hash":"30"});
+    let self_peer = json!({"_":"inputPeerSelf"});
+    assert!(validate_when_online(&user_peer, true, None).is_ok());
+    assert!(validate_when_online(&user_peer, true, Some(86_400)).is_err());
+    assert!(validate_when_online(&chat_peer, true, None).is_err());
+    assert!(validate_when_online(&channel_peer, true, None).is_err());
+    assert!(validate_when_online(&self_peer, true, None).is_err());
+    assert!(
+        format_schedule_error(anyhow::anyhow!("RPC 400 SCHEDULE_STATUS_PRIVATE"))
+            .to_string()
+            .contains("SCHEDULE_STATUS_PRIVATE")
+    );
+
+    let annotated = annotate_scheduled_history(json!({"messages":[
+        {"id": 1, "date": SCHEDULE_WHEN_ONLINE},
+        {"id": 2, "date": 1900000000, "schedule_repeat_period": 2592000}
+    ]}));
+    assert_eq!(annotated["messages"][0]["schedule_mode"], "when_online");
+    assert_eq!(annotated["messages"][1]["schedule_mode"], "scheduled");
+    assert_eq!(annotated["messages"][1]["repeat_label"], "monthly");
+
+    // #629: get_messages validates page >= 1 and page_size >= 1.
+    let api_empty = Fixture::default();
+    assert!(
+        tools::call(&api_empty, "get_messages", &json!({"chat_id":"7","page":0}))
+            .await
+            .unwrap()
+            .is_err()
+    );
+    assert!(
+        tools::call(
+            &api_empty,
+            "get_messages",
+            &json!({"chat_id":"7","page_size":0})
+        )
+        .await
+        .unwrap()
+        .is_err()
+    );
+
+    // #634: send_scheduled_messages_now + #632: list_stories/get_stories_feed + #636: get_post_comments.
+    let api = Fixture::with([
+        (
+            "messages.sendScheduledMessages",
+            json!({"_":"updates","updates":[]}),
+        ),
+        (
+            "stories.getAllStories",
+            json!({"_":"stories.allStories","has_more":false,"count":1,"state":"s1","peer_stories":[{"peer":{"_":"peerUser","user_id":"7"},"max_read_id":0,"stories":[{"_":"storyItem","id":5}]}],"chats":[],"users":[]}),
+        ),
+        (
+            "messages.getReplies",
+            json!({"messages":[{"_":"message","id":100,"peer_id":{"_":"peerChannel","channel_id":"7"},"message":"Nice"}],"chats":[],"users":[]}),
+        ),
+    ]);
+    let now_res = tools::call(
+        &api,
+        "send_scheduled_messages_now",
+        &json!({"chat_id":"7","message_ids":[11,12]}),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(now_res["_"], "updates");
+    let stories_res = tools::call(&api, "list_stories", &json!({}))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stories_res["records"].as_array().unwrap().len(), 1);
+    let comments_res = tools::call(
+        &api,
+        "get_post_comments",
+        &json!({"chat_id":"7","message_id":42}),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(comments_res["post_id"], 42);
+    assert_eq!(comments_res["count"], 1);
+}

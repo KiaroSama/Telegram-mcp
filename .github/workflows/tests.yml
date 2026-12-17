@@ -377,10 +377,22 @@ jobs:
             throw 'Manage-Accounts.ps1 did not invoke the compiled native account manager.'
           }
           $serveHelp = (& pwsh -NoLogo -NoProfile -NonInteractive -File start-mcp.ps1 -NoLogToFile --help) -join "`n"
-          if ($LASTEXITCODE -ne 0 -or $serveHelp -notmatch 'Usage:\s+Numera-Telegram-mcp serve') {
-            throw 'start-mcp.ps1 did not invoke the compiled native server CLI.'
+          if ($LASTEXITCODE -ne 0 -or $serveHelp -notmatch 'Usage:\s+Numera-Telegram-mcp supervise') {
+            throw 'start-mcp.ps1 did not invoke the compiled native supervisor CLI.'
           }
-          Write-Host 'Parsed and ran both PowerShell launchers against the native Linux release.'
+          & sh -n manage-accounts.sh
+          if ($LASTEXITCODE -ne 0) { throw 'manage-accounts.sh failed sh -n syntax check.' }
+          & sh -n start-mcp.sh
+          if ($LASTEXITCODE -ne 0) { throw 'start-mcp.sh failed sh -n syntax check.' }
+          $shManageHelp = (& sh manage-accounts.sh --help) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $shManageHelp -notmatch 'Usage:\s+Numera-Telegram-mcp manage') {
+            throw 'manage-accounts.sh did not invoke the compiled native account manager.'
+          }
+          $shSuperviseHelp = (& sh start-mcp.sh --no-log-to-file --help) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $shSuperviseHelp -notmatch 'Usage:\s+Numera-Telegram-mcp supervise') {
+            throw 'start-mcp.sh did not invoke the compiled native supervisor CLI.'
+          }
+          Write-Host 'Parsed and ran both PowerShell and POSIX sh launchers against the native Linux release.'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

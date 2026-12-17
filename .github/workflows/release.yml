@@ -299,7 +299,8 @@ jobs:
             Copy-Item -LiteralPath 'Manage-Accounts.ps1', 'start-mcp.ps1' -Destination 'release-package'
             Compress-Archive -Path 'release-package/*' -DestinationPath $archive
           } else {
-            & chmod 755 release-package/bin/Numera-Telegram-mcp
+            Copy-Item -LiteralPath 'manage-accounts.sh', 'start-mcp.sh' -Destination 'release-package'
+            & chmod 755 release-package/bin/Numera-Telegram-mcp release-package/manage-accounts.sh release-package/start-mcp.sh
             if ($LASTEXITCODE -ne 0) { throw 'Cannot restore executable permissions.' }
             & tar -czf $archive -C 'release-package' .
             if ($LASTEXITCODE -ne 0) { throw 'Cannot package the Linux release.' }

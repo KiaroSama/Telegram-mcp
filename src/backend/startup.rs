@@ -7,7 +7,7 @@ use grammers_client::Client;
 use grammers_mtsender::{ConnectionParams, NoRetries, SenderPool};
 use grammers_session::{
     Session,
-    types::{PeerAuth, PeerId, PeerInfo},
+    types::{PeerAuth, PeerId, PeerInfo, UpdateState, UpdatesState},
 };
 use grammers_tl_types as tl;
 use std::{sync::Arc, time::Duration};
@@ -246,6 +246,76 @@ pub(super) async fn ensure_self_peer(
             bot: Some(user.bot),
             is_self: Some(true),
         })
+        .await?;
+    Ok(())
+}
+
+/// Initialize `updates_state` via `updates.getState` when a session still has a
+/// pristine zero baseline (`pts == 0 && qts == 0 && date == 0 && seq == 0`) and no
+/// durable `.v1.enc` custody file exists yet.
+pub(super) async fn ensure_updates_state(
+    state: &Arc<State>,
+    label: &str,
+    session: &Arc<PersistentSession>,
+    api_id: i32,
+    route: &crate::proxy::Route,
+    identity: &ClientIdentity,
+) -> Result<()> {
+    let current = session.updates_state().await?;
+    if current.date != 0 || current.pts != 0 || current.qts != 0 || current.seq != 0 {
+        return Ok(());
+    }
+    if state
+        .root()
+        .join("secret-chats")
+        .join(format!("{label}.v1.enc"))
+        .exists()
+    {
+        return Ok(());
+    }
+    let home = session.home_dc_id()?;
+    if session
+        .dc_option(home)?
+        .and_then(|dc| dc.auth_key)
+        .is_none()
+    {
+        return Ok(());
+    }
+    let mut connection = ConnectionParams {
+        app_version: format!("Numera-Telegram-mcp/{}", env!("CARGO_PKG_VERSION")),
+        retry_policy: Box::new(NoRetries),
+        ..Default::default()
+    };
+    identity.apply_to(&mut connection);
+    route.configure(&mut connection);
+    let SenderPool {
+        runner,
+        handle,
+        updates: _updates,
+    } = SenderPool::with_configuration(Arc::clone(session), api_id, connection);
+    let client = Client::new(handle.clone());
+    let task = tokio::spawn(async move {
+        let _ = runner.run().await;
+    });
+    let result = tokio::time::timeout(
+        Duration::from_secs(20),
+        client.invoke(&tl::functions::updates::GetState {}),
+    )
+    .await;
+    handle.quit();
+    task.abort();
+    let _ = task.await;
+    let tl::enums::updates::State::State(state_tl) = result
+        .context("Timed out fetching initial Telegram updates state")?
+        .context("Failed to fetch initial Telegram updates state")?;
+    session
+        .set_update_state(UpdateState::All(UpdatesState {
+            pts: state_tl.pts,
+            qts: state_tl.qts,
+            date: state_tl.date,
+            seq: state_tl.seq,
+            channels: Vec::new(),
+        }))
         .await?;
     Ok(())
 }

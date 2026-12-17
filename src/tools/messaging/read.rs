@@ -26,7 +26,8 @@ pub async fn call(api: &dyn Telegram, name: &str, a: &Value) -> Option<Result<Va
         | "read_rich_message"
         | "get_media_info"
         | "get_media_details"
-        | "list_disappearing_media" => Some(run(api, name, a).await.map(|result| {
+        | "list_disappearing_media"
+        | "get_post_comments" => Some(run(api, name, a).await.map(|result| {
             let mut r = with_formatting(result);
             if name == "get_messages" && a.get("message_ids").is_some() {
                 return r;
@@ -201,6 +202,9 @@ async fn get_by_ids(api: &dyn Telegram, args: &Value) -> Result<Value> {
 async fn run(api: &dyn Telegram, name: &str, a: &Value) -> Result<Value> {
     if name == "get_messages" && a.get("message_ids").is_some() {
         return get_by_ids(api, a).await;
+    }
+    if name == "get_post_comments" {
+        return post_comments(api, a).await;
     }
     if name == "search_global" {
         return global::global(api, a).await.map(projection::link_page);
@@ -648,4 +652,47 @@ fn matches_media(message: &Value, kind: &str) -> bool {
         }
         _ => false,
     }
+}
+
+async fn post_comments(api: &dyn Telegram, a: &Value) -> Result<Value> {
+    let peer = args::peer(api, a, "chat_id").await?;
+    let post_id = id(a, "message_id")?;
+    let limit = args::limit(a, "limit", 20, 100)?;
+    let offset_id = args::integer(a, "offset_id", 0)?;
+    ensure!(offset_id >= 0, "offset_id must be zero or positive");
+    let raw = api
+        .invoke(
+            "messages.getReplies",
+            json!({
+                "peer": peer,
+                "msg_id": post_id,
+                "offset_id": offset_id,
+                "offset_date": 0,
+                "add_offset": 0,
+                "limit": limit,
+                "max_id": 0,
+                "min_id": 0,
+                "hash": 0
+            }),
+        )
+        .await
+        .map_err(|err| {
+            let text = err.to_string();
+            if text.contains("MSG_ID_INVALID") {
+                anyhow::anyhow!(
+                    "Post not found or channel has no linked discussion group (MSG_ID_INVALID)"
+                )
+            } else {
+                err
+            }
+        })?;
+    let mut linked = projection::link_page(raw);
+    let comments = linked["messages"].as_array().cloned().unwrap_or_default();
+    let count = comments.len();
+    linked["post_id"] = json!(post_id);
+    linked["comments"] = json!(comments);
+    linked["count"] = json!(count);
+    linked["has_more"] = json!(count >= limit as usize);
+    linked["untrusted_content"] = json!(true);
+    Ok(linked)
 }

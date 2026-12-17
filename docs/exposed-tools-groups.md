@@ -1,6 +1,6 @@
 # Native tool exposure and chat restrictions
 
-The server validates all 401 native tools before exposing them: 366 cloud tools
+The server validates all 406 native tools before exposing them: 371 cloud tools
 and 35 secret-chat tools. Startup fails if a configured tool name is unknown or a
 catalogue entry has no native route.
 
@@ -10,9 +10,9 @@ catalogue entry has no native route.
 
 | Value | Result |
 | --- | --- |
-| `all` | All 401 native tools, including secret-chat tools |
+| `all` | All 406 native tools, including secret-chat tools |
 | `none+get_me,get_drafts` | Only the named tools. `none` requires at least one name and accepts no exclusions. |
-| `read-only` | The 154 tools annotated as read-only |
+| `read-only` | The 157 tools annotated as read-only |
 | `read-only+send_message,reply_to_message` | Read-only tools plus the explicitly named additions |
 | `all-delete_message,clear_secret_history` | All tools except the named exclusions |
 | `read-only+send_message-list_secret_chats` | Read-only base, explicit additions, then exclusions |
@@ -45,9 +45,11 @@ handshakes, secret-chat ingress or migration. On first open, the server makes a 
 backup and migrates supported legacy stores losslessly before connecting. See
 [secret-chat store migration](MIGRATION.md#secret-chat-store-migration).
 
-## Allowed chats and forum topics
+## Allowed chats, folders, blocklists and forum topics
 
-`TELEGRAM_ALLOWED_CHAT_IDS` is a comma-separated allowlist of explicit peers. A peer
+`TELEGRAM_ALLOWED_CHAT_IDS` is a comma-separated allowlist of explicit peers.
+`TELEGRAM_ALLOWED_FOLDERS` is a comma-separated list of folder names or IDs refreshed from `messages.getDialogFilters` on every request so folder edits apply without restarting.
+`TELEGRAM_BLOCKED_CHAT_IDS` is a comma-separated blocklist that always takes precedence over allowlists and allowed folders. A peer
 may optionally name a positive forum-topic ID using `chat:topic`, for example
 `-1001234567890:42,@team:7`. A chat entry without a topic permits that chat as a whole.
 Multiple topic entries for the same chat are combined.

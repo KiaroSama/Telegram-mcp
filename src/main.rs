@@ -22,6 +22,20 @@ enum Command {
         #[arg(long)]
         http: Option<std::net::SocketAddr>,
     },
+    /// Supervise the MCP server with private log rotation and interactive takeover.
+    Supervise {
+        #[arg(long)]
+        http: Option<std::net::SocketAddr>,
+        /// Disable writing runtime diagnostics to a private launcher log file.
+        #[arg(long)]
+        no_log_to_file: bool,
+        /// Force writing runtime diagnostics to a private launcher log file.
+        #[arg(long)]
+        log_to_file: bool,
+        /// Skip interactive takeover of existing checkout server processes.
+        #[arg(long)]
+        no_takeover: bool,
+    },
     /// Authorize a Telegram account using an interactive terminal.
     Login {
         #[arg(long, default_value = "default")]
@@ -165,7 +179,11 @@ fn main() -> Result<()> {
     if matches!(
         &cli.command,
         Some(
-            Command::Manage | Command::Serve { .. } | Command::StatePath | Command::Approve { .. }
+            Command::Manage
+                | Command::Serve { .. }
+                | Command::Supervise { .. }
+                | Command::StatePath
+                | Command::Approve { .. }
         ) | None
     ) && !snapshot.values.contains_key("TELEGRAM_STATE_DIR")
         && std::env::var_os("TELEGRAM_STATE_DIR").is_none()
@@ -190,7 +208,7 @@ fn main() -> Result<()> {
         }
     }
     let mut command = cli.command.unwrap_or(Command::Serve { http: None });
-    if let Command::Serve { http } = &mut command
+    if let Command::Serve { http } | Command::Supervise { http, .. } = &mut command
         && http.is_none()
     {
         match std::env::var("MCP_TRANSPORT")
@@ -204,11 +222,42 @@ fn main() -> Result<()> {
             _ => anyhow::bail!("MCP_TRANSPORT must be stdio or http"),
         }
     }
-    let reads_mcp_stdin = matches!(command, Command::Serve { http: None } | Command::Bridge);
+    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    let prepared_supervision = match &command {
+        Command::Supervise {
+            no_log_to_file,
+            log_to_file,
+            no_takeover,
+            ..
+        } => {
+            let cwd = std::env::current_dir().ok();
+            let prepared = numera_telegram_mcp::supervisor::prepare(
+                &numera_telegram_mcp::supervisor::SuperviseOptions {
+                    no_log_to_file: *no_log_to_file,
+                    log_to_file: *log_to_file,
+                    no_takeover: *no_takeover,
+                },
+                &raw_args,
+                cwd.as_deref(),
+            )?;
+            if let Some(value) = &prepared.log_env_value {
+                // SAFETY: startup is still single-threaded prior to building the Tokio runtime.
+                unsafe {
+                    std::env::set_var("NUMERA_TELEGRAM_MCP_LOG_FILE", value);
+                }
+            }
+            Some(prepared)
+        }
+        _ => None,
+    };
+    let reads_mcp_stdin = matches!(
+        command,
+        Command::Serve { http: None } | Command::Supervise { http: None, .. } | Command::Bridge
+    );
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
-    let result = runtime.block_on(run(command, &env_file, &loaded_env));
+    let result = runtime.block_on(run(command, &env_file, &loaded_env, prepared_supervision));
     if reads_mcp_stdin {
         // The service has drained. On terminals and redirected streams, Tokio's
         // fallback stdin reader may still be blocked until the client closes it.
@@ -216,7 +265,12 @@ fn main() -> Result<()> {
     }
     result
 }
-async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]) -> Result<()> {
+async fn run(
+    command: Command,
+    env_file: &std::path::Path,
+    loaded_env: &[String],
+    prepared_supervision: Option<numera_telegram_mcp::supervisor::PreparedSupervision>,
+) -> Result<()> {
     match command {
         Command::EmojiStudio(_) | Command::OperatorPlugin(_) => {
             anyhow::bail!("Helper commands must run before server configuration");
@@ -348,6 +402,11 @@ async fn run(command: Command, env_file: &std::path::Path, loaded_env: &[String]
             )
         }
         Command::Serve { http } => numera_telegram_mcp::server::serve(http).await?,
+        Command::Supervise { http, .. } => {
+            let prepared = prepared_supervision
+                .context("Supervise preparation must run before Tokio startup")?;
+            numera_telegram_mcp::supervisor::run(prepared, http).await?
+        }
     }
     Ok(())
 }

@@ -1,7 +1,7 @@
 //! Terminal account management backed by the native configuration transactions.
 mod console;
 mod files;
-mod server;
+pub(crate) mod server;
 
 use anyhow::Result;
 use console::Console;

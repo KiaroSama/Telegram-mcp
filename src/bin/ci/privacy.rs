@@ -140,7 +140,9 @@ pub fn scan() -> Result<()> {
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or("");
-        if matches!(extension, "py" | "pyc" | "js" | "ts" | "sh" | "bat" | "cmd") {
+        if matches!(extension, "py" | "pyc" | "js" | "ts" | "bat" | "cmd")
+            || (extension == "sh" && !matches!(path, "start-mcp.sh" | "manage-accounts.sh"))
+        {
             eprintln!("Unmigrated executable source is tracked: {path}");
             findings += 1;
         }

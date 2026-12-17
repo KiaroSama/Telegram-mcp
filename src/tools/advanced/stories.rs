@@ -7,6 +7,8 @@ pub async fn call(api: &dyn Telegram, name: &str, args: &Value) -> Option<Result
     if !matches!(
         name,
         "list_peer_stories"
+            | "list_stories"
+            | "get_stories_feed"
             | "get_stories"
             | "react_to_story"
             | "post_story"
@@ -75,6 +77,48 @@ async fn run(api: &dyn Telegram, name: &str, args: &Value) -> Result<Value> {
         copy_optional(args, &mut request, &["caption"]);
         return api.invoke("stories.sendStory", request).await;
     }
+    if name == "list_stories" && args.get("chat_id").is_none_or(Value::is_null) {
+        let mut req = json!({});
+        copy_optional(&mut req, args, &["next", "hidden", "state"]);
+        let limit = a::limit(args, "limit", 50, 100)? as usize;
+        let result = api.invoke("stories.getAllStories", req).await?;
+        let mut records = Vec::new();
+        for peer_group in result["peer_stories"].as_array().into_iter().flatten() {
+            let max = peer_group["max_read_id"].as_i64().unwrap_or(0);
+            let peer_id = &peer_group["peer"];
+            for story in peer_group["stories"].as_array().into_iter().flatten() {
+                if records.len() >= limit {
+                    break;
+                }
+                let mut item = describe(story, max);
+                if !peer_id.is_null() {
+                    item["peer_id"] = peer_id.clone();
+                }
+                records.push(item);
+            }
+        }
+        return Ok(json!({
+            "records": records,
+            "count": result["count"],
+            "has_more": result["has_more"],
+            "state": result["state"],
+            "marked_read": false
+        }));
+    }
+    if name == "get_stories_feed" {
+        let mut req = json!({"hidden": a::boolean(args, "hidden", false)?});
+        copy_optional(&mut req, args, &["next", "state"]);
+        let result = api.invoke("stories.getAllStories", req).await?;
+        return Ok(json!({
+            "feed": result["peer_stories"],
+            "count": result["count"],
+            "has_more": result["has_more"],
+            "state": result["state"],
+            "chats": result["chats"],
+            "users": result["users"],
+            "marked_read": false
+        }));
+    }
     let p = api
         .resolve_peer(
             args.get("chat_id")
@@ -82,8 +126,8 @@ async fn run(api: &dyn Telegram, name: &str, args: &Value) -> Result<Value> {
                 .unwrap_or(&json!("me")),
         )
         .await?;
-    match name{
-        "list_peer_stories"=>{
+    match name {
+        "list_peer_stories" | "list_stories" => {
             let pinned=a::boolean(args,"pinned",false)?;
             let result=if pinned{api.invoke("stories.getPinnedStories",json!({"peer":p,"offset_id":0,"limit":100})).await?}else{api.invoke("stories.getPeerStories",json!({"peer":p})).await?};
             let peer=if pinned{&result}else{&result["stories"]};let max=peer["max_read_id"].as_i64().unwrap_or(0);

@@ -115,8 +115,8 @@ fn gift_result_projection_preserves_opaque_offsets_and_sanitizes_titles() {
 fn all_catalogue_tools_have_native_implementations() {
     let tools = catalogue().unwrap();
     let actual: std::collections::BTreeSet<_> = tools.iter().map(|t| t.name.to_string()).collect();
-    assert_eq!(actual.len(), 401);
-    assert_eq!(actual.len() - crate::tools::secret::TOOL_NAMES.len(), 366);
+    assert_eq!(actual.len(), 406);
+    assert_eq!(actual.len() - crate::tools::secret::TOOL_NAMES.len(), 371);
     assert_eq!(actual.len(), tools.len());
     assert!(actual.contains("send_message"));
     assert!(actual.contains("get_history"));
@@ -135,8 +135,13 @@ fn all_catalogue_tools_have_native_implementations() {
     assert!(ro_names.contains("get_user_saved_music"));
     assert!(ro_names.contains("get_paid_message_requirement"));
     assert!(ro_names.contains("inspect_paid_media"));
+    assert!(ro_names.contains("get_post_comments"));
+    assert!(ro_names.contains("list_stories"));
+    assert!(ro_names.contains("get_stories_feed"));
     assert!(!ro_names.contains("download_user_saved_music"));
     assert!(!ro_names.contains("buy_paid_media"));
+    assert!(!ro_names.contains("send_scheduled_messages_now"));
+    assert!(!ro_names.contains("set_chat_username"));
     // The same catalogue serves cloud and secret chats.
     for secret_tool in [
         "create_secret_chat",

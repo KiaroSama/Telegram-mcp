@@ -19,8 +19,8 @@
 [![M8ven Score](https://m8ven.ai/badge/mcp/kiarosama/numera-telegram-mcp)](https://m8ven.ai/mcp/kiarosama/numera-telegram-mcp)
 [![M8ven Agent Verified](https://m8ven.ai/api/agent-verify/badge?score=75)](https://m8ven.ai/verified/verify?id=6bf8a0d29e8c8bae)<br>
 [![M8ven Verified](https://m8ven.ai/badge/mcp/kiarosama/numera-telegram-mcp?variant=verified)](https://m8ven.ai/mcp/kiarosama/numera-telegram-mcp)
-[![grammers 0.12 on Telegram layer 234](https://img.shields.io/badge/grammers-0.12%20%7C%20layer%20234-15803d?style=flat-square)](docs/MIGRATION.md)
-[![401 native MCP tools](https://img.shields.io/badge/tools-401%20native-7c3aed?style=flat-square)](docs/api-coverage.md)
+[![grammers 0.12 on Telegram layer 237](https://img.shields.io/badge/grammers-0.12%20%7C%20layer%20237-15803d?style=flat-square)](docs/MIGRATION.md)
+[![406 native MCP tools](https://img.shields.io/badge/tools-406%20native-7c3aed?style=flat-square)](docs/api-coverage.md)
 [![Support donations](https://img.shields.io/badge/Support-donations-d04a9a?style=flat-square)](#donate)
 
 </div>
@@ -29,7 +29,7 @@ Numera Telegram mcp reads and searches chats, sends messages, handles media, and
 
 ## Releases and tags
 
-The tag badge follows [GitHub tags](https://github.com/KiaroSama/Numera-Telegram-mcp/tags), and [GitHub Releases](https://github.com/KiaroSama/Numera-Telegram-mcp/releases) publishes signed platform archives with checksums, signatures, and build provenance ([verification steps](docs/INSTALL.md#build-or-obtain-a-native-artifact)). Release `3.8.0` updates secret chats to [Grammers Secret Chat v0.8.2](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.2) and adds categorized update-stream warnings, profile saved music detection and download, paid Stars message checks, and Stars paid media inspection and purchase.
+The tag badge follows [GitHub tags](https://github.com/KiaroSama/Numera-Telegram-mcp/tags), and [GitHub Releases](https://github.com/KiaroSama/Numera-Telegram-mcp/releases) publishes signed platform archives with checksums, signatures, and build provenance ([verification steps](docs/INSTALL.md#build-or-obtain-a-native-artifact)). Release `3.9.0` upgrades Telegram Layer 237 (`Grammers Secret Chat v0.8.3` with pristine `DurableIngress` bootstrap recovery), adds cross-platform native `supervise` and thin `.ps1`/`.sh` shims, folder/blocklist access policies (`TELEGRAM_ALLOWED_FOLDERS`, `TELEGRAM_BLOCKED_CHAT_IDS`), stories feed, post comments, chat username updates, extended recurring schedules, and 1-on-1 send-when-online (`0x7FFFFFFE`).
 
 ## Install
 
@@ -48,16 +48,21 @@ Numera-Telegram-mcp --config .env accounts --json
 
 Enter login codes and two-factor passwords at the terminal prompt. Keep the `.env` and native session files private. If you already use a Python installation, read the [migration notes](docs/MIGRATION.md) before replacing it. The native importer validates supported legacy sessions without changing their source files and refuses conflicting or active authorization.
 
-### Windows launchers
+### Platform launchers (Windows and Linux)
 
-Run these with PowerShell 7 from the extracted Windows archive or a checkout with the signed executable in `bin/`. If the binary is stored elsewhere, set `NUMERA_TELEGRAM_MCP_BINARY` to its full path.
+Run these thin shims from an extracted release archive or checkout with the signed executable in `bin/`. Set `NUMERA_TELEGRAM_MCP_BINARY` to use a binary stored elsewhere.
 
 ```powershell
 pwsh -NoProfile -File .\start-mcp.ps1
 pwsh -NoProfile -File .\Manage-Accounts.ps1
 ```
 
-`start-mcp.ps1` launches the compiled server. `Manage-Accounts.ps1` uses the native CLI to manage accounts.
+```bash
+./start-mcp.sh
+./manage-accounts.sh
+```
+
+`start-mcp.ps1` and `start-mcp.sh` invoke `Numera-Telegram-mcp supervise` (handling private log rotation and checkout-scoped takeover natively); `Manage-Accounts.ps1` and `manage-accounts.sh` invoke `Numera-Telegram-mcp manage`.
 
 ## Connect an MCP client
 
@@ -111,11 +116,11 @@ Point HTTP clients at `http://127.0.0.1:8765/mcp` and set the bearer token in th
 
 Run `Numera-Telegram-mcp state-path` to locate the private state directory. Direct server launches write `mcp.log` there, and the logger rotates it to `mcp.log.1` when it reaches its size limit. `NUMERA_TELEGRAM_MCP_LOG_FILE=off` sends diagnostics to stderr. The server reserves stdout for MCP traffic.
 
-On Windows, the launchers write `logs/start-mcp_YYYY-MM-DD_HH-mm-ss_UTC.log` and `logs/Manage-Accounts_YYYY-MM-DD_HH-mm-ss_UTC.log` inside the private state directory. They use UTC timestamps and add a suffix if a name is taken. Each launcher keeps ten logs; `start-mcp.ps1` also keeps ten rotated parts. Runtime diagnostics exclude raw tool arguments, Telegram message text, authorization keys and login codes. Review excerpts before sharing them. See [service operation](docs/service-supervision.md#logs-and-recovery-limits) for logging and recovery limits.
+The native `supervise` and `manage` subcommands (used by the `.ps1` / `.sh` launchers) write `logs/start-mcp_YYYY-MM-DD_HH-mm-ss_UTC.log` and `logs/Manage-Accounts_YYYY-MM-DD_HH-mm-ss_UTC.log` inside the private state directory. They use UTC timestamps and add a suffix if a name is taken. Each launcher keeps ten logs; `supervise` also keeps ten rotated parts. Runtime diagnostics exclude raw tool arguments, Telegram message text, authorization keys and login codes. Review excerpts before sharing them. See [service operation](docs/service-supervision.md#logs-and-recovery-limits) for logging and recovery limits.
 
 ## Tools and access
 
-The server has 401 native tools: 366 cloud tools, including profile saved music (`get_user_saved_music`, `download_user_saved_music`), Stars paid messages and paid media (`get_paid_message_requirement`, `inspect_paid_media`, `buy_paid_media`), `list_peer_gifts`, and standalone `transcribe_audio`, plus 35 secret-chat tools. See the [command catalogue](docs/COMMANDS.md) and [API coverage](docs/api-coverage.md). Use [exposure filters](docs/exposed-tools-groups.md) to choose which tools a client can call. Telegram permissions, Premium requirements and server limits still apply.
+The server has 406 native tools: 371 cloud tools, including stories feed (`list_stories`, `get_stories_feed`), post comments (`get_post_comments`), extended recurring & send-when-online scheduling, folder/blocklist access filters (`TELEGRAM_ALLOWED_FOLDERS`, `TELEGRAM_BLOCKED_CHAT_IDS`), profile saved music (`get_user_saved_music`, `download_user_saved_music`), Stars paid messages and paid media (`get_paid_message_requirement`, `inspect_paid_media`, `buy_paid_media`), `list_peer_gifts`, and standalone `transcribe_audio`, plus 35 secret-chat tools. See the [command catalogue](docs/COMMANDS.md) and [API coverage](docs/api-coverage.md). Use [exposure filters](docs/exposed-tools-groups.md) to choose which tools a client can call. Telegram permissions, Premium requirements and server limits still apply.
 
 `view_video` returns sampled frames with an optional local Whisper transcript. The stdio bridge reconnects after owner restart or session expiry. If the owner may have executed a mutation but its reply was lost, inspect the result before retrying.
 
@@ -145,7 +150,7 @@ On first open of an account with a supported legacy secret-chat store, the serve
 
 ## Numera Telegram Operator plugin
 
-This checkout contains the `numera-telegram-operator` 3.8.0 plugin. It keeps the same six workflow skills and declarative client routes; see the installation guide for the available routes and their verification limits. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
+This checkout contains the `numera-telegram-operator` 3.9.0 plugin. It keeps the same six workflow skills and declarative client routes; see the installation guide for the available routes and their verification limits. The skills cover chat migration, backup and restore, access audits, bot and Mini App reconstruction, full bot cloning with parity checks, and reproducing message formatting and custom emoji. The plugin bundles no MCP server configuration. [Configure the MCP server separately](#connect-an-mcp-client) and authorize the account. For plugin setup, see [installation](docs/operator-plugin.md).
 
 ## Docker
 

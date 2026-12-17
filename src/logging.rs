@@ -131,7 +131,7 @@ pub fn initialize() -> Result<()> {
         tracing_subscriber::fmt()
             .with_ansi(false)
             .with_env_filter(
-                "off,numera_telegram_mcp=info,Numera_Telegram_mcp=info,operator_plugin=info",
+                "off,numera_telegram_mcp=info,Numera_Telegram_mcp=info,operator_plugin=info,grammers_secret_chat::ingress=warn",
             )
             .with_writer(std::io::stderr)
             .try_init()
@@ -178,7 +178,7 @@ pub fn initialize() -> Result<()> {
     tracing_subscriber::fmt()
         .with_ansi(false)
         .with_env_filter(
-            "off,numera_telegram_mcp=info,Numera_Telegram_mcp=info,operator_plugin=info",
+            "off,numera_telegram_mcp=info,Numera_Telegram_mcp=info,operator_plugin=info,grammers_secret_chat::ingress=warn",
         )
         .with_writer(writer)
         .try_init()

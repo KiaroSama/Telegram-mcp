@@ -172,6 +172,8 @@ impl Native {
         let route = crate::proxy::route(Arc::clone(&state), snapshot, policy_label).await?;
         if !staged {
             startup::ensure_self_peer(&session, api_id, &route, &identity).await?;
+            startup::ensure_updates_state(&state, label, &session, api_id, &route, &identity)
+                .await?;
         }
         crate::session::check_deferred_custody_with_config(&state, &leased_label, snapshot)
             .map_err(crate::secret::custody_startup_error)?;

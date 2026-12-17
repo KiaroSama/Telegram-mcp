@@ -1,5 +1,6 @@
 //! Native Windows process discovery. Only a checkout launcher or its serve process can seed a stop.
 use super::StoppedService;
+use crate::supervisor::process::{config_argument, service_args};
 use anyhow::{Context, Result, bail, ensure};
 use std::{
     collections::{HashMap, HashSet},
@@ -242,73 +243,6 @@ fn image(process: &OwnedHandle) -> Option<PathBuf> {
     )))
 }
 
-/// Compare two filesystem paths by exact OS canonical identity, failing closed
-/// on any canonicalization error so deleted or inaccessible paths never match
-/// another checkout.
-fn same_path(left: &Path, right: &Path) -> bool {
-    matches!(
-        (std::fs::canonicalize(left), std::fs::canonicalize(right)),
-        (Ok(a), Ok(b)) if a == b
-    )
-}
-
-fn launcher_args<'a>(root: &Path, mut args: &'a [OsString]) -> Option<&'a [OsString]> {
-    while let Some((option, rest)) = args.split_first() {
-        match option.to_str()?.to_ascii_lowercase().as_str() {
-            "-file" | "-f" | "-fi" | "-fil" => {
-                let (script, forwarded) = rest.split_first()?;
-                return same_path(Path::new(script), &root.join("start-mcp.ps1"))
-                    .then_some(forwarded);
-            }
-            "-nologo" | "-nol" | "-noprofile" | "-nop" | "-noninteractive" | "-noni"
-            | "-noexit" | "-noe" | "-interactive" | "-i" | "-sta" | "-mta" => args = rest,
-            "-executionpolicy" | "-ep" | "-ex" | "-windowstyle" | "-w" | "-workingdirectory"
-            | "-wd" | "-inputformat" | "-inp" | "-if" | "-outputformat" | "-o" | "-of" => {
-                args = rest.get(1..)?;
-            }
-            // A positional script, command, or unrecognized option ends the ownership scan.
-            _ => return None,
-        }
-    }
-    None
-}
-
-fn config_argument(args: &[OsString]) -> Option<PathBuf> {
-    for (index, arg) in args.iter().enumerate() {
-        if arg == "--" {
-            break;
-        }
-        if arg == "--config" {
-            return args.get(index + 1).map(PathBuf::from);
-        }
-        if let Some(value) = arg.to_str().and_then(|arg| arg.strip_prefix("--config=")) {
-            return Some(PathBuf::from(value));
-        }
-    }
-    None
-}
-
-fn service_args<'a>(root: &Path, image: &Path, args: &'a [OsString]) -> Option<&'a [OsString]> {
-    let name = image.file_name()?.to_str()?.to_ascii_lowercase();
-    let args = args.get(1..)?;
-    match name.as_str() {
-        "pwsh.exe" | "powershell.exe" => launcher_args(root, args),
-        "numera-telegram-mcp.exe" | "numera-telegram-mcp" => {
-            let command = match args.first()? {
-                arg if arg == "--config" => args.get(2),
-                arg if arg.as_encoded_bytes().starts_with(b"--config=") => args.get(1),
-                arg => Some(arg),
-            };
-            (command.is_some_and(|argument| argument == "serve")
-                && ["", "bin", "target/release", "target/debug"]
-                    .into_iter()
-                    .any(|dir| same_path(&root.join(dir).join(&name), image)))
-            .then_some(args)
-        }
-        _ => None,
-    }
-}
-
 struct OwnedProcess {
     handle: OwnedHandle,
     start: u64,
@@ -411,11 +345,11 @@ fn owned_processes(root: &Path, terminate: bool) -> Result<Vec<OwnedProcess>> {
     Ok(selected)
 }
 
-pub(in crate::account_manager::interactive) fn running(root: &Path) -> Result<bool> {
+pub(crate) fn running(root: &Path) -> Result<bool> {
     Ok(!owned_processes(root, false)?.is_empty())
 }
 
-pub(in crate::account_manager::interactive) fn stop(root: &Path) -> Result<Option<StoppedService>> {
+pub(crate) fn stop(root: &Path) -> Result<Option<StoppedService>> {
     let deadline = Instant::now() + Duration::from_secs(15);
     let mut stopped_any = false;
     let mut recorded_config = None;
@@ -469,28 +403,23 @@ pub(in crate::account_manager::interactive) fn stop(root: &Path) -> Result<Optio
     }))
 }
 
-pub(in crate::account_manager::interactive) fn start(
-    root: &Path,
-    env_file: &Path,
-    loaded_env: &[String],
-) -> Result<u32> {
-    let mut command = Command::new("pwsh.exe");
+pub(crate) fn start(root: &Path, env_file: &Path, loaded_env: &[String]) -> Result<u32> {
+    let exe = std::env::current_exe().context("Cannot locate current executable")?;
+    let mut command = Command::new(&exe);
     for name in loaded_env {
         command.env_remove(name);
     }
-    // Force HTTP as before, but let the native server resolve the selected file's address.
+    // Force HTTP as before, letting the native supervisor resolve logging and configuration.
     let child = command
-        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-File"])
-        .arg(root.join("start-mcp.ps1"))
+        .arg("supervise")
         .arg("--config")
         .arg(env_file)
         .current_dir(root)
         .env("MCP_TRANSPORT", "http")
-        .env("NUMERA_TELEGRAM_MCP_BINARY", std::env::current_exe()?)
         .creation_flags(CREATE_NEW_CONSOLE)
         .show_window(0)
         .spawn()
-        .context("Could not start the PowerShell 7 launcher")?;
+        .context("Could not start the native supervisor")?;
     Ok(child.id())
 }
 
@@ -551,6 +480,10 @@ mod tests {
         ));
         assert_eq!(
             inspect(&native, &["Numera-Telegram-mcp", "serve"]),
+            Some(None)
+        );
+        assert_eq!(
+            inspect(&native, &["Numera-Telegram-mcp", "supervise"]),
             Some(None)
         );
         assert_eq!(

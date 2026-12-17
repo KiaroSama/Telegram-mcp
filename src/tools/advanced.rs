@@ -86,6 +86,8 @@ pub const TOOL_NAMES: &[&str] = &[
     "reply_to_part",
     "get_part_link",
     "list_peer_stories",
+    "list_stories",
+    "get_stories_feed",
     "get_stories",
     "react_to_story",
     "post_story",

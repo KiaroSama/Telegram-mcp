@@ -408,6 +408,8 @@ pub fn unix_time() -> i64 {
         .unwrap_or_default()
         .as_secs() as i64
 }
+pub const SCHEDULE_WHEN_ONLINE: i64 = 0x7FFF_FFFE;
+
 pub fn schedule(a: &Value, key: &str) -> Result<Option<i64>> {
     let Some(value) = a.get(key).filter(|v| !v.is_null()) else {
         return Ok(None);
@@ -435,20 +437,112 @@ pub fn schedule(a: &Value, key: &str) -> Result<Option<i64>> {
     );
     Ok(Some(seconds))
 }
+
+pub fn schedule_or_when_online(a: &Value, key: &str) -> Result<(Option<i64>, bool)> {
+    let flag = crate::args::boolean(a, "when_online", false)?;
+    let keyword = a
+        .get(key)
+        .and_then(Value::as_str)
+        .map(|s| s.trim().to_ascii_lowercase())
+        .is_some_and(|s| matches!(s.as_str(), "when_online" | "online"));
+    if flag || keyword {
+        if let Some(raw) = a.get(key).filter(|v| !v.is_null()) {
+            let is_kw = raw
+                .as_str()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .is_some_and(|s| matches!(s.as_str(), "when_online" | "online"));
+            ensure!(
+                is_kw,
+                "when_online cannot be combined with a scheduled timestamp"
+            );
+        }
+        return Ok((Some(SCHEDULE_WHEN_ONLINE), true));
+    }
+    Ok((schedule(a, key)?, false))
+}
+
+pub fn validate_when_online(peer: &Value, when_online: bool, repeat: Option<i64>) -> Result<()> {
+    if !when_online {
+        return Ok(());
+    }
+    ensure!(
+        repeat.is_none(),
+        "when_online cannot be combined with repeat"
+    );
+    ensure!(
+        peer["_"] == "inputPeerUser",
+        "when_online is supported only in 1-on-1 private user chats (not groups, channels, or Saved Messages)"
+    );
+    Ok(())
+}
+
+pub fn format_schedule_error(error: anyhow::Error) -> anyhow::Error {
+    let text = error.to_string();
+    if text.contains("SCHEDULE_STATUS_PRIVATE") {
+        return anyhow!(
+            "Cannot schedule message for when recipient is online: their privacy settings hide their online status (SCHEDULE_STATUS_PRIVATE). Try sending directly or scheduling at a specific timestamp."
+        );
+    }
+    error
+}
+
+pub fn repeat_label(period: Option<i64>) -> Option<&'static str> {
+    match period? {
+        86_400 => Some("daily"),
+        604_800 => Some("weekly"),
+        1_209_600 => Some("biweekly"),
+        2_592_000 => Some("monthly"),
+        7_862_400 => Some("every_3_months"),
+        15_724_800 => Some("every_6_months"),
+        31_536_000 => Some("yearly"),
+        _ => None,
+    }
+}
+
 pub fn repeat(a: &Value) -> Result<Option<i64>> {
     match a
         .get("repeat")
         .filter(|v| !v.is_null())
         .and_then(Value::as_str)
         .unwrap_or("")
+        .trim()
         .to_ascii_lowercase()
         .as_str()
     {
-        "" | "none" | "off" => Ok(None),
-        "daily" => Ok(Some(86400)),
-        "weekly" => Ok(Some(604800)),
-        _ => bail!("repeat must be daily, weekly, off, or omitted"),
+        "" | "none" | "off" | "never" => Ok(None),
+        "daily" => Ok(Some(86_400)),
+        "weekly" => Ok(Some(604_800)),
+        "biweekly" | "every_2_weeks" => Ok(Some(1_209_600)),
+        "monthly" => Ok(Some(2_592_000)),
+        "every_3_months" | "quarterly" => Ok(Some(7_862_400)),
+        "every_6_months" | "semiannually" => Ok(Some(15_724_800)),
+        "yearly" | "annually" => Ok(Some(31_536_000)),
+        _ => bail!(
+            "repeat must be daily, weekly, biweekly (every_2_weeks), monthly, every_3_months (quarterly), every_6_months (semiannually), yearly (annually), never, off, or omitted"
+        ),
     }
+}
+
+pub fn annotate_scheduled_history(mut value: Value) -> Value {
+    if let Some(messages) = value.get_mut("messages").and_then(Value::as_array_mut) {
+        for message in messages {
+            let mode = if message.get("date").and_then(Value::as_i64) == Some(SCHEDULE_WHEN_ONLINE)
+            {
+                "when_online"
+            } else {
+                "scheduled"
+            };
+            message["schedule_mode"] = json!(mode);
+            if let Some(label) = repeat_label(
+                message
+                    .get("schedule_repeat_period")
+                    .and_then(Value::as_i64),
+            ) {
+                message["repeat_label"] = json!(label);
+            }
+        }
+    }
+    value
 }
 pub fn media_filter(a: &Value) -> Result<Value> {
     let kind = match a["media_type"].as_str().unwrap_or("") {

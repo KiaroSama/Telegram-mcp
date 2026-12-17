@@ -424,18 +424,24 @@ pub async fn run_with_state(
                     .unwrap_or(Some(value))
             })
             .and_then(Value::as_str);
-        let kind = match name {
-            "send_voice" => "voice_note".to_owned(),
-            "send_sticker" => "sticker".to_owned(),
-            "send_disappearing_media" if args::boolean(a, "as_voice", false)? => {
-                "voice_note".to_owned()
+        let force_document = matches!(name, "edit_message_media" | "send_file")
+            && args::boolean(a, "force_document", false)?;
+        let kind = if force_document {
+            "document".to_owned()
+        } else {
+            match name {
+                "send_voice" => "voice_note".to_owned(),
+                "send_sticker" => "sticker".to_owned(),
+                "send_disappearing_media" if args::boolean(a, "as_voice", false)? => {
+                    "voice_note".to_owned()
+                }
+                "send_disappearing_media" if args::boolean(a, "as_video_note", false)? => {
+                    "video_note".to_owned()
+                }
+                _ => explicit
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| infer_kind(&path)),
             }
-            "send_disappearing_media" if args::boolean(a, "as_video_note", false)? => {
-                "video_note".to_owned()
-            }
-            _ => explicit
-                .map(str::to_owned)
-                .unwrap_or_else(|| infer_kind(&path)),
         };
         validate_kind(&path, &kind, if index == 0 { &caption } else { "" })?;
         if album {
@@ -551,6 +557,15 @@ pub async fn run_with_state(
     }
     if matches!(name, "send_file" | "send_album") {
         crate::tools::messaging::paid::apply_allow_paid_stars(&mut req, a)?;
+        let (when, when_online) = schedule_or_when_online(a, "when")?;
+        let repeat_period = repeat(a)?;
+        validate_when_online(&p, when_online, repeat_period)?;
+        if let Some(when) = when {
+            req["schedule_date"] = json!(when);
+        }
+        if let Some(repeat_period) = repeat_period {
+            req["schedule_repeat_period"] = json!(repeat_period);
+        }
     }
     let group = |kind: &str| match kind {
         "photo" | "video" => Some(0),
@@ -598,7 +613,9 @@ pub async fn run_with_state(
         match outcome {
             Ok(value) => completed.push(value),
             Err(error) if completed.is_empty() => {
-                return Err(crate::tools::messaging::paid::format_paid_send_error(error));
+                return Err(format_schedule_error(
+                    crate::tools::messaging::paid::format_paid_send_error(error),
+                ));
             }
             Err(_) => {
                 return Ok(

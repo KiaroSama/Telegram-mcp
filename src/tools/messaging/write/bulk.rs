@@ -175,10 +175,11 @@ pub(super) async fn forward(api: &dyn Telegram, name: &str, a: &Value) -> Result
         !drop_captions || drop_author,
         "drop_captions requires drop_author=true or copy_message"
     );
-    let when = schedule(a, "when")?;
+    let (when, when_online) = schedule_or_when_online(a, "when")?;
     let repeat = repeat(a)?;
     let source = args::peer(api, a, "from_chat_id").await?;
     let destination = args::peer(api, a, "to_chat_id").await?;
+    validate_when_online(&destination, when_online, repeat)?;
     if !bulk && !a["message_id"].is_array() && args::boolean(a, "expand_album", true)? {
         let original = fetch(api, &source, message_ids[0]).await?;
         if original.get("grouped_id").is_some_and(|v| !v.is_null()) {
@@ -221,7 +222,8 @@ pub(super) async fn forward(api: &dyn Telegram, name: &str, a: &Value) -> Result
             .invoke("messages.forwardMessages", req)
             .await
             .map(super::sent_ids)
-            .map_err(crate::tools::messaging::paid::format_paid_send_error);
+            .map_err(crate::tools::messaging::paid::format_paid_send_error)
+            .map_err(format_schedule_error);
     }
     let batches = forward_batches(api, &source, message_ids).await?;
     let mut progress = Progress::default();

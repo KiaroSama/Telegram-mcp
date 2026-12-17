@@ -45,11 +45,9 @@ A mutation timeout has an unknown outcome: inspect the relevant Telegram state b
 retrying. Do not replay writes simply because a service process restarted or an HTTP
 connection closed.
 
-## Windows and containers
+## Cross-platform supervisor and launchers
 
-`start-mcp.ps1` and `Manage-Accounts.ps1` remain supported PowerShell entry points and
-invoke the native Rust binary. The account-manager helpers use native account/health
-commands. Their tests run separately on Windows. They do not install Python or uv.
+Use `Numera-Telegram-mcp supervise` (or the thin launchers `start-mcp.ps1` / `start-mcp.sh`) and `Numera-Telegram-mcp manage` (`Manage-Accounts.ps1` / `manage-accounts.sh`) on Windows and Linux. Both `.ps1` and `.sh` scripts are thin shims forwarding directly to the compiled native Rust binary, which handles private log retention (`logs/start-mcp_*.log`), owner-only ACL/`0600` permissions, and interactive checkout-scoped takeover natively on both platforms.
 
 Docker Compose starts the native HTTPS service with an explicitly configured token,
 publishes the host port only on loopback and persists account state in a named volume.
