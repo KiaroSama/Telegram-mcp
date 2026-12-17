@@ -44,24 +44,29 @@ pub fn prepare(
         options.log_to_file,
         &launcher_log_env,
     );
-    let state_dir = acl::resolve_state_dir(None)?;
+    let takeover_allowed = !options.no_takeover
+        && helpers::is_opened_by_person(raw_args, std::io::stdin().is_terminal());
+    let need_log_file = disabled_reason.is_none() && existing_log_file.is_none();
+    let state_dir = if need_log_file || takeover_allowed {
+        Some(acl::resolve_state_dir(None)?)
+    } else {
+        None
+    };
     let log_env_value = if disabled_reason.is_some() {
         Some("off".to_owned())
-    } else if existing_log_file.is_none() {
-        let log_path = lock::prepare_log_file(&state_dir.join("logs"))?;
+    } else if let Some(dir) = state_dir.as_deref().filter(|_| need_log_file) {
+        let log_path = lock::prepare_log_file(&dir.join("logs"))?;
         Some(log_path.to_string_lossy().into_owned())
     } else {
         None
     };
 
-    let takeover_allowed = !options.no_takeover
-        && helpers::is_opened_by_person(raw_args, std::io::stdin().is_terminal());
     let checkout_root = resolve_checkout_root(cwd);
 
     Ok(PreparedSupervision {
         log_env_value,
         checkout_root: takeover_allowed.then_some(checkout_root).flatten(),
-        takeover_state_dir: takeover_allowed.then_some(state_dir),
+        takeover_state_dir: takeover_allowed.then_some(state_dir).flatten(),
     })
 }
 

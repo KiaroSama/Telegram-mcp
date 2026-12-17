@@ -2163,7 +2163,7 @@ dependencies = [
 
 [[package]]
 name = "numera-telegram-mcp"
-version = "3.9.0"
+version = "3.9.1"
 dependencies = [
  "aes",
  "aes-gcm",

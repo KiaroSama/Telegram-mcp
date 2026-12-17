@@ -86,7 +86,7 @@ claim those checks ran.
 
 ## Upstream sync
 
-### Upstream sync (2026-12-17, v3.9.0)
+### Upstream sync (2026-12-17, v3.9.1)
 
 - Advance [Lonami/grammers `24326e69044e`](https://codeberg.org/Lonami/grammers/commit/24326e69044e08bd66e6eb3175f65903be6d1a10) to Layer 237 and [Grammers Secret Chat v0.8.3](https://github.com/KiaroSama/Grammers-Secret-Chat/releases/tag/v0.8.3) to allow initial `GetState` on pristine zero checkpoints (`date == 0`), avoid `channelDifferenceTooLong` panics, and log `DurableIngress` refusal stages.
 - Adopt `chigwell/telegram-mcp` `#629`, `#631`, `#632`, `#633`, `#634`, `#635`, `#636`, and `#641`: `page`/`page_size >= 1`, `TELEGRAM_ALLOWED_FOLDERS` live refresh + `TELEGRAM_BLOCKED_CHAT_IDS`, filtered `export_contacts`, `send_scheduled_messages_now`, `edit_message_media` `force_document`, `list_stories`/`get_stories_feed`, `set_chat_username`, `get_post_comments`, and `set_discussion_group` unlinking, plus extended recurring schedules and 1-on-1 send-when-online (`0x7FFFFFFE`).

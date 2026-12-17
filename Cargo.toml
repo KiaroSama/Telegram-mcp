@@ -1,6 +1,6 @@
 [package]
 name = "numera-telegram-mcp"
-version = "3.9.0"
+version = "3.9.1"
 edition = "2024"
 rust-version = "1.100.1"
 description = "Native Rust Numera Telegram mcp server powered by grammers"
