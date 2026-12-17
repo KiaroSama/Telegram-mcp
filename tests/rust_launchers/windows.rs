@@ -107,7 +107,7 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
         ),
         (
             "start-mcp.ps1",
-            "Usage: Numera-Telegram-mcp.exe serve",
+            "Usage: Numera-Telegram-mcp.exe supervise",
             &["-NoLogToFile"][..],
         ),
     ] {

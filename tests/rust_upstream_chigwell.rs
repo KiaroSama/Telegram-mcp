@@ -328,7 +328,6 @@ async fn chigwell_tools_repeat_periods_and_when_online_constraints() {
     assert!(
         tools::call(&api_empty, "get_messages", &json!({"chat_id":"7","page":0}))
             .await
-            .unwrap()
             .is_err()
     );
     assert!(
@@ -338,7 +337,6 @@ async fn chigwell_tools_repeat_periods_and_when_online_constraints() {
             &json!({"chat_id":"7","page_size":0})
         )
         .await
-        .unwrap()
         .is_err()
     );
 
@@ -363,13 +361,9 @@ async fn chigwell_tools_repeat_periods_and_when_online_constraints() {
         &json!({"chat_id":"7","message_ids":[11,12]}),
     )
     .await
-    .unwrap()
     .unwrap();
     assert_eq!(now_res["_"], "updates");
-    let stories_res = tools::call(&api, "list_stories", &json!({}))
-        .await
-        .unwrap()
-        .unwrap();
+    let stories_res = tools::call(&api, "list_stories", &json!({})).await.unwrap();
     assert_eq!(stories_res["records"].as_array().unwrap().len(), 1);
     let comments_res = tools::call(
         &api,
@@ -377,7 +371,6 @@ async fn chigwell_tools_repeat_periods_and_when_online_constraints() {
         &json!({"chat_id":"7","message_id":42}),
     )
     .await
-    .unwrap()
     .unwrap();
     assert_eq!(comments_res["post_id"], 42);
     assert_eq!(comments_res["count"], 1);
