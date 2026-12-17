@@ -1104,7 +1104,7 @@ dependencies = [
 [[package]]
 name = "grammers-client"
 version = "0.12.0"
-source = "git+https://github.com/KiaroSama/Grammers-Secret-Chat.git?rev=aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c#aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c"
+source = "git+https://github.com/KiaroSama/Grammers-Secret-Chat.git?rev=5865e0705229872d3792cbfb8d14f86ee9749cf8#5865e0705229872d3792cbfb8d14f86ee9749cf8"
 dependencies = [
  "futures-util",
  "grammers-crypto",
@@ -1157,7 +1157,7 @@ dependencies = [
 [[package]]
 name = "grammers-mtsender"
 version = "0.12.0"
-source = "git+https://github.com/KiaroSama/Grammers-Secret-Chat.git?rev=aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c#aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c"
+source = "git+https://github.com/KiaroSama/Grammers-Secret-Chat.git?rev=5865e0705229872d3792cbfb8d14f86ee9749cf8#5865e0705229872d3792cbfb8d14f86ee9749cf8"
 dependencies = [
  "bytes",
  "grammers-mtproto",
@@ -1174,8 +1174,8 @@ dependencies = [
 
 [[package]]
 name = "grammers-secret-chat"
-version = "0.8.3"
-source = "git+https://github.com/KiaroSama/Grammers-Secret-Chat.git?rev=aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c#aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c"
+version = "0.8.4"
+source = "git+https://github.com/KiaroSama/Grammers-Secret-Chat.git?rev=5865e0705229872d3792cbfb8d14f86ee9749cf8#5865e0705229872d3792cbfb8d14f86ee9749cf8"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -1213,7 +1213,7 @@ dependencies = [
 [[package]]
 name = "grammers-session"
 version = "0.12.0"
-source = "git+https://github.com/KiaroSama/Grammers-Secret-Chat.git?rev=aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c#aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c"
+source = "git+https://github.com/KiaroSama/Grammers-Secret-Chat.git?rev=5865e0705229872d3792cbfb8d14f86ee9749cf8#5865e0705229872d3792cbfb8d14f86ee9749cf8"
 dependencies = [
  "grammers-tl-types",
  "tracing",
@@ -2163,7 +2163,7 @@ dependencies = [
 
 [[package]]
 name = "numera-telegram-mcp"
-version = "3.9.1"
+version = "3.9.2"
 dependencies = [
  "aes",
  "aes-gcm",

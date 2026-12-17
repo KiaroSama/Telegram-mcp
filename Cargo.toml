@@ -1,6 +1,6 @@
 [package]
 name = "numera-telegram-mcp"
-version = "3.9.1"
+version = "3.9.2"
 edition = "2024"
 rust-version = "1.100.1"
 description = "Native Rust Numera Telegram mcp server powered by grammers"
@@ -34,12 +34,12 @@ clap = { version = "4", features = ["derive", "env"] }
 fs2 = "0.4"
 flate2 = "1"
 futures-util = "0.3"
-grammers-client = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c", features = ["markdown", "html", "proxy"] }
-grammers-mtsender = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c", features = ["proxy"] }
+grammers-client = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "5865e0705229872d3792cbfb8d14f86ee9749cf8", features = ["markdown", "html", "proxy"] }
+grammers-mtsender = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "5865e0705229872d3792cbfb8d14f86ee9749cf8", features = ["proxy"] }
 grammers-mtproto = { git = "https://codeberg.org/Lonami/grammers.git", rev = "24326e69044e08bd66e6eb3175f65903be6d1a10" }
-grammers-session = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c", default-features = false }
+grammers-session = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "5865e0705229872d3792cbfb8d14f86ee9749cf8", default-features = false }
 grammers-tl-types = { git = "https://codeberg.org/Lonami/grammers.git", rev = "24326e69044e08bd66e6eb3175f65903be6d1a10" }
-grammers-secret-chat = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "aa99a0d18815f2cf4b1e94d0b9410fda9afd0a8c", default-features = false }
+grammers-secret-chat = { git = "https://github.com/KiaroSama/Grammers-Secret-Chat.git", rev = "5865e0705229872d3792cbfb8d14f86ee9749cf8", default-features = false }
 sha1 = "0.11"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 hmac = "0.13"

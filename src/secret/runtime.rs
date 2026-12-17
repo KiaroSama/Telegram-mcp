@@ -166,7 +166,8 @@ impl SecretRuntime {
             custody_label,
             &snapshot.settings,
         )?);
-        let limits = IngressLimits::new(4096, MAX_BYTES, 30.0 * 86400.0)?;
+        let mut limits = IngressLimits::new(4096, MAX_BYTES, 30.0 * 86400.0)?;
+        limits.batch_bytes = 4 * 1024 * 1024;
         let ingress = DurableIngress::new(store, limits)?;
         let baseline = if ingress.checkpoint().is_ok() {
             None
