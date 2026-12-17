@@ -44,7 +44,7 @@ fn custody_upgrade_status_contains_only_redacted_contract_fields() {
         assert_eq!(
             upgrade.json(),
             json!({
-                "backend_crate":"grammers-secret-chat", "backend_version":"0.8.1",
+                "backend_crate":"grammers-secret-chat", "backend_version":grammers_secret_chat::VERSION,
                 "state":state, "snapshot":snapshot, "reason":reason,
             })
         );

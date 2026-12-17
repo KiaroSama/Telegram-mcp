@@ -408,8 +408,8 @@ async fn read_batch(
         };
         if should_retire_connection(&error) || session.check_health().is_err() {
             match &error {
-                InvocationError::Dropped(detail) => tracing::warn!(
-                    reason = ?detail,
+                InvocationError::Dropped(_) => tracing::warn!(
+                    operation = "update_stream_dropped",
                     "Telegram update stream stopped after sender pool or ingress refusal; account connection is retired"
                 ),
                 InvocationError::Authentication(_) => tracing::warn!(
