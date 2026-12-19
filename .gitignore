@@ -19,10 +19,26 @@
 **/.ignoreme
 
 # Rust (Cargo.lock is intentionally tracked).
+/target/
+**/target/
+/bin/
+/debug/
+**/*.rs.bk
+*.pdb
+**/mutants.out*/
+rustc-ice-*.txt
 /.cargo/
 **/.cargo/
-/target/
-/bin/
+/vendor/
+*.profraw
+*.profdata
+lcov.info
+tarpaulin-report.*
+cobertura.xml
+flamegraph.svg
+perf.data
+perf.data.old
+/criterion/
 
 # Build products and measured CI evidence.
 /dist/
@@ -30,8 +46,7 @@
 /cases/
 /case-records/
 /coverage-records/
-*.profraw
-*.profdata
+/coverage-badge/
 *.info
 /junit*.xml
 /coverage*.json

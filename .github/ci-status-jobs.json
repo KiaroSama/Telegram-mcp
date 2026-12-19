@@ -14,7 +14,8 @@
     "Locked dependency advisory policy",
     "Every operating system matches reviewed case inventory",
     "Critical native behavior categories are verified",
-    "Combined coverage gate"
+    "Combined coverage gate",
+    "Publish live coverage badge"
   ],
   "rust-lint-format.yml": [
     "Rust formatting and Clippy"

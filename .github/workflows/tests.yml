@@ -710,12 +710,38 @@ jobs:
           pattern: coverage-*
           path: coverage-records
           merge-multiple: true
-      - run: cargo run --locked --bin ci -- coverage coverage-records
+      - name: Measure combined coverage and generate live badge JSON
+        env:
+          COVERAGE_BADGE_OUT: coverage-badge/coverage-badge.json
+        run: cargo run --locked --bin ci -- coverage coverage-records
+      - name: Disable Jekyll processing for coverage badge site
+        run: touch coverage-badge/.nojekyll
+      - name: Upload live coverage badge artifact for GitHub Pages
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: coverage-badge
+
+  publish_coverage_badge:
+    name: Publish live coverage badge
+    needs: [coverage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy live coverage badge to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   status_finish:
     name: CI status final
     if: always()
-    needs: [status_begin, lock, native, renderer, launchers, audit, case_counts, parity, coverage]
+    needs: [status_begin, lock, native, renderer, launchers, audit, case_counts, parity, coverage, publish_coverage_badge]
     uses: ./.github/workflows/ci-status.yml
     permissions:
       contents: read

@@ -7,14 +7,14 @@
 **Use your own Telegram account from an MCP client.**
 
 [![CI status on main](https://img.shields.io/github/actions/workflow/status/KiaroSama/Numera-Telegram-mcp/tests.yml?branch=main&style=flat-square&label=CI)](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/workflows/tests.yml)
-[![GPL-3.0-or-later license](https://img.shields.io/badge/license-GPL--3.0--or--later-2563eb?style=flat-square)](#license)
-[![Latest release tag](https://img.shields.io/github/v/tag/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=ea580c&label=tag)](#releases-and-tags)
-[![Core test coverage floor 85 percent](https://img.shields.io/badge/coverage-85%25%2B%20core-0d9488?style=flat-square)](docs/api-coverage.md)<br>
-[![Built with Rust 1.100.1](https://img.shields.io/badge/rust-1.100.1-8b5cf6?style=flat-square)](Cargo.toml)
-[![Runs on Windows and Linux 64-bit](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%2064--bit-0891b2?style=flat-square)](.github/workflows/release.yml)
+[![CI coverage](https://img.shields.io/endpoint?url=https://kiarosama.github.io/Numera-Telegram-mcp/coverage-badge.json&style=flat-square)](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/workflows/tests.yml)
+[![GPL-3.0-or-later license](https://img.shields.io/github/license/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=2563eb)](LICENSE)
+[![Latest release tag](https://img.shields.io/github/v/tag/KiaroSama/Numera-Telegram-mcp?sort=semver&style=flat-square&color=ea580c&label=tag)](https://github.com/KiaroSama/Numera-Telegram-mcp/tags)<br>
+[![Built with Rust 1.100.1](https://img.shields.io/badge/Rust-1.100.1-8b5cf6?style=flat-square)](rust-toolchain.toml)
+[![Supported platforms: Windows and Linux 64-bit](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%2064--bit-0891b2?style=flat-square)](.github/workflows/release.yml)
 [![Install from GitHub Releases](https://img.shields.io/badge/install-signed%20release-4f46e5?style=flat-square)](docs/INSTALL.md)
 [![Command and migration documentation](https://img.shields.io/badge/docs-commands%20%7C%20migration-0284c7?style=flat-square)](docs/COMMANDS.md)<br>
-[![Repository size](https://img.shields.io/github/repo-size/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=ca8a04&label=size)](#development)
+[![Repository size](https://img.shields.io/github/repo-size/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=ca8a04&label=size)](https://github.com/KiaroSama/Numera-Telegram-mcp)
 [![MCP Badge](https://badge.mcpx.dev)](https://modelcontextprotocol.io)
 [![M8ven Score](https://m8ven.ai/badge/mcp/kiarosama/numera-telegram-mcp)](https://m8ven.ai/mcp/kiarosama/numera-telegram-mcp)
 [![M8ven Agent Verified](https://m8ven.ai/api/agent-verify/badge?score=75)](https://m8ven.ai/verified/verify?id=6bf8a0d29e8c8bae)<br>
@@ -25,11 +25,11 @@
 
 </div>
 
-Numera Telegram mcp reads and searches chats, sends messages, handles media, and manages groups and channels within your account's Telegram permissions. It uses [`grammers`](https://codeberg.org/Lonami/grammers) for Telegram API layer 234, [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) for MCP, and [`grammers-secret-chat`](https://github.com/KiaroSama/Grammers-Secret-Chat) for native MTProto 2.0 secret chats. The [tag badge](#releases-and-tags) tracks the published version; [Cargo.lock](Cargo.lock) records the exact dependency versions and Git revisions for this checkout. The server does not need Python or a virtual environment.
+Numera Telegram mcp reads and searches chats, sends messages, handles media, and manages groups and channels within your account's Telegram permissions. It uses [`grammers`](https://codeberg.org/Lonami/grammers) for Telegram API layer 237, [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) for MCP, and [`grammers-secret-chat`](https://github.com/KiaroSama/Grammers-Secret-Chat) for native MTProto 2.0 secret chats. The [tag badge](#releases-and-tags) tracks the published version; [Cargo.lock](Cargo.lock) records the exact dependency versions and Git revisions for this checkout. The server does not need Python or a virtual environment.
 
 ## Releases and tags
 
-The tag badge follows [GitHub tags](https://github.com/KiaroSama/Numera-Telegram-mcp/tags), and [GitHub Releases](https://github.com/KiaroSama/Numera-Telegram-mcp/releases) publishes signed platform archives with checksums, signatures, and build provenance ([verification steps](docs/INSTALL.md#build-or-obtain-a-native-artifact)). Release `3.9.3` upgrades Telegram Layer 237 (`Grammers Secret Chat v0.8.3` with pristine `DurableIngress` bootstrap recovery), adds cross-platform native `supervise` and thin `.ps1`/`.sh` shims, folder/blocklist access policies (`TELEGRAM_ALLOWED_FOLDERS`, `TELEGRAM_BLOCKED_CHAT_IDS`), stories feed, post comments, chat username updates, extended recurring schedules, and 1-on-1 send-when-online (`0x7FFFFFFE`).
+The tag badge follows [GitHub tags](https://github.com/KiaroSama/Numera-Telegram-mcp/tags), and [GitHub Releases](https://github.com/KiaroSama/Numera-Telegram-mcp/releases) publishes signed platform archives with checksums, signatures, and build provenance ([verification steps](docs/INSTALL.md#build-or-obtain-a-native-artifact)). Release `3.9.3` upgrades Telegram Layer 237 (`Grammers Secret Chat v0.8.5` with `qts == 0` preservation and isolated secret-chat runtime toggled by `TELEGRAM_SECRET_CHAT_ENABLED=false`), adds cross-platform native `supervise` and thin `.ps1`/`.sh` shims, folder/blocklist access policies (`TELEGRAM_ALLOWED_FOLDERS`, `TELEGRAM_BLOCKED_CHAT_IDS`), stories feed, post comments, chat username updates, extended recurring schedules, and 1-on-1 send-when-online (`0x7FFFFFFE`).
 
 ## Install
 
@@ -183,7 +183,7 @@ cargo fmt --all --check
 git diff --check
 ```
 
-[CI](.github/workflows/tests.yml) checks the four release targets, enforces an 85% application-core line coverage floor, and runs the Windows launcher tests. CI also includes [CodeQL](.github/workflows/codeql.yml) and [Gitleaks](.github/workflows/gitleaks.yml) workflows. Offline tests do not establish live Telegram behavior. See [contributing](CONTRIBUTING.md) for the CI evidence and the reproduction bundle.
+[CI](.github/workflows/tests.yml) checks the four release targets, enforces a >85% application-core line coverage gate, and runs the Windows launcher tests. CI also includes [CodeQL](.github/workflows/codeql.yml) and [Gitleaks](.github/workflows/gitleaks.yml) workflows. Offline tests do not establish live Telegram behavior. See [contributing](CONTRIBUTING.md) for the CI evidence and the reproduction bundle.
 
 ## Author
 

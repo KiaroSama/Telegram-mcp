@@ -60,6 +60,7 @@ pub fn files() -> BTreeSet<String> {
         ".copilot-plugin/plugin.json",
         ".devin-plugin/plugin.json",
         ".hermes-plugin/INSTALL.md",
+        ".hermes-plugin/plugin.yaml",
         ".kimi-plugin/plugin.json",
         ".muse-plugin/marketplace.json",
         ".muse-plugin/plugin.json",

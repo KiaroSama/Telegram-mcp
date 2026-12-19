@@ -188,3 +188,23 @@ fn repository_coverage_scope_matches_source_tree() {
     scope.validate().unwrap();
     scope.validate_source_tree(manifest_dir).unwrap();
 }
+
+#[test]
+fn coverage_floor_requires_strictly_above_85_percent() {
+    assert!(!passes_coverage_floor(85, 100));
+    assert!(!passes_coverage_floor(8499, 10000));
+    assert!(passes_coverage_floor(8501, 10000));
+}
+
+#[test]
+fn coverage_badge_payload_formats_shields_endpoint_json() {
+    assert_eq!(
+        badge_payload(87.194),
+        serde_json::json!({
+            "schemaVersion": 1,
+            "label": "coverage",
+            "message": "87.19%",
+            "color": "0d9488",
+        })
+    );
+}

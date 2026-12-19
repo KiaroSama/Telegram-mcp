@@ -63,15 +63,39 @@ pub fn run(directory: &Path) -> Result<()> {
     let hits = measured.iter().filter(|(_, hit)| **hit).count();
     let percent = hits as f64 * 100.0 / measured.len() as f64;
     summary(&format!(
-        "### Combined native line coverage\n\nAll production source: {all_hits}/{} executable lines, **{all_percent:.2}%**.\n\nReviewed application core: {hits}/{} executable lines, **{percent:.2}%** (required: 85%). Both metrics combine the eight base and renderer reports from ARM64 and x86_64 on Linux and Windows. `.github/coverage-scope.json` records each included/excluded path and its legacy measurement basis; full-source evidence remains available.\n",
+        "### Combined native line coverage\n\nAll production source: {all_hits}/{} executable lines, **{all_percent:.2}%**.\n\nReviewed application core: {hits}/{} executable lines, **{percent:.2}%** (required: >85%). Both metrics combine the eight base and renderer reports from ARM64 and x86_64 on Linux and Windows. `.github/coverage-scope.json` records each included/excluded path and its legacy measurement basis; full-source evidence remains available.\n",
         lines.len(),
         measured.len()
     ))?;
     ensure!(
-        hits * 100 >= measured.len() * 85,
-        "Combined reviewed application-core source-line coverage is below 85%"
+        passes_coverage_floor(hits, measured.len()),
+        "Combined reviewed application-core source-line coverage must exceed 85% (<= 85% fails)"
     );
+    if let Ok(output) = env::var("COVERAGE_BADGE_OUT")
+        && !output.trim().is_empty()
+    {
+        let path = Path::new(&output);
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(path, serde_json::to_vec_pretty(&badge_payload(percent))?)?;
+    }
     Ok(())
+}
+
+fn passes_coverage_floor(hits: usize, total: usize) -> bool {
+    hits * 100 > total * 85
+}
+
+fn badge_payload(percent: f64) -> serde_json::Value {
+    serde_json::json!({
+        "schemaVersion": 1,
+        "label": "coverage",
+        "message": format!("{percent:.2}%"),
+        "color": "0d9488",
+    })
 }
 
 #[derive(Deserialize)]

@@ -118,8 +118,13 @@ fn package_flavors_preserve_skills_and_omit_runtime_credentials() {
     let ag: serde_json::Value =
         serde_json::from_slice(&special["numera-telegram-operator/plugin.json"]).unwrap();
     assert_eq!(ag, expected);
-    assert_eq!(normal.len(), 35);
+    assert_eq!(normal.len(), 36);
     assert_eq!(special.len(), 16);
+    let hermes_yaml =
+        String::from_utf8(normal["numera-telegram-operator/.hermes-plugin/plugin.yaml"].clone())
+            .unwrap();
+    assert!(hermes_yaml.contains("name: numera-telegram-operator"));
+    assert!(hermes_yaml.contains(&format!("version: \"{version}\"")));
     for name in [
         ".copilot-plugin/plugin.json",
         ".devin-plugin/plugin.json",
