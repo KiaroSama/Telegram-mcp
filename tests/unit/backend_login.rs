@@ -75,11 +75,15 @@ async fn disconnected_native_refuses_recovery_after_an_indeterminate_session_com
         let route = crate::proxy::route(Arc::clone(&state), &snapshot, "closed")
             .await
             .unwrap();
-        let SenderPool {
+        let grammers_mtsender::SenderPool {
             runner,
             handle,
             updates,
-        } = SenderPool::with_configuration(Arc::clone(&session), 1, ConnectionParams::default());
+        } = grammers_mtsender::SenderPool::with_configuration(
+            Arc::clone(&session),
+            1,
+            ConnectionParams::default(),
+        );
         // Drop the real runner before any network dispatch: this fixture is a
         // disconnected native owner with no live Telegram authorization.
         drop(runner);
@@ -98,7 +102,7 @@ async fn disconnected_native_refuses_recovery_after_an_indeterminate_session_com
             nonce: 1,
             authorized_dcs: tokio::sync::Mutex::new(std::collections::HashSet::new()),
             route,
-            secret: None,
+            secret: secret_isolation::SecretSlot::disabled(),
             closed: Arc::new(AtomicBool::new(true)),
         }));
         let result = native.close_connection().await;

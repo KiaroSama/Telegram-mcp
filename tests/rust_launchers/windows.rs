@@ -84,7 +84,8 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
     fs::hard_link(NATIVE, release.join(filename))
         .or_else(|_| fs::copy(NATIVE, release.join(filename)).map(|_| ()))
         .unwrap();
-    for (script, flags) in [("Manage-Accounts.ps1", &[][..])] {
+    let empty_flags: &[&str] = &[];
+    for (script, flags) in [("Manage-Accounts.ps1", empty_flags)] {
         let output = run(
             checkout.launcher_command(script).args(flags).arg("--help"),
             "",
@@ -99,7 +100,7 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
     for (script, usage, flags) in [(
         "Manage-Accounts.ps1",
         "Usage: Numera-Telegram-mcp.exe manage",
-        &[][..],
+        empty_flags,
     )] {
         let (stdout, _) = success(run(
             checkout.launcher_command(script).args(flags).arg("--help"),
