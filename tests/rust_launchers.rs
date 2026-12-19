@@ -261,31 +261,30 @@ fn takeover_recognizes_global_config_and_preserves_unrelated_processes() {
 #[test]
 fn posix_launchers_forward_to_manage_and_supervise() {
     use std::os::unix::fs::PermissionsExt;
-    for (script, expected_subcommand) in [("manage-accounts.sh", "manage")] {
-        let checkout = Checkout::new();
-        let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join(script);
-        fs::copy(&shipped, checkout.root().join(script)).unwrap();
-        let fixture = checkout.root().join("native-fixture.sh");
-        fs::write(
-            &fixture,
-            format!(
-                "#!/usr/bin/env sh\nif [ \"$1\" != \"{expected_subcommand}\" ]; then exit 91; fi\nprintf '%s\\n' \"$*\"\n"
-            ),
-        )
-        .unwrap();
-        let mut perms = fs::metadata(&fixture).unwrap().permissions();
-        perms.set_mode(0o755);
-        fs::set_permissions(&fixture, perms).unwrap();
-        let (stdout, _) = success(run(
-            checkout
-                .command("sh")
-                .arg(checkout.root().join(script))
-                .arg("--help")
-                .env("NUMERA_TELEGRAM_MCP_BINARY", &fixture),
-            "",
-        ));
-        assert_eq!(stdout.trim(), format!("{expected_subcommand} --help"));
-    }
+    let (script, expected_subcommand) = ("manage-accounts.sh", "manage");
+    let checkout = Checkout::new();
+    let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join(script);
+    fs::copy(&shipped, checkout.root().join(script)).unwrap();
+    let fixture = checkout.root().join("native-fixture.sh");
+    fs::write(
+        &fixture,
+        format!(
+            "#!/usr/bin/env sh\nif [ \"$1\" != \"{expected_subcommand}\" ]; then exit 91; fi\nprintf '%s\\n' \"$*\"\n"
+        ),
+    )
+    .unwrap();
+    let mut perms = fs::metadata(&fixture).unwrap().permissions();
+    perms.set_mode(0o755);
+    fs::set_permissions(&fixture, perms).unwrap();
+    let (stdout, _) = success(run(
+        checkout
+            .command("sh")
+            .arg(checkout.root().join(script))
+            .arg("--help")
+            .env("NUMERA_TELEGRAM_MCP_BINARY", &fixture),
+        "",
+    ));
+    assert_eq!(stdout.trim(), format!("{expected_subcommand} --help"));
 }
 
 fn success(output: Output) -> (String, String) {

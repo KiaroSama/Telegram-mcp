@@ -21,6 +21,7 @@
     "src/backend/floodgate.rs": "Per-account RPC rate limits, backoff and recovery probes.",
     "src/backend/health.rs": "Authorization checks, error classification and read-only probes under exclusive session leases.",
     "src/backend/peers.rs": "Native application core corresponding to the legacy explicit measured modules, including new deterministic supplement contracts; full file retained, including live-edge branches.",
+    "src/backend/secret_isolation.rs": "Secret-chat runtime isolation boundary, degraded-account registry, redacted status responses and unhooked fallback pool wiring.",
     "src/backend/updates.rs": "Native application core corresponding to the legacy explicit measured modules, including new deterministic supplement contracts; full file retained, including live-edge branches.",
     "src/bin/ci/parity_rows.rs": "Native CI verification and parity evidence module; full file retained.",
     "src/documents.rs": "Native application core corresponding to the legacy explicit measured modules, including new deterministic supplement contracts; full file retained, including live-edge branches.",

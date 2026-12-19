@@ -84,40 +84,36 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
     fs::hard_link(NATIVE, release.join(filename))
         .or_else(|_| fs::copy(NATIVE, release.join(filename)).map(|_| ()))
         .unwrap();
-    let empty_flags: &[&str] = &[];
-    for (script, flags) in [("Manage-Accounts.ps1", empty_flags)] {
-        let output = run(
-            checkout.launcher_command(script).args(flags).arg("--help"),
-            "",
-        );
-        assert!(!output.status.success());
-        assert!(String::from_utf8_lossy(&output.stderr).contains("bin/Numera-Telegram-mcp.exe"));
-    }
+    let (script, usage, flags) = (
+        "Manage-Accounts.ps1",
+        "Usage: Numera-Telegram-mcp.exe manage",
+        &[] as &[&str],
+    );
+    let output = run(
+        checkout.launcher_command(script).args(flags).arg("--help"),
+        "",
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("bin/Numera-Telegram-mcp.exe"));
     let bin = checkout.root().join("bin");
     fs::create_dir(&bin).unwrap();
     fs::rename(release.join(filename), bin.join(filename)).unwrap();
     fs::write(release.join(filename), b"must not launch").unwrap();
-    for (script, usage, flags) in [(
-        "Manage-Accounts.ps1",
-        "Usage: Numera-Telegram-mcp.exe manage",
-        empty_flags,
-    )] {
-        let (stdout, _) = success(run(
-            checkout.launcher_command(script).args(flags).arg("--help"),
+    let (stdout, _) = success(run(
+        checkout.launcher_command(script).args(flags).arg("--help"),
+        "",
+    ));
+    assert!(stdout.contains(usage));
+    for invalid in [checkout.root().join("missing.exe"), bin.clone()] {
+        let output = run(
+            checkout
+                .launcher_command(script)
+                .args(flags)
+                .env("NUMERA_TELEGRAM_MCP_BINARY", invalid),
             "",
-        ));
-        assert!(stdout.contains(usage));
-        for invalid in [checkout.root().join("missing.exe"), bin.clone()] {
-            let output = run(
-                checkout
-                    .launcher_command(script)
-                    .args(flags)
-                    .env("NUMERA_TELEGRAM_MCP_BINARY", invalid),
-                "",
-            );
-            assert!(!output.status.success());
-            assert!(String::from_utf8_lossy(&output.stderr).contains("NUMERA_TELEGRAM_MCP_BINARY"));
-        }
+        );
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("NUMERA_TELEGRAM_MCP_BINARY"));
     }
 }
 
