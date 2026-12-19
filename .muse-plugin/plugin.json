@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "numera-telegram-operator",
   "displayName": "Numera Telegram Operator",
-  "version": "3.9.2",
+  "version": "3.9.3",
   "description": "Authorized Telegram reconstruction, bot cloning, migration, backup, access review and formatting workflows.",
   "compat": { "source": "native", "manifestDir": ".muse-plugin" },
   "capabilities": {

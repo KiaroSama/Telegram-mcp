@@ -15,9 +15,9 @@ Choose the archive for your operating system and CPU on [GitHub Releases](https:
 
 Each release includes a `.sha256` checksum and a detached `.sig` for each archive, along with `SHA256SUMS`, `SHA256SUMS.sig`, `publisher-cert.pem` and `publisher-key.pem`. Check the certificate and public key against [the pinned publisher metadata](signing/publisher.json) from a trusted copy of the repository. Before extracting, use the pinned public key to verify the archive's `.sig`, or verify `SHA256SUMS.sig` and compare the archive's hash with its entry in `SHA256SUMS`. To calculate the hash, use `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux, followed by the archive path. On Windows, verify the Authenticode signature on `bin/Numera-Telegram-mcp.exe` against the pinned certificate. To check GitHub build provenance, run `gh attestation verify <archive> --repo KiaroSama/Numera-Telegram-mcp`.
 
-Each archive has one executable: `bin/Numera-Telegram-mcp.exe` on Windows or `bin/Numera-Telegram-mcp` on Linux. All helpers and supervisors are subcommands of that binary: `emoji-studio`, `operator-plugin`, `manage`, and `supervise`. The Windows archive includes ultra-thin PowerShell 7 shims (`start-mcp.ps1` and `Manage-Accounts.ps1`), and the Linux archive includes matching ultra-thin POSIX shell shims (`start-mcp.sh` and `manage-accounts.sh`). If extraction drops Linux executable permissions, run `chmod +x bin/Numera-Telegram-mcp start-mcp.sh manage-accounts.sh`.
+Each archive has one executable: `bin/Numera-Telegram-mcp.exe` on Windows or `bin/Numera-Telegram-mcp` on Linux. All helpers and supervisors are subcommands of that binary: `emoji-studio`, `operator-plugin`, `manage`, and `supervise`. The Windows archive includes the thin PowerShell 7 shim `Manage-Accounts.ps1`, and the Linux archive includes the matching POSIX shell shim `manage-accounts.sh`. If extraction drops Linux executable permissions, run `chmod +x bin/Numera-Telegram-mcp manage-accounts.sh`.
 
-When upgrading, preserve your private configuration and state and keep the previous verified archive for rollback. Run `.\bin\Numera-Telegram-mcp.exe --version` in PowerShell or `./bin/Numera-Telegram-mcp --version` on Linux and compare the result with the signed release tag (for example, `v3.9.2` reports `Numera-Telegram-mcp 3.9.2`). Confirm that your client can connect before retiring the rollback archive. The executable archive does not include the skill source; see [Numera Telegram Operator setup](operator-plugin.md) for the matching source revision.
+When upgrading, preserve your private configuration and state and keep the previous verified archive for rollback. Run `.\bin\Numera-Telegram-mcp.exe --version` in PowerShell or `./bin/Numera-Telegram-mcp --version` on Linux and compare the result with the signed release tag (for example, `v3.9.3` reports `Numera-Telegram-mcp 3.9.3`). Confirm that your client can connect before retiring the rollback archive. The executable archive does not include the skill source; see [Numera Telegram Operator setup](operator-plugin.md) for the matching source revision.
 
 For the commands below, add the `bin/` directory to `PATH` or use the full path to the executable. The server does not require Python. The launchers use `bin/` by default; to use a different executable, set `NUMERA_TELEGRAM_MCP_BINARY` to its full path. See [CONTRIBUTING.md](../CONTRIBUTING.md) for hosted build and test details.
 
@@ -53,7 +53,7 @@ permission state belongs to another. Login prompts are interactive. Keep the pho
 login code and two-factor password in the genuine local terminal; do not give them to
 an MCP client or paste them into chat.
 
-The server uses a native grammers session store. If you configure a legacy SQLite
+The server uses a native grammers session store. Secret chats are handled by the separate `Grammers-Secret-Chat` project and can be disabled with `TELEGRAM_SECRET_CHAT_ENABLED=false` (default `true`); secret-chat startup or runtime failures never block standard Telegram tools. If you configure a legacy SQLite
 session (schema 7 or 8) or a StringSession value, the server validates it and imports
 the authorization into its private store. It opens SQLite input read-only and leaves
 the original file unchanged. Import stops if another process owns the session, the
@@ -204,16 +204,16 @@ connectivity. Verify actual MCP initialize and tools/list plus the intended acco
 From PowerShell 7 on Windows or POSIX `sh` on Linux in an extracted archive or source checkout:
 
 ```powershell
-pwsh -NoProfile -File .\start-mcp.ps1
 pwsh -NoProfile -File .\Manage-Accounts.ps1
+.\bin\Numera-Telegram-mcp.exe supervise
 ```
 
 ```bash
-./start-mcp.sh
 ./manage-accounts.sh
+./bin/Numera-Telegram-mcp supervise
 ```
 
-`start-mcp.ps1` / `start-mcp.sh` forward to `Numera-Telegram-mcp supervise`, and `Manage-Accounts.ps1` / `manage-accounts.sh` forward to `Numera-Telegram-mcp manage`, using the `.env` beside the script. Set `NUMERA_TELEGRAM_MCP_BINARY` to the full executable path when using a binary stored elsewhere.
+`Manage-Accounts.ps1` / `manage-accounts.sh` forward to `Numera-Telegram-mcp manage`, and `Numera-Telegram-mcp supervise` runs the native supervisor directly using the `.env` in the working directory. Set `NUMERA_TELEGRAM_MCP_BINARY` to the full executable path when using a binary stored elsewhere.
 
 ## Docker
 

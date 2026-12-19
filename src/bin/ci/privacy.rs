@@ -141,12 +141,12 @@ pub fn scan() -> Result<()> {
             .and_then(|e| e.to_str())
             .unwrap_or("");
         if matches!(extension, "py" | "pyc" | "js" | "ts" | "bat" | "cmd")
-            || (extension == "sh" && !matches!(path, "start-mcp.sh" | "manage-accounts.sh"))
+            || (extension == "sh" && path != "manage-accounts.sh")
         {
             eprintln!("Unmigrated executable source is tracked: {path}");
             findings += 1;
         }
-        if extension == "ps1" && !matches!(path, "start-mcp.ps1" | "Manage-Accounts.ps1") {
+        if extension == "ps1" && path != "Manage-Accounts.ps1" {
             eprintln!("PowerShell source is outside the authorized launcher exception: {path}");
             findings += 1;
         }

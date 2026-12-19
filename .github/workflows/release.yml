@@ -296,11 +296,11 @@ jobs:
           Copy-Item -LiteralPath 'docs/assets/logo.png' -Destination (Join-Path 'release-package' 'assets/logo.png')
           $archive = "dist/Numera-Telegram-mcp-$env:RELEASE_TAG-$env:ARCHIVE_SUFFIX"
           if ($IsWindows) {
-            Copy-Item -LiteralPath 'Manage-Accounts.ps1', 'start-mcp.ps1' -Destination 'release-package'
+            Copy-Item -LiteralPath 'Manage-Accounts.ps1' -Destination 'release-package'
             Compress-Archive -Path 'release-package/*' -DestinationPath $archive
           } else {
-            Copy-Item -LiteralPath 'manage-accounts.sh', 'start-mcp.sh' -Destination 'release-package'
-            & chmod 755 release-package/bin/Numera-Telegram-mcp release-package/manage-accounts.sh release-package/start-mcp.sh
+            Copy-Item -LiteralPath 'manage-accounts.sh' -Destination 'release-package'
+            & chmod 755 release-package/bin/Numera-Telegram-mcp release-package/manage-accounts.sh
             if ($LASTEXITCODE -ne 0) { throw 'Cannot restore executable permissions.' }
             & tar -czf $archive -C 'release-package' .
             if ($LASTEXITCODE -ne 0) { throw 'Cannot package the Linux release.' }

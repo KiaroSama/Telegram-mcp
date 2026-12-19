@@ -7,7 +7,7 @@ The native secret-chat integration for `v3.1.0` has since merged into `main`.
 ## Authorized scope
 
 - Rewrite the application, local helpers and automated behavior tests in Rust.
-- Keep `Manage-Accounts.ps1`/`start-mcp.ps1` (Windows) and `manage-accounts.sh`/`start-mcp.sh` (Linux) as ultra-thin shims delegating directly to the native `manage` and `supervise` subcommands.
+- Keep `Manage-Accounts.ps1` (Windows) and `manage-accounts.sh` (Linux) as ultra-thin shims delegating directly to the native `manage` subcommand; invoke `Numera-Telegram-mcp supervise` directly for manual terminal supervision.
   The account manager helpers are native Rust, and the launcher tests are in
   `tests/rust_launchers.rs` and its modules.
 - Use grammers for Telegram access and implement missing application adapters locally.

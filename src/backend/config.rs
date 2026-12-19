@@ -164,12 +164,28 @@ struct PublicConfigurationReport {
     secret_chat_available: bool,
 }
 
+pub(crate) fn secret_chat_enabled(snapshot: &crate::account_manager::ConfigSnapshot) -> bool {
+    let raw = snapshot
+        .values
+        .get("TELEGRAM_SECRET_CHAT_ENABLED")
+        .cloned()
+        .or_else(|| std::env::var("TELEGRAM_SECRET_CHAT_ENABLED").ok());
+    let Some(raw) = raw else {
+        return true;
+    };
+    !matches!(
+        raw.trim().to_ascii_lowercase().as_str(),
+        "0" | "false" | "no" | "off"
+    )
+}
+
 /// An allowlisted projection from one immutable configuration revision. Raw
 /// credentials and the configuration map cannot be carried in the output DTO.
 fn configuration_report(
     snapshot: &crate::account_manager::ConfigSnapshot,
     root: &Path,
 ) -> Result<PublicConfigurationReport> {
+    let secret_chat_available = secret_chat_enabled(snapshot);
     let mut entries = BTreeMap::new();
     // Match Native's source preference without rereading configuration between
     // discovering a label and calculating its source revision.
@@ -194,7 +210,7 @@ fn configuration_report(
                     revision,
                     source: "configuration",
                     backend: "grammers",
-                    secret_chat_available: true,
+                    secret_chat_available,
                 },
             );
         }
@@ -215,14 +231,14 @@ fn configuration_report(
                 }),
                 source: "configuration",
                 backend: "grammers",
-                secret_chat_available: true,
+                secret_chat_available,
             },
         );
     }
     Ok(PublicConfigurationReport {
         entries: entries.into_values().collect(),
         backend: "grammers",
-        secret_chat_available: true,
+        secret_chat_available,
     })
 }
 fn current_configuration_report() -> Result<PublicConfigurationReport> {

@@ -524,7 +524,16 @@ async fn run(
     session: Arc<PersistentSession>,
     account: String,
 ) {
-    run_with_secret(client, handle, updates, state, session, account, None).await;
+    run_with_secret(
+        client,
+        handle,
+        updates,
+        state,
+        session,
+        account,
+        super::secret_isolation::SecretSlot::disabled(),
+    )
+    .await;
 }
 
 pub(super) async fn publish_recovered_cloud(
@@ -566,7 +575,7 @@ pub(super) async fn run_with_secret(
     state: Arc<State>,
     session: Arc<PersistentSession>,
     account: String,
-    secret: Option<Arc<crate::secret::SecretRuntime>>,
+    secret: super::secret_isolation::SecretSlot,
 ) {
     // The pinned sender reports home-DC disconnects to this receiver, which
     // requests a difference on the same pool and persisted account cursor.
@@ -590,7 +599,19 @@ pub(super) async fn run_with_secret(
         let (batch, users, chats) = match read_batch(&mut stream, &session).await {
             Ok(batch) => batch,
             Err(StreamStop::UpdatesOnly) => return,
-            Err(StreamStop::Retire) => break,
+            Err(StreamStop::Retire) => {
+                if secret.is_ingress_failed() {
+                    let refusal = crate::secret::CustodyUpgradeRefusal::CustodyUnavailable;
+                    super::secret_isolation::mark_degraded(&account, refusal);
+                    if let Some(runtime) = secret.isolate(refusal) {
+                        let _ = runtime.stop().await;
+                    }
+                    tracing::warn!(
+                        "Secret-chat ingress faulted; retiring hooked pool so standard Telegram operations reconnect without secret-chat ingress"
+                    );
+                }
+                break;
+            }
         };
         let outcome = async {
             session.check_health()?;
@@ -608,8 +629,8 @@ pub(super) async fn run_with_secret(
                 deliver_message(&client, &session, &state, &policy, &account, &peers, raw)
             })
             .await?;
-            if let Some(secret) = &secret
-                && let Err(error) = secret.manager().drain_ingress().await
+            if let Some(active) = secret.active_runtime()
+                && let Err(error) = active.manager().drain_ingress().await
             {
                 use grammers_secret_chat::error::Error;
                 let cause = match &error {
@@ -623,9 +644,19 @@ pub(super) async fn run_with_secret(
                         | Error::Authorization
                         | Error::InvalidState
                 ) {
-                    return Err(error.into());
+                    let refusal = crate::secret::CustodyUpgradeRefusal::CustodyUnavailable;
+                    super::secret_isolation::mark_degraded(&account, refusal);
+                    if let Some(runtime) = secret.isolate(refusal) {
+                        let _ = runtime.stop().await;
+                    }
+                    tracing::warn!(
+                        "Secret-chat ingress stopped; isolating secret-chat backend while standard Telegram operations remain active"
+                    );
+                } else {
+                    tracing::warn!(
+                        "Secret-chat ingress replay deferred; cloud updates remain active"
+                    );
                 }
-                tracing::warn!("Secret-chat ingress replay deferred; cloud updates remain active");
             }
             Ok::<_, anyhow::Error>(())
         };

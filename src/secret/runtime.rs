@@ -46,6 +46,7 @@ use zeroize::Zeroizing;
 pub struct SecretRuntime {
     manager: StrongSecretChatManager,
     transport: GrammersTransport,
+    ingress: Arc<DurableIngress>,
     upgrade: super::CustodyUpgrade,
     history: Arc<SecretHistory>,
     state: Arc<State>,
@@ -188,6 +189,9 @@ impl SecretRuntime {
         }))
     }
 
+    pub(crate) fn is_ingress_failed(&self) -> bool {
+        self.ingress.is_failed()
+    }
     pub fn manager(&self) -> &StrongSecretChatManager {
         &self.manager
     }
@@ -466,15 +470,19 @@ impl Prepared {
             .await
             .map_err(|_| initialize(SecretError::IngressUnavailable))?
             .map_err(initialize)?;
-        let manager =
-            StrongSecretChatManager::with_transport(transport.clone(), self.ingress, limits)
-                .await
-                .map_err(initialize)?;
+        let manager = StrongSecretChatManager::with_transport(
+            transport.clone(),
+            Arc::clone(&self.ingress),
+            limits,
+        )
+        .await
+        .map_err(initialize)?;
         let register = |error| startup_error("register history callbacks", error);
         let label = super::HISTORY_HANDLER_LABEL;
         let runtime = Arc::new(SecretRuntime {
             manager,
             transport,
+            ingress: self.ingress,
             upgrade: self.upgrade,
             history: self.history,
             state: self.state,

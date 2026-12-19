@@ -4,6 +4,7 @@ mod files;
 pub(crate) mod floodgate;
 mod health;
 mod peers;
+mod secret_isolation;
 mod startup;
 mod updates;
 use crate::{session::PersistentSession, state::State, tl::Schema};
@@ -15,9 +16,7 @@ pub use config::{
     public_configuration_json, session_auth_key_identity,
 };
 use grammers_client::{Client, SignInError};
-use grammers_mtsender::{
-    ConnectionParams, InvocationError, NoRetries, SenderPool, SenderPoolFatHandle,
-};
+use grammers_mtsender::{ConnectionParams, InvocationError, NoRetries, SenderPoolFatHandle};
 use grammers_session::Session;
 use grammers_tl_types::{self as tl, Serializable};
 pub(crate) use health::{classify_invocation_error, classify_open_error, probe_session_health};
@@ -133,7 +132,7 @@ struct Inner {
     nonce: u128,
     authorized_dcs: tokio::sync::Mutex<std::collections::HashSet<i32>>,
     route: crate::proxy::Route,
-    secret: Option<Arc<crate::secret::SecretRuntime>>,
+    secret: secret_isolation::SecretSlot,
     closed: Arc<AtomicBool>,
 }
 impl Drop for Inner {
@@ -175,8 +174,27 @@ impl Native {
             startup::ensure_updates_state(&state, label, &session, api_id, &route, &identity)
                 .await?;
         }
-        crate::session::check_deferred_custody_with_config(&state, &leased_label, snapshot)
-            .map_err(crate::secret::custody_startup_error)?;
+        let build_connection = || {
+            let mut connection = ConnectionParams {
+                app_version: format!("Numera-Telegram-mcp/{}", env!("CARGO_PKG_VERSION")),
+                retry_policy: Box::new(NoRetries),
+                ..Default::default()
+            };
+            identity.apply_to(&mut connection);
+            route.configure(&mut connection);
+            connection
+        };
+        session.check_health()?;
+        let secret_enabled = !staged && config::secret_chat_enabled(snapshot);
+        let (prepared, isolated_refusal) = secret_isolation::prepare_isolated(
+            &state,
+            label,
+            &leased_label,
+            snapshot,
+            &session,
+            secret_enabled,
+        )
+        .await;
         let source =
             source.map(|(key, value)| (key, crate::account_manager::config_digest(&value)));
         session.bind_source(
@@ -188,54 +206,23 @@ impl Native {
         // persistent slot remains bound only to its selected authorization source.
         let source = config::source_from(snapshot, label)
             .map(|(key, value)| (key, crate::account_manager::config_digest(&value)));
-        let mut connection = ConnectionParams {
-            app_version: format!("Numera-Telegram-mcp/{}", env!("CARGO_PKG_VERSION")),
-            retry_policy: Box::new(NoRetries),
-            ..Default::default()
-        };
-        identity.apply_to(&mut connection);
-        session.check_health()?;
-        let mut prepared = if staged {
-            None
-        } else {
-            crate::secret::SecretRuntime::prepare(Arc::clone(&state), label, &session)
-                .await
-                .map_err(crate::secret::custody_startup_error)?
-        };
-        route.configure(&mut connection);
-        let SenderPool {
-            runner,
+        let secret_isolation::ConnectedPool {
             handle,
             updates,
-        } = SenderPool::with_configuration(Arc::clone(&session), api_id, connection);
-        let client = Client::new(handle.clone());
-        if let Some(prepared) = &mut prepared {
-            prepared
-                .attach(&handle)
-                .await
-                .map_err(crate::secret::custody_startup_error)?;
-        }
-        let closed = Arc::new(AtomicBool::new(false));
-        let mut task = tokio::spawn({
-            let closed = Arc::clone(&closed);
-            async move {
-                let _ = runner.run().await;
-                // Every quit path (update stream, health watch, drop) ends here.
-                closed.store(true, Ordering::SeqCst);
-                tracing::warn!("Telegram sender pool exited");
-            }
-        });
-        let secret = startup::start_secret(
+            client,
+            task,
+            secret,
+            closed,
+        } = secret_isolation::connect_pool(
+            &state,
+            label,
+            &session,
+            api_id,
+            build_connection,
             prepared,
-            client.clone(),
-            Arc::clone(&state),
-            Arc::clone(&session),
-            label.to_owned(),
-            &handle,
-            &mut task,
+            isolated_refusal,
         )
-        .await
-        .map_err(crate::secret::custody_startup_error)?;
+        .await;
         let native = Self(Arc::new(Inner {
             client: client.clone(),
             floodgate: floodgate::Floodgate::default(),
@@ -282,11 +269,11 @@ impl Native {
             .as_ref()
             .map(|(key, digest)| format!("{key}:{digest}"))
     }
-    pub fn secret_runtime(&self) -> Result<&crate::secret::SecretRuntime> {
+    pub fn secret_runtime(&self) -> Result<Arc<crate::secret::SecretRuntime>> {
         self.0
             .secret
-            .as_deref()
-            .context("Secret runtime unavailable for this account")
+            .active_runtime()
+            .ok_or_else(|| self.0.secret.refusal_error())
     }
     pub async fn shutdown(self) -> Result<()> {
         self.stop_workers()
@@ -297,7 +284,7 @@ impl Native {
     /// session lease is released once the last `Native` clone is dropped.
     async fn stop_workers(&self) -> Result<()> {
         self.0.closed.store(true, Ordering::SeqCst);
-        let secret = match self.0.secret.as_ref() {
+        let secret = match self.0.secret.active_runtime() {
             Some(secret) => secret.stop().await,
             None => Ok(()),
         };
@@ -462,14 +449,8 @@ impl Telegram for Native {
             "local.connection_route" => Ok(self.0.route.metadata()),
             _ if let Some(secret) = method.strip_prefix("local.secret.") => {
                 self.0.session.check_health()?;
-                if self.0.secret.is_none() && secret == "get_secret_backend_status" {
-                    Ok(
-                        json!({"account":self.0.label,"mode":null,"ready":false,"durable_ingress":false,"auto_save_folder":null,"custody_upgrade":crate::secret::CustodyUpgrade::NotApplicable.json()}),
-                    )
-                } else if self.0.secret.is_none() && secret == "check_secret_custody" {
-                    Ok(
-                        json!({"account":self.0.label,"mode":null,"paused_chats":[],"custody_upgrade":crate::secret::CustodyUpgrade::NotApplicable.json()}),
-                    )
+                if let Some(status) = self.0.secret.status_response(&self.0.label, secret) {
+                    Ok(status)
                 } else {
                     self.secret_runtime()?.call(self, secret, params).await
                 }

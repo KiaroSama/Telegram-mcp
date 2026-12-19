@@ -161,7 +161,7 @@ fn portable_start_launcher_preserves_protocol_diagnostics_and_exit() {
     fs::write(
         &fixture,
         r#"
-        if ($args[0] -ne 'supervise' -or $args[1] -ne '--no-log-to-file') { exit 91 }
+        if ($args[0] -ne 'manage' -or $args[1] -ne '--help') { exit 91 }
         [Console]::Out.WriteLine('synthetic protocol frame')
         [Console]::Error.WriteLine('synthetic diagnostic')
         exit 23
@@ -170,9 +170,9 @@ fn portable_start_launcher_preserves_protocol_diagnostics_and_exit() {
     .unwrap();
     let output = run(
         checkout
-            .launcher_command("start-mcp.ps1")
+            .launcher_command("Manage-Accounts.ps1")
             .env("NUMERA_TELEGRAM_MCP_BINARY", &fixture)
-            .arg("-NoLogToFile"),
+            .arg("--help"),
         "",
     );
     assert_eq!(output.status.code(), Some(23));
@@ -261,10 +261,7 @@ fn takeover_recognizes_global_config_and_preserves_unrelated_processes() {
 #[test]
 fn posix_launchers_forward_to_manage_and_supervise() {
     use std::os::unix::fs::PermissionsExt;
-    for (script, expected_subcommand) in [
-        ("manage-accounts.sh", "manage"),
-        ("start-mcp.sh", "supervise"),
-    ] {
+    for (script, expected_subcommand) in [("manage-accounts.sh", "manage")] {
         let checkout = Checkout::new();
         let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join(script);
         fs::copy(&shipped, checkout.root().join(script)).unwrap();

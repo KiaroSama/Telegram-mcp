@@ -38,7 +38,7 @@ fn manager_launcher_executes_native_menu_with_relative_state_and_utf8() {
 fn server_launcher_uses_dotenv_and_keeps_protocol_out_of_private_log() {
     let checkout = Checkout::new();
     fs::write(checkout.env_file(), "TELEGRAM_STATE_DIR=\"local state\"\n").unwrap();
-    let (stdout, _stderr) = success(launch(&checkout, "start-mcp.ps1", &["--help"], ""));
+    let (stdout, _stderr) = success(checkout.native(&["supervise", "--help"], ""));
     assert!(stdout.contains("Usage: Numera-Telegram-mcp.exe supervise"));
     let log_path =
         numera_telegram_mcp::supervisor::lock::prepare_log_file(&checkout.state().join("logs"))
@@ -52,12 +52,12 @@ fn process_state_override_wins_and_both_logging_opt_outs_write_nothing() {
     for use_flag in [true, false] {
         let checkout = Checkout::new();
         fs::write(checkout.env_file(), "TELEGRAM_STATE_DIR='ignored state'\n").unwrap();
-        let mut command = checkout.launcher_command("start-mcp.ps1");
+        let mut command = checkout.command(NATIVE);
         command
-            .env("NUMERA_TELEGRAM_MCP_BINARY", NATIVE)
+            .arg("supervise")
             .env("TELEGRAM_STATE_DIR", checkout.state());
         if use_flag {
-            command.arg("-NoLogToFile");
+            command.arg("--no-log-to-file");
         } else {
             command.env("NUMERA_TELEGRAM_MCP_LAUNCHER_LOG", "off");
         }
@@ -84,10 +84,7 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
     fs::hard_link(NATIVE, release.join(filename))
         .or_else(|_| fs::copy(NATIVE, release.join(filename)).map(|_| ()))
         .unwrap();
-    for (script, flags) in [
-        ("Manage-Accounts.ps1", &[][..]),
-        ("start-mcp.ps1", &["-NoLogToFile"][..]),
-    ] {
+    for (script, flags) in [("Manage-Accounts.ps1", &[][..])] {
         let output = run(
             checkout.launcher_command(script).args(flags).arg("--help"),
             "",
@@ -99,18 +96,11 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
     fs::create_dir(&bin).unwrap();
     fs::rename(release.join(filename), bin.join(filename)).unwrap();
     fs::write(release.join(filename), b"must not launch").unwrap();
-    for (script, usage, flags) in [
-        (
-            "Manage-Accounts.ps1",
-            "Usage: Numera-Telegram-mcp.exe manage",
-            &[][..],
-        ),
-        (
-            "start-mcp.ps1",
-            "Usage: Numera-Telegram-mcp.exe supervise",
-            &["-NoLogToFile"][..],
-        ),
-    ] {
+    for (script, usage, flags) in [(
+        "Manage-Accounts.ps1",
+        "Usage: Numera-Telegram-mcp.exe manage",
+        &[][..],
+    )] {
         let (stdout, _) = success(run(
             checkout.launcher_command(script).args(flags).arg("--help"),
             "",
@@ -133,10 +123,8 @@ fn both_launchers_use_only_bin_or_a_validated_override() {
 #[test]
 fn start_launcher_forwards_native_failure() {
     let checkout = Checkout::new();
-    let output = launch(
-        &checkout,
-        "start-mcp.ps1",
-        &["-NoLogToFile", "--not-a-server-option"],
+    let output = checkout.native(
+        &["supervise", "--no-log-to-file", "--not-a-server-option"],
         "",
     );
     assert_eq!(output.status.code(), Some(2));

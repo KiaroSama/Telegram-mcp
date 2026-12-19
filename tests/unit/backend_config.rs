@@ -536,3 +536,30 @@ async fn pooled_legacy_default_custody_requires_verified_explicit_owner() {
     }
     assert!(!directory.join(format!("{slot}.v1.enc")).exists());
 }
+
+#[test]
+fn secret_chat_enabled_flag_controls_public_availability_contract() {
+    let (_temp, state) = pool_state();
+    for value in ["true", "1", "yes", "on"] {
+        let cfg = snapshot(&[
+            ("TELEGRAM_SESSION_STRING", &pool_string(7)),
+            ("TELEGRAM_SECRET_CHAT_ENABLED", value),
+        ]);
+        assert!(secret_chat_enabled(&cfg), "expected enabled for {value}");
+        let report =
+            serde_json::to_value(configuration_report(&cfg, state.root()).unwrap()).unwrap();
+        assert_eq!(report["secret_chat_available"], true);
+        assert_eq!(report["accounts"][0]["secret_chat_available"], true);
+    }
+    for value in ["false", "0", "NO", " Off "] {
+        let cfg = snapshot(&[
+            ("TELEGRAM_SESSION_STRING", &pool_string(7)),
+            ("TELEGRAM_SECRET_CHAT_ENABLED", value),
+        ]);
+        assert!(!secret_chat_enabled(&cfg), "expected disabled for {value}");
+        let report =
+            serde_json::to_value(configuration_report(&cfg, state.root()).unwrap()).unwrap();
+        assert_eq!(report["secret_chat_available"], false);
+        assert_eq!(report["accounts"][0]["secret_chat_available"], false);
+    }
+}

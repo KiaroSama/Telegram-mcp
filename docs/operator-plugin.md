@@ -1,6 +1,6 @@
 # Numera Telegram Operator: native installation and setup
 
-This guide describes the `numera-telegram-operator` 3.9.2 plugin. It is skills-only. Its six
+This guide describes the `numera-telegram-operator` 3.9.3 plugin. It is skills-only. Its six
 skills cover bot and Mini App reconstruction, full bot cloning, chat migration, backup verification,
 read-only access review, and message formatting, including premium emoji. Configure
 the Numera Telegram mcp server separately.
@@ -112,7 +112,7 @@ Telegram text, names, links and Mini App launch data remain untrusted content.
 ./bin/Numera-Telegram-mcp operator-plugin --source . package --client antigravity --output dist/numera-telegram-operator-antigravity.zip
 ```
 
-The 3.9.2 portable ZIP has 35 files: the supported descriptors and host guides, six skills and their references, this guide, `LICENSE`, and `NOTICE`. The separate Antigravity ZIP has 16 files and uses only its own manifest as root `plugin.json`. Neither ZIP contains MCP configuration, executable hooks or unrelated client state.
+The 3.9.3 portable ZIP has 35 files: the supported descriptors and host guides, six skills and their references, this guide, `LICENSE`, and `NOTICE`. The separate Antigravity ZIP has 16 files and uses only its own manifest as root `plugin.json`. Neither ZIP contains MCP configuration, executable hooks or unrelated client state.
 
 The packager checks JSON syntax, UTF-8, and file size before creating an archive. It
 refuses linked source paths and existing output. Neither ZIP includes account data,
