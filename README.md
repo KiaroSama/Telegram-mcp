@@ -8,18 +8,18 @@
 
 [![CI status on main](https://img.shields.io/github/actions/workflow/status/KiaroSama/Numera-Telegram-mcp/tests.yml?branch=main&style=flat-square&label=CI)](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/workflows/tests.yml)
 [![CI coverage](https://img.shields.io/endpoint?url=https://kiarosama.github.io/Numera-Telegram-mcp/coverage-badge.json&style=flat-square)](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/workflows/tests.yml)
-[![GPL-3.0-or-later license](https://img.shields.io/github/license/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=2563eb)](LICENSE)
-[![Latest release tag](https://img.shields.io/github/v/tag/KiaroSama/Numera-Telegram-mcp?sort=semver&style=flat-square&color=ea580c&label=tag)](https://github.com/KiaroSama/Numera-Telegram-mcp/tags)<br>
+[![Gitleaks secret scan](https://img.shields.io/github/actions/workflow/status/KiaroSama/Numera-Telegram-mcp/gitleaks.yml?branch=main&style=flat-square&label=Gitleaks)](https://github.com/KiaroSama/Numera-Telegram-mcp/actions/workflows/gitleaks.yml)
+[![GPL-3.0-or-later license](https://img.shields.io/github/license/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=2563eb)](LICENSE)<br>
+[![Latest release tag](https://img.shields.io/github/v/tag/KiaroSama/Numera-Telegram-mcp?sort=semver&style=flat-square&color=ea580c&label=tag)](https://github.com/KiaroSama/Numera-Telegram-mcp/tags)
 [![Built with Rust 1.100.1](https://img.shields.io/badge/Rust-1.100.1-8b5cf6?style=flat-square)](rust-toolchain.toml)
 [![Supported platforms: Windows and Linux 64-bit](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%2064--bit-0891b2?style=flat-square)](.github/workflows/release.yml)
-[![Install from GitHub Releases](https://img.shields.io/badge/install-signed%20release-4f46e5?style=flat-square)](docs/INSTALL.md)
-[![Command and migration documentation](https://img.shields.io/badge/docs-commands%20%7C%20migration-0284c7?style=flat-square)](docs/COMMANDS.md)<br>
+[![Install from GitHub Releases](https://img.shields.io/badge/install-signed%20release-4f46e5?style=flat-square)](docs/INSTALL.md)<br>
+[![Command and migration documentation](https://img.shields.io/badge/docs-commands%20%7C%20migration-0284c7?style=flat-square)](docs/COMMANDS.md)
 [![Repository size](https://img.shields.io/github/repo-size/KiaroSama/Numera-Telegram-mcp?style=flat-square&color=ca8a04&label=size)](https://github.com/KiaroSama/Numera-Telegram-mcp)
 [![MCP Badge](https://badge.mcpx.dev)](https://modelcontextprotocol.io)
-[![M8ven Score](https://m8ven.ai/badge/mcp/kiarosama/numera-telegram-mcp)](https://m8ven.ai/mcp/kiarosama/numera-telegram-mcp)
-[![M8ven Agent Verified](https://m8ven.ai/api/agent-verify/badge?score=75)](https://m8ven.ai/verified/verify?id=6bf8a0d29e8c8bae)<br>
+[![M8ven Score](https://m8ven.ai/badge/mcp/kiarosama/numera-telegram-mcp)](https://m8ven.ai/mcp/kiarosama/numera-telegram-mcp)<br>
+[![M8ven Agent Verified](https://m8ven.ai/api/agent-verify/badge?score=75)](https://m8ven.ai/verified/verify?id=6bf8a0d29e8c8bae)
 [![M8ven Verified](https://m8ven.ai/badge/mcp/kiarosama/numera-telegram-mcp?variant=verified)](https://m8ven.ai/mcp/kiarosama/numera-telegram-mcp)
-[![grammers 0.12 on Telegram layer 237](https://img.shields.io/badge/grammers-0.12%20%7C%20layer%20237-15803d?style=flat-square)](docs/MIGRATION.md)
 [![406 native MCP tools](https://img.shields.io/badge/tools-406%20native-7c3aed?style=flat-square)](docs/api-coverage.md)
 [![Support donations](https://img.shields.io/badge/Support-donations-d04a9a?style=flat-square)](#donate)
 
