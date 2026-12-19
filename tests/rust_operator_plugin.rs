@@ -92,7 +92,7 @@ fn native_packager_cli_creates_a_real_archive_without_runtime_state() {
         String::from_utf8_lossy(&run.stderr)
     );
     let mut archive = zip::ZipArchive::new(fs::File::open(output).unwrap()).unwrap();
-    assert_eq!(archive.len(), 35);
+    assert_eq!(archive.len(), 36);
     for name in [
         ".agents/plugins/marketplace.json",
         ".cursor-plugin/marketplace.json",
@@ -100,6 +100,7 @@ fn native_packager_cli_creates_a_real_archive_without_runtime_state() {
         ".copilot-plugin/plugin.json",
         ".devin-plugin/plugin.json",
         ".hermes-plugin/INSTALL.md",
+        ".hermes-plugin/plugin.yaml",
         ".kimi-plugin/plugin.json",
         ".muse-plugin/marketplace.json",
         ".muse-plugin/plugin.json",
